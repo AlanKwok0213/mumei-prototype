@@ -215,6 +215,7 @@ namespace Mumei
         #region Title / Map
         void ShowTitle()
         {
+            SetDefaultHudVisible(true);
             _phase = GamePhase.Title;
             ClearTemp(_mapRoot);
             ClearTemp(_combatRoot);
@@ -254,9 +255,7 @@ namespace Mumei
             ClearTemp(_eventRoot);
             ClearTemp(_diceRoot);
             SetBg("bg_map");
-            _titleText.text = "野外路線";
-            _hintText.text = "選擇下一站。分支路線類似殺戮尖塔。";
-            _logText.text = "目前：" + GetNode(_currentNodeId).TitleZh;
+            SetDefaultHudVisible(false);
 
             // mark availability
             foreach (var n in _map.Nodes)
@@ -276,20 +275,17 @@ namespace Mumei
                 if (!cur.Cleared) cur.Available = true;
             }
 
-            float x0 = -480f;
-            float dx = 160f;
-            foreach (var n in _map.Nodes)
-            {
-                float x = x0 + n.Column * dx;
-                float y = 80f - n.Row * 90f;
-                var label = NodeLabel(n.Type);
-                var btn = CreateButton(_mapRoot, label, new Vector2(x, y), new Vector2(100, 56), () => OnClickNode(n.Id));
-                var img = btn.GetComponent<Image>();
-                if (n.Cleared) img.color = new Color(0.25f, 0.3f, 0.25f, 0.8f);
-                else if (n.Available) img.color = ColorFor(n.Type);
-                else img.color = new Color(0.2f, 0.2f, 0.22f, 0.55f);
-                btn.interactable = n.Available;
-            }
+            // painted map scene (v2): medallions, dotted routes, samurai, parchment scroll
+            PaintedMapView.Build(_mapRoot, _map.Nodes, _currentNodeId, _progress, LoadSprite, OnClickNode);
+        }
+
+        /// <summary>The default title/status/hint/log texts are hidden on the painted map, which draws its own.</summary>
+        void SetDefaultHudVisible(bool visible)
+        {
+            if (_titleText != null) _titleText.gameObject.SetActive(visible);
+            if (_statusText != null) _statusText.gameObject.SetActive(visible);
+            if (_hintText != null) _hintText.gameObject.SetActive(visible);
+            if (_logText != null) _logText.gameObject.SetActive(visible);
         }
 
         static string NodeLabel(NodeType t)
@@ -372,6 +368,7 @@ namespace Mumei
             if (n.Type == NodeType.Boss)
             {
                 _phase = GamePhase.Victory;
+                SetDefaultHudVisible(true);
                 ClearTemp(_mapRoot);
                 ClearTemp(_combatRoot);
                 _titleText.text = "區域勝利";
@@ -403,6 +400,7 @@ namespace Mumei
 
         void DoShop(MapNode n)
         {
+            SetDefaultHudVisible(true);
             ClearTemp(_mapRoot);
             _phase = GamePhase.Map;
             _titleText.text = "流浪商人";
@@ -426,6 +424,7 @@ namespace Mumei
         #region Event
         void StartEvent(MapNode n)
         {
+            SetDefaultHudVisible(true);
             _phase = GamePhase.Event;
             _currentEvent = ExploreEventCatalog.RandomEvent();
             _eventRolled = false;
@@ -496,6 +495,7 @@ namespace Mumei
         #region Combat
         void StartCombat(bool elite, bool boss, string bg)
         {
+            SetDefaultHudVisible(true);
             _phase = GamePhase.Combat;
             ClearTemp(_mapRoot);
             ClearTemp(_eventRoot);
@@ -604,6 +604,7 @@ namespace Mumei
 
         void GameOver()
         {
+            SetDefaultHudVisible(true);
             _phase = GamePhase.GameOver;
             ClearTemp(_mapRoot);
             ClearTemp(_combatRoot);
