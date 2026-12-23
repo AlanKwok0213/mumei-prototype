@@ -166,6 +166,126 @@ function statusLine(){
   return progress.name + "  Lv." + progress.level + "  HP " + progress.hp + "/" + progress.maxHp +
     "  金幣 " + progress.gold + "  骰×" + progress.dice + "  武器：" + progress.weapon.name;
 }
+
+// ---- v5: scattered map positions (seeded, stable for one map) ----
+const SCATTER_SLOTS = [
+  [150,300],[175,500],[215,165],[290,395],[320,575],
+  [385,235],[430,455],[475,135],[520,320],[560,555],
+  [610,215],[660,430],[710,150],[745,320],[790,540],
+  [840,230],[885,415],[930,140],[975,305],[1010,540],
+  [1065,210],[1105,420],[1150,560],[1130,150],[990,455],
+  [600,480],[250,280],[700,560],[470,560],[360,150]
+];
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const SHORT_NAME = {battle:"野盜營地",elite:"鐵面侍",chest:"殘跡寶箱",shop:"流浪商人",rest:"篝火",event:"迷霧岔路",boss:"吞兵餘影"};
+function labelWidth(n){ const s = n.col===0 ? "出發・林緣" : SHORT_NAME[n.type]; return s.length * 15; }
+function nodeBoxes(n, p){
+  const r = n.type==="boss" ? 24 : 19, w = labelWidth(n), x = p[0], y = p[1];
+  return [[x-r-4, y-r-4, x+r+4, y+r+4], [x-w/2-3, y+r-2, x+w/2+3, y+r+20]];
+}
+function boxOverlap(a, b){ return !(a[2]<=b[0] || b[2]<=a[0] || a[3]<=b[1] || b[3]<=a[1]); }
+function segHitsBox(a, b, box){
+  for(let i=0;i<=24;i++){
+    const t=i/24, x=a[0]+(b[0]-a[0])*t, y=a[1]+(b[1]-a[1])*t;
+    if(box[0]<=x && x<=box[2] && box[1]<=y && y<=box[3]) return true;
+  }
+  return false;
+}
+function ccw(a,b,c){ return (c[1]-a[1])*(b[0]-a[0]) > (b[1]-a[1])*(c[0]-a[0]); }
+function segsCross(a,b,c,d){
+  if(a===c || a===d || b===c || b===d) return false;
+  return ccw(a,c,d)!==ccw(b,c,d) && ccw(a,b,c)!==ccw(a,b,d);
+}
+function scatterEnergy(nodes, P, edges){
+  let E = 0;
+  const ids = nodes.map(n=>n.id);
+  const B = {};
+  nodes.forEach(n=>{ B[n.id] = nodeBoxes(n, P[n.id]); });
+  for(let i=0;i<ids.length;i++) for(let j=i+1;j<ids.length;j++){
+    const a=ids[i], b=ids[j];
+    const d = Math.hypot(P[a][0]-P[b][0], P[a][1]-P[b][1]);
+    if(d<118) E += (118-d)*20;
+    if(d<150) E += (150-d)*0.6;
+    for(const b1 of B[a]) for(const b2 of B[b]) if(boxOverlap(b1,b2)) E += 400;
+  }
+  for(const [a,b] of edges){
+    const L = Math.hypot(P[a][0]-P[b][0], P[a][1]-P[b][1]);
+    if(L>330) E += (L-330)*1.5;
+    if(L>420) E += (L-420)*3;
+    if(L<130) E += (130-L)*2;
+    for(const m of ids){
+      if(m===a || m===b) continue;
+      for(const bx of B[m]) if(segHitsBox(P[a], P[b], bx)) E += 350;
+    }
+  }
+  for(let i=0;i<edges.length;i++) for(let j=i+1;j<edges.length;j++){
+    const [a,b]=edges[i], [c,d]=edges[j];
+    if(segsCross(P[a],P[b],P[c],P[d])) E += 90;
+  }
+  let ymin=1e9, ymax=-1e9;
+  ids.forEach(i=>{ ymin=Math.min(ymin,P[i][1]); ymax=Math.max(ymax,P[i][1]); });
+  if(ymax-ymin < 380) E += (380-(ymax-ymin))*2;
+  nodes.forEach(n=>{
+    for(const bx of B[n.id]) if(bx[0]<40 || bx[2]>1240 || bx[1]<118 || bx[3]>612) E += 500;
+  });
+  return E;
+}
+function scatterLayout(nodes){
+  if(nodes._scattered) return;
+  // seed from the graph itself so the same map always gets the same positions
+  let h = 2166136261 >>> 0;
+  nodes.forEach(n=>{ h = Math.imul(h ^ (n.id*31 + n.col*7 + n.type.length), 16777619) >>> 0; n.next.forEach(b=>{ h = Math.imul(h ^ (b+1), 16777619) >>> 0; }); });
+  const rng = mulberry32(h ^ 0x5bd1e995);
+  const ri = (n)=> Math.floor(rng()*n);
+  const edges = [];
+  nodes.forEach(a=> a.next.forEach(b=> edges.push([a.id, b])));
+  const slots = SCATTER_SLOTS;
+  const start = nodes.find(n=>n.col===0), boss = nodes.find(n=>n.type==="boss") || nodes[nodes.length-1];
+  const left = slots.map((s,i)=>i).filter(i=>slots[i][0] < 260);
+  const right = slots.map((s,i)=>i).filter(i=>slots[i][0] > 1080);
+  const A = {};
+  A[start.id] = left[ri(left.length)];
+  if(boss !== start) A[boss.id] = right[ri(right.length)];
+  const used0 = new Set(Object.values(A));
+  const free = slots.map((s,i)=>i).filter(i=>!used0.has(i));
+  for(let i=free.length-1;i>0;i--){ const j=ri(i+1); [free[i],free[j]]=[free[j],free[i]]; }
+  const rest = nodes.filter(n=>A[n.id]===undefined).map(n=>n.id);
+  rest.forEach((id,k)=> A[id] = free[k]);
+  const Pof = ()=>{ const P={}; nodes.forEach(n=> P[n.id] = slots[A[n.id]]); return P; };
+  let cur = scatterEnergy(nodes, Pof(), edges);
+  let bestE = cur, bestA = Object.assign({}, A);
+  const ITERS = 2500;
+  for(let k=0;k<ITERS;k++){
+    const T = 150*(1-k/ITERS) + 0.3;
+    const i = rest[ri(rest.length)];
+    if(rng() < 0.3){
+      const used = new Set(Object.values(A));
+      const unused = slots.map((s,q)=>q).filter(q=>!used.has(q));
+      if(!unused.length) continue;
+      const old = A[i];
+      A[i] = unused[ri(unused.length)];
+      const e = scatterEnergy(nodes, Pof(), edges);
+      if(e <= cur || rng() < Math.exp((cur-e)/T)) cur = e; else A[i] = old;
+    } else {
+      const j = rest[ri(rest.length)];
+      if(i===j) continue;
+      [A[i],A[j]] = [A[j],A[i]];
+      const e = scatterEnergy(nodes, Pof(), edges);
+      if(e <= cur || rng() < Math.exp((cur-e)/T)) cur = e; else [A[i],A[j]] = [A[j],A[i]];
+    }
+    if(cur < bestE){ bestE = cur; bestA = Object.assign({}, A); }
+  }
+  nodes.forEach(n=>{ n.px = slots[bestA[n.id]][0]; n.py = slots[bestA[n.id]][1]; });
+  nodes._scattered = true;
+}
+
 function genMap(){
   const nodes=[]; let id=0;
   nodes.push({id:id++,col:0,row:0,type:"battle",title:"出發・林緣",cleared:false,next:[]});
@@ -222,44 +342,15 @@ function render(){
     if(!cur.cleared) avail[currentId]=true;
     else cur.next.forEach(function(i){ avail[i]=true; });
     // layout in a 1280x720 design space
-    const byCol = {};
-    map.forEach(function(n){ (byCol[n.col]=byCol[n.col]||[]).push(n); });
-    // v4: order rows inside each column by the average position of their predecessors to reduce crossing routes (layout only)
-    const preds = {};
-    map.forEach(function(a){ a.next.forEach(function(b){ (preds[b]=preds[b]||[]).push(a); }); });
-    const colsSorted = Object.keys(byCol).map(Number).sort(function(x,y){ return x-y; });
-    colsSorted.forEach(function(c){
-      const arr = byCol[c];
-      if(c===0) return;
-      const prevArr = byCol[c-1] || [];
-      const key = {};
-      arr.forEach(function(n, i){
-        const ps = (preds[n.id]||[]).map(function(p){ return prevArr.indexOf(p); }).filter(function(v){ return v>=0; });
-        key[n.id] = ps.length ? ps.reduce(function(s,v){ return s+v; },0)/ps.length : i;
-      });
-      arr.sort(function(x,y){ return key[x.id]-key[y.id]; });
-    });
-    const XS = [250, 420, 590, 760, 930, 1100];
-    const CY = 352, GAP = 118;
-    Object.keys(byCol).forEach(function(c){
-      const arr = byCol[c];
-      arr.forEach(function(n, i){
-        n.px = XS[+c] !== undefined ? XS[+c] : 250 + (+c)*170;
-        n.py = CY + (i - (arr.length-1)/2) * GAP;
-      });
-    });
+    scatterLayout(map);
     const NR = function(n){ return n.type==="boss" ? 29 : 23; };
-    function bez(a,b,t){
-      const mx=(a.px+b.px)/2;
-      const p0=[a.px,a.py], p1=[mx,a.py], p2=[mx,b.py], p3=[b.px,b.py], u=1-t;
-      return [u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0],
-              u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]];
+    function bez(a,b,t){ // v5: straight diagonal routes between scattered markers
+      return [a.px+(b.px-a.px)*t, a.py+(b.py-a.py)*t];
     }
     let edges = "";
     map.forEach(function(a){
       a.next.forEach(function(bid){
         const b = node(bid);
-        const mx = (a.px + b.px)/2;
         // trim the curve so it starts/ends outside the small markers
         const N=120, pts=[];
         for(let i=0;i<=N;i++) pts.push(bez(a,b,i/N));

@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace Mumei
 {
     /// <summary>
-    /// "野外路線" map scene, v4: dark illustrated top-down map board, small glowing circular markers
+    /// "野外路線" map scene, v5 (scattered node positions, straight diagonal routes; v4 style): dark illustrated top-down map board, small glowing circular markers
     /// (blue-white glow, type glyph inside), solid yellow arrow routes, small place-name labels under markers,
     /// dark status strip. No character standing on the map.
     /// Layout uses a 1280x720 design space (x right, y down) and converts to canvas coordinates,
@@ -16,9 +16,6 @@ namespace Mumei
     {
         const float DesignW = 1280f;
         const float DesignH = 720f;
-        static readonly float[] ColumnX = { 250f, 420f, 590f, 760f, 930f, 1100f };
-        const float CenterY = 352f;
-        const float RowGap = 118f;
         // marker sprites are 128px with the disc about 62% of the width; these are the drawn image sizes
         const float NodeSize = 46f;
         const float BossSize = 58f;
@@ -109,57 +106,8 @@ namespace Mumei
         public static void Build(Transform root, List<MapNode> nodes, int currentId, PlayerProgress progress,
             System.Func<string, Sprite> loadSprite, System.Action<int> onClick)
         {
-            // ---- layout ----
-            var byCol = new Dictionary<int, List<MapNode>>();
-            foreach (var n in nodes)
-            {
-                if (!byCol.ContainsKey(n.Column)) byCol[n.Column] = new List<MapNode>();
-                byCol[n.Column].Add(n);
-            }
-            // v4: order rows inside each column by the average position of their predecessors to reduce crossing routes (layout only)
-            var preds = new Dictionary<int, List<MapNode>>();
-            foreach (var a in nodes)
-                foreach (var nid in a.NextIds)
-                {
-                    if (!preds.ContainsKey(nid)) preds[nid] = new List<MapNode>();
-                    preds[nid].Add(a);
-                }
-            var colsSorted = new List<int>(byCol.Keys);
-            colsSorted.Sort();
-            foreach (int c in colsSorted)
-            {
-                if (c == 0 || !byCol.ContainsKey(c - 1)) continue;
-                var arr = byCol[c];
-                var prevArr = byCol[c - 1];
-                var key = new Dictionary<int, float>();
-                for (int i = 0; i < arr.Count; i++)
-                {
-                    var n = arr[i];
-                    float sum = 0f; int cnt = 0;
-                    if (preds.ContainsKey(n.Id))
-                        foreach (var p in preds[n.Id])
-                        {
-                            int idx = prevArr.IndexOf(p);
-                            if (idx >= 0) { sum += idx; cnt++; }
-                        }
-                    key[n.Id] = cnt > 0 ? sum / cnt : i;
-                }
-                arr.Sort((x, y) => key[x.Id].CompareTo(key[y.Id]));
-            }
-
-            var pos = new Dictionary<int, Vector2>();
-            foreach (var kv in byCol)
-            {
-                var col = kv.Value;
-                col.Sort((a, b) => a.Row.CompareTo(b.Row));
-                int c = kv.Key;
-                float x = (c >= 0 && c < ColumnX.Length) ? ColumnX[c] : 250f + c * 170f;
-                for (int i = 0; i < col.Count; i++)
-                {
-                    float y = CenterY + (i - (col.Count - 1) * 0.5f) * RowGap;
-                    pos[col[i].Id] = new Vector2(x, y);
-                }
-            }
+            // ---- layout: v5 scattered positions (not left-to-right columns) ----
+            var pos = ScatterLayout(nodes);
 
             MapNode cur = null;
             foreach (var n in nodes) if (n.Id == currentId) cur = n;
@@ -285,6 +233,224 @@ namespace Mumei
             d.color = StripInkSoft;
         }
 
+        // ---- v5: scattered map positions (seeded, stable for one map) ----
+        static readonly Vector2[] ScatterSlots = {
+            new Vector2(150f,300f), new Vector2(175f,500f), new Vector2(215f,165f), new Vector2(290f,395f), new Vector2(320f,575f),
+            new Vector2(385f,235f), new Vector2(430f,455f), new Vector2(475f,135f), new Vector2(520f,320f), new Vector2(560f,555f),
+            new Vector2(610f,215f), new Vector2(660f,430f), new Vector2(710f,150f), new Vector2(745f,320f), new Vector2(790f,540f),
+            new Vector2(840f,230f), new Vector2(885f,415f), new Vector2(930f,140f), new Vector2(975f,305f), new Vector2(1010f,540f),
+            new Vector2(1065f,210f), new Vector2(1105f,420f), new Vector2(1150f,560f), new Vector2(1130f,150f), new Vector2(990f,455f),
+            new Vector2(600f,480f), new Vector2(250f,280f), new Vector2(700f,560f), new Vector2(470f,560f), new Vector2(360f,150f)
+        };
+        const int ScatterIterations = 2500;
+
+        // cache so re-opening the same map keeps the same positions
+        static List<MapNode> _scatterCacheNodes;
+        static uint _scatterCacheSeed;
+        static Dictionary<int, Vector2> _scatterCache;
+
+        /// <summary>mulberry32 PRNG, same sequence as the web preview, so both place nodes identically.</summary>
+        sealed class Mulberry32
+        {
+            uint a;
+            public Mulberry32(uint seed) { a = seed; }
+            public int NextInt(int n) { return (int)System.Math.Floor(NextDouble() * n); }
+            public double NextDouble()
+            {
+                unchecked
+                {
+                    a = a + 0x6D2B79F5u;
+                    uint t = (a ^ (a >> 15)) * (1u | a);
+                    t = (t + ((t ^ (t >> 7)) * (61u | t))) ^ t;
+                    return (t ^ (t >> 14)) / 4294967296.0;
+                }
+            }
+        }
+
+        static uint HashMix(uint h, uint v)
+        {
+            unchecked { return (h ^ v) * 16777619u; }
+        }
+
+        static uint GraphSeed(List<MapNode> nodes)
+        {
+            unchecked
+            {
+                uint h = 2166136261u;
+                foreach (var n in nodes)
+                {
+                    int typeLen = n.Type.ToString().Length;
+                    h = HashMix(h, (uint)(n.Id * 31 + n.Column * 7 + typeLen));
+                    foreach (var b in n.NextIds) h = HashMix(h, (uint)(b + 1));
+                }
+                return h ^ 0x5bd1e995u;
+            }
+        }
+
+        static float LabelWidth(MapNode n)
+        {
+            return PlaceName(n).Length * 15f;
+        }
+
+        struct Box { public float x0, y0, x1, y1; }
+
+        static Box[] NodeBoxes(MapNode n, Vector2 p)
+        {
+            float r = n.Type == NodeType.Boss ? 24f : 19f;
+            float w = LabelWidth(n);
+            return new[] {
+                new Box { x0 = p.x - r - 4f, y0 = p.y - r - 4f, x1 = p.x + r + 4f, y1 = p.y + r + 4f },
+                new Box { x0 = p.x - w * 0.5f - 3f, y0 = p.y + r - 2f, x1 = p.x + w * 0.5f + 3f, y1 = p.y + r + 20f }
+            };
+        }
+
+        static bool BoxOverlap(Box a, Box b)
+        {
+            return !(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0);
+        }
+
+        static bool SegHitsBox(Vector2 a, Vector2 b, Box box)
+        {
+            for (int i = 0; i <= 24; i++)
+            {
+                float t = i / 24f;
+                float x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+                if (box.x0 <= x && x <= box.x1 && box.y0 <= y && y <= box.y1) return true;
+            }
+            return false;
+        }
+
+        static bool Ccw(Vector2 a, Vector2 b, Vector2 c)
+        {
+            return (c.y - a.y) * (b.x - a.x) > (b.y - a.y) * (c.x - a.x);
+        }
+
+        static bool SegsCross(int ia, int ib, int ic, int id, Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+        {
+            if (ia == ic || ia == id || ib == ic || ib == id) return false;
+            return Ccw(a, c, d) != Ccw(b, c, d) && Ccw(a, b, c) != Ccw(a, b, d);
+        }
+
+        static float ScatterEnergy(List<MapNode> nodes, Dictionary<int, Vector2> P, List<int[]> edges)
+        {
+            float E = 0f;
+            var B = new Dictionary<int, Box[]>();
+            foreach (var n in nodes) B[n.Id] = NodeBoxes(n, P[n.Id]);
+            for (int i = 0; i < nodes.Count; i++)
+                for (int j = i + 1; j < nodes.Count; j++)
+                {
+                    int a = nodes[i].Id, b = nodes[j].Id;
+                    float d = Vector2.Distance(P[a], P[b]);
+                    if (d < 118f) E += (118f - d) * 20f;
+                    if (d < 150f) E += (150f - d) * 0.6f;
+                    foreach (var b1 in B[a]) foreach (var b2 in B[b]) if (BoxOverlap(b1, b2)) E += 400f;
+                }
+            foreach (var e in edges)
+            {
+                int a = e[0], b = e[1];
+                float L = Vector2.Distance(P[a], P[b]);
+                if (L > 330f) E += (L - 330f) * 1.5f;
+                if (L > 420f) E += (L - 420f) * 3f;
+                if (L < 130f) E += (130f - L) * 2f;
+                foreach (var m in nodes)
+                {
+                    if (m.Id == a || m.Id == b) continue;
+                    foreach (var bx in B[m.Id]) if (SegHitsBox(P[a], P[b], bx)) E += 350f;
+                }
+            }
+            for (int i = 0; i < edges.Count; i++)
+                for (int j = i + 1; j < edges.Count; j++)
+                {
+                    int a = edges[i][0], b = edges[i][1], c = edges[j][0], d = edges[j][1];
+                    if (SegsCross(a, b, c, d, P[a], P[b], P[c], P[d])) E += 90f;
+                }
+            float ymin = float.MaxValue, ymax = float.MinValue;
+            foreach (var n in nodes) { ymin = Mathf.Min(ymin, P[n.Id].y); ymax = Mathf.Max(ymax, P[n.Id].y); }
+            if (ymax - ymin < 380f) E += (380f - (ymax - ymin)) * 2f;
+            foreach (var n in nodes)
+                foreach (var bx in B[n.Id])
+                    if (bx.x0 < 40f || bx.x1 > 1240f || bx.y0 < 118f || bx.y1 > 612f) E += 500f;
+            return E;
+        }
+
+        /// <summary>Places nodes on irregular, scattered slots (not columns), seeded by the graph.</summary>
+        static Dictionary<int, Vector2> ScatterLayout(List<MapNode> nodes)
+        {
+            uint seed = GraphSeed(nodes);
+            if (_scatterCache != null && _scatterCacheNodes == nodes && _scatterCacheSeed == seed)
+                return new Dictionary<int, Vector2>(_scatterCache);
+
+            var rng = new Mulberry32(seed);
+            var edges = new List<int[]>();
+            foreach (var a in nodes) foreach (var b in a.NextIds) edges.Add(new[] { a.Id, b });
+            var slots = ScatterSlots;
+
+            MapNode start = nodes[0], boss = null;
+            foreach (var n in nodes) if (n.Column == 0) { start = n; break; }
+            foreach (var n in nodes) if (n.Type == NodeType.Boss) { boss = n; break; }
+
+            var left = new List<int>(); var right = new List<int>();
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i].x < 260f) left.Add(i);
+                if (slots[i].x > 1080f) right.Add(i);
+            }
+            var A = new Dictionary<int, int>();
+            A[start.Id] = left[rng.NextInt(left.Count)];
+            if (boss != null && boss.Id != start.Id) A[boss.Id] = right[rng.NextInt(right.Count)];
+            var used0 = new HashSet<int>(A.Values);
+            var free = new List<int>();
+            for (int i = 0; i < slots.Length; i++) if (!used0.Contains(i)) free.Add(i);
+            for (int i = free.Count - 1; i > 0; i--) { int j = rng.NextInt(i + 1); int t = free[i]; free[i] = free[j]; free[j] = t; }
+            var rest = new List<int>();
+            foreach (var n in nodes) if (!A.ContainsKey(n.Id)) rest.Add(n.Id);
+            for (int k = 0; k < rest.Count; k++) A[rest[k]] = free[k];
+
+            System.Func<Dictionary<int, Vector2>> pOf = () =>
+            {
+                var P = new Dictionary<int, Vector2>();
+                foreach (var n in nodes) P[n.Id] = slots[A[n.Id]];
+                return P;
+            };
+            float cur = ScatterEnergy(nodes, pOf(), edges);
+            float bestE = cur;
+            var bestA = new Dictionary<int, int>(A);
+            if (rest.Count > 0)
+            {
+                for (int k = 0; k < ScatterIterations; k++)
+                {
+                    double T = 150.0 * (1.0 - k / (double)ScatterIterations) + 0.3;
+                    int i = rest[rng.NextInt(rest.Count)];
+                    if (rng.NextDouble() < 0.3)
+                    {
+                        var used = new HashSet<int>(A.Values);
+                        var unused = new List<int>();
+                        for (int q = 0; q < slots.Length; q++) if (!used.Contains(q)) unused.Add(q);
+                        if (unused.Count == 0) continue;
+                        int old = A[i];
+                        A[i] = unused[rng.NextInt(unused.Count)];
+                        float e = ScatterEnergy(nodes, pOf(), edges);
+                        if (e <= cur || rng.NextDouble() < System.Math.Exp((cur - e) / T)) cur = e; else A[i] = old;
+                    }
+                    else
+                    {
+                        int j = rest[rng.NextInt(rest.Count)];
+                        if (i == j) continue;
+                        int t = A[i]; A[i] = A[j]; A[j] = t;
+                        float e = ScatterEnergy(nodes, pOf(), edges);
+                        if (e <= cur || rng.NextDouble() < System.Math.Exp((cur - e) / T)) cur = e; else { t = A[i]; A[i] = A[j]; A[j] = t; }
+                    }
+                    if (cur < bestE) { bestE = cur; bestA = new Dictionary<int, int>(A); }
+                }
+            }
+            var result = new Dictionary<int, Vector2>();
+            foreach (var n in nodes) result[n.Id] = slots[bestA[n.Id]];
+            _scatterCacheNodes = nodes;
+            _scatterCacheSeed = seed;
+            _scatterCache = new Dictionary<int, Vector2>(result);
+            return result;
+        }
+
         static Vector2 Bez(Vector2 a, Vector2 b, float t)
         {
             float mx = (a.x + b.x) * 0.5f;
@@ -296,10 +462,10 @@ namespace Mumei
         static void DrawArrowRoute(Transform root, Sprite line, Sprite arrow, Vector2 a, Vector2 b,
             float ra, float rb, bool hot, bool walked)
         {
-            // cubic bezier with control points (mx, ay) and (mx, by), as in the web preview
+            // straight line from a to b, as in the web preview (v5)
             const int N = 120;
             var pts = new Vector2[N + 1];
-            for (int i = 0; i <= N; i++) pts[i] = Bez(a, b, i / (float)N);
+            for (int i = 0; i <= N; i++) pts[i] = Vector2.Lerp(a, b, i / (float)N); // v5: straight routes
 
             int i0 = 0;
             while (i0 < N && Vector2.Distance(pts[i0], a) < ra + 6f) i0++;
