@@ -5,10 +5,12 @@ using UnityEngine.UI;
 namespace Mumei
 {
     /// <summary>
-    /// Painted "野外路線" map scene (v2): illustrated medallion nodes, dotted painted routes,
-    /// samurai in warm foreground light, parchment scroll and banner.
+    /// "野外路線" map scene, v4: dark illustrated top-down map board, small glowing circular markers
+    /// (blue-white glow, type glyph inside), solid yellow arrow routes, small place-name labels under markers,
+    /// dark status strip. No character standing on the map.
     /// Layout uses a 1280x720 design space (x right, y down) and converts to canvas coordinates,
     /// matching web-preview/index.html so both look the same.
+    /// NOTE: not compiled yet (Unity is not installed on the build machine).
     /// </summary>
     public static class PaintedMapView
     {
@@ -17,16 +19,28 @@ namespace Mumei
         static readonly float[] ColumnX = { 250f, 420f, 590f, 760f, 930f, 1100f };
         const float CenterY = 352f;
         const float RowGap = 118f;
-        const float NodeSize = 84f;
-        const float BossSize = 104f;
+        // marker sprites are 128px with the disc about 62% of the width; these are the drawn image sizes
+        const float NodeSize = 46f;
+        const float BossSize = 58f;
 
-        static readonly Color Ink = new Color(0.965f, 0.906f, 0.757f);
-        static readonly Color ParchmentInk = new Color(0.231f, 0.149f, 0.078f);
-        static readonly Color ParchmentInkSoft = new Color(0.353f, 0.235f, 0.118f);
+        static readonly Color Ink = new Color(0.945f, 0.902f, 0.784f);
+        static readonly Color LabelInk = new Color(0.937f, 0.890f, 0.761f);
+        static readonly Color StripInk = new Color(0.925f, 0.875f, 0.749f);
+        static readonly Color StripInkSoft = new Color(0.788f, 0.733f, 0.596f);
+
+        static readonly Color RouteYellow = new Color(0.851f, 0.761f, 0.227f, 0.82f);
+        static readonly Color RouteWalked = new Color(0.949f, 0.863f, 0.333f, 0.95f);
+        static readonly Color RouteHot = new Color(1f, 0.914f, 0.310f, 1f);
+        static readonly Color RouteShadow = new Color(0f, 0f, 0f, 0.75f);
 
         static Vector2 ToCanvas(float x, float y)
         {
             return new Vector2(x - DesignW * 0.5f, DesignH * 0.5f - y);
+        }
+
+        static float MarkerRadius(NodeType t)
+        {
+            return (t == NodeType.Boss ? BossSize : NodeSize) * 0.5f;
         }
 
         public static string NodeSpriteName(NodeType t)
@@ -59,7 +73,39 @@ namespace Mumei
             }
         }
 
-        /// <summary>Builds the whole painted map under root. onClick receives the node id.</summary>
+        static string GlyphSpriteName(NodeType t)
+        {
+            switch (t)
+            {
+                case NodeType.Battle: return "glyph_battle";
+                case NodeType.Elite: return "glyph_elite";
+                case NodeType.Chest: return "glyph_chest";
+                case NodeType.Shop: return "glyph_shop";
+                case NodeType.Rest: return "glyph_rest";
+                case NodeType.Event: return "glyph_event";
+                case NodeType.Boss: return "glyph_boss";
+                default: return "glyph_battle";
+            }
+        }
+
+        /// <summary>Short place-name shown under each marker, like labels on a map board.</summary>
+        public static string PlaceName(MapNode n)
+        {
+            if (n.Column == 0) return "出發・林緣";
+            switch (n.Type)
+            {
+                case NodeType.Battle: return "野盜營地";
+                case NodeType.Elite: return "鐵面侍";
+                case NodeType.Chest: return "殘跡寶箱";
+                case NodeType.Shop: return "流浪商人";
+                case NodeType.Rest: return "篝火";
+                case NodeType.Event: return "迷霧岔路";
+                case NodeType.Boss: return "吞兵餘影";
+                default: return n.TitleZh;
+            }
+        }
+
+        /// <summary>Builds the whole map under root. onClick receives the node id.</summary>
         public static void Build(Transform root, List<MapNode> nodes, int currentId, PlayerProgress progress,
             System.Func<string, Sprite> loadSprite, System.Action<int> onClick)
         {
@@ -70,6 +116,37 @@ namespace Mumei
                 if (!byCol.ContainsKey(n.Column)) byCol[n.Column] = new List<MapNode>();
                 byCol[n.Column].Add(n);
             }
+            // v4: order rows inside each column by the average position of their predecessors to reduce crossing routes (layout only)
+            var preds = new Dictionary<int, List<MapNode>>();
+            foreach (var a in nodes)
+                foreach (var nid in a.NextIds)
+                {
+                    if (!preds.ContainsKey(nid)) preds[nid] = new List<MapNode>();
+                    preds[nid].Add(a);
+                }
+            var colsSorted = new List<int>(byCol.Keys);
+            colsSorted.Sort();
+            foreach (int c in colsSorted)
+            {
+                if (c == 0 || !byCol.ContainsKey(c - 1)) continue;
+                var arr = byCol[c];
+                var prevArr = byCol[c - 1];
+                var key = new Dictionary<int, float>();
+                for (int i = 0; i < arr.Count; i++)
+                {
+                    var n = arr[i];
+                    float sum = 0f; int cnt = 0;
+                    if (preds.ContainsKey(n.Id))
+                        foreach (var p in preds[n.Id])
+                        {
+                            int idx = prevArr.IndexOf(p);
+                            if (idx >= 0) { sum += idx; cnt++; }
+                        }
+                    key[n.Id] = cnt > 0 ? sum / cnt : i;
+                }
+                arr.Sort((x, y) => key[x.Id].CompareTo(key[y.Id]));
+            }
+
             var pos = new Dictionary<int, Vector2>();
             foreach (var kv in byCol)
             {
@@ -93,8 +170,9 @@ namespace Mumei
             var shade = MakeImage(root, "BottomShade", loadSprite("map_bottomshade"), ToCanvas(DesignW * 0.5f, DesignH - 46f), new Vector2(DesignW, 92f));
             shade.raycastTarget = false;
 
-            // ---- routes ----
-            var dot = loadSprite("map_dot");
+            // ---- routes: solid yellow lines with arrow heads ----
+            var line = loadSprite("map_line");
+            var arrow = loadSprite("map_arrow");
             foreach (var a in nodes)
             {
                 foreach (var nid in a.NextIds)
@@ -104,11 +182,12 @@ namespace Mumei
                     if (b == null || !pos.ContainsKey(a.Id) || !pos.ContainsKey(b.Id)) continue;
                     bool hot = cur != null && a.Id == currentId && (b.Available || !cur.Cleared);
                     bool walked = a.Cleared && b.Cleared;
-                    DrawRoute(root, dot, pos[a.Id], pos[b.Id], hot, walked);
+                    DrawArrowRoute(root, line, arrow, pos[a.Id], pos[b.Id], MarkerRadius(a.Type), MarkerRadius(b.Type), hot, walked);
                 }
             }
 
-            // ---- nodes ----
+            // ---- nodes: small glowing circular markers ----
+            var marker = loadSprite("map_marker");
             var glowSprite = loadSprite("map_glow");
             foreach (var n in nodes)
             {
@@ -120,17 +199,24 @@ namespace Mumei
 
                 if (isCur || open)
                 {
-                    float gs = isCur ? size * 2.1f : size * 1.9f;
+                    float gs = size * (isCur ? 2.2f : 1.9f);
                     var glow = MakeImage(root, "Glow" + n.Id, glowSprite, ToCanvas(p.x, p.y), new Vector2(gs, gs));
-                    glow.color = new Color(1f, 0.82f, 0.45f, isCur ? 0.85f : 0.7f);
+                    glow.color = new Color(0.55f, 0.78f, 1f, isCur ? 0.55f : 0.42f);
                     glow.raycastTarget = false;
                 }
 
-                var img = MakeImage(root, "Node" + n.Id, loadSprite(NodeSpriteName(n.Type)), ToCanvas(p.x, p.y), new Vector2(size, size));
+                Color tint = n.Cleared ? new Color(0.75f, 0.72f, 0.66f, 1f)
+                    : (isCur || open) ? Color.white
+                    : new Color(0.62f, 0.62f, 0.64f, 1f);
+
+                var img = MakeImage(root, "Node" + n.Id, marker, ToCanvas(p.x, p.y), new Vector2(size, size));
                 img.preserveAspect = true;
-                if (n.Cleared) img.color = new Color(0.72f, 0.68f, 0.60f, 1f);
-                else if (isCur || open) img.color = Color.white;
-                else img.color = new Color(0.74f, 0.72f, 0.70f, 1f);
+                img.color = tint;
+
+                var glyph = MakeImage(root, "Glyph" + n.Id, loadSprite(GlyphSpriteName(n.Type)), ToCanvas(p.x, p.y), new Vector2(size, size));
+                glyph.preserveAspect = true;
+                glyph.raycastTarget = false;
+                glyph.color = n.Type == NodeType.Boss ? new Color(tint.r, tint.g * 0.72f, tint.b * 0.62f, 1f) : tint;
 
                 var btn = img.gameObject.AddComponent<Button>();
                 btn.targetGraphic = img;
@@ -139,123 +225,122 @@ namespace Mumei
                 int id = n.Id;
                 btn.onClick.AddListener(() => onClick(id));
 
-                // label plate
-                string label = NodeLabel(n.Type);
-                float ly = p.y + size * 0.5f + 8f;
-                var plate = MakeImage(root, "LblPlate" + n.Id, null, ToCanvas(p.x, ly), new Vector2(32f, 22f));
-                plate.color = new Color(0.11f, 0.063f, 0.035f, n.Available || n.Cleared || isCur ? 0.78f : 0.62f);
-                plate.raycastTarget = false;
-                var lt = MakeText(root, "Lbl" + n.Id, 15, TextAnchor.MiddleCenter, ToCanvas(p.x, ly), new Vector2(40f, 22f), label);
+                // place-name label under the marker
+                float ly = p.y + MarkerRadius(n.Type) + 9f;
+                var lt = MakeText(root, "Lbl" + n.Id, 14, TextAnchor.MiddleCenter, ToCanvas(p.x, ly), new Vector2(120f, 20f), PlaceName(n));
                 lt.fontStyle = FontStyle.Bold;
-                lt.color = new Color(Ink.r, Ink.g, Ink.b, n.Available || n.Cleared || isCur ? 1f : 0.8f);
+                float la = (n.Available || n.Cleared || isCur) ? 1f : 0.62f;
+                lt.color = new Color(LabelInk.r, LabelInk.g, LabelInk.b, la);
             }
 
             // ---- current position tag ----
             if (cur != null && pos.ContainsKey(cur.Id))
             {
                 Vector2 p = pos[cur.Id];
-                float top = p.y - (cur.Type == NodeType.Boss ? BossSize : NodeSize) * 0.5f - 8f;
+                float top = p.y - MarkerRadius(cur.Type) - 8f;
                 var tag = MakeImage(root, "HereTag", null, ToCanvas(p.x, top - 12f), new Vector2(84f, 24f));
-                tag.color = new Color(0.97f, 0.82f, 0.50f, 0.96f);
+                tag.color = new Color(0.80f, 0.89f, 0.98f, 0.96f);
                 tag.raycastTarget = false;
                 var tt = MakeText(root, "HereText", 14, TextAnchor.MiddleCenter, ToCanvas(p.x, top - 12f), new Vector2(90f, 24f), "目前位置");
-                tt.color = new Color(0.227f, 0.133f, 0.031f);
+                tt.color = new Color(0.114f, 0.137f, 0.188f);
                 tt.fontStyle = FontStyle.Bold;
                 var ol = tt.GetComponent<Outline>();
                 if (ol != null) ol.enabled = false;
             }
-
-            // ---- samurai with warm light ----
-            var glowBig = MakeImage(root, "HeroGlow", glowSprite, ToCanvas(131f, 605f), new Vector2(330f, 290f));
-            glowBig.color = new Color(1f, 0.7f, 0.35f, 0.55f);
-            glowBig.raycastTarget = false;
-            var pool = MakeImage(root, "HeroPool", glowSprite, ToCanvas(131f, 698f), new Vector2(230f, 60f));
-            pool.color = new Color(1f, 0.75f, 0.4f, 0.6f);
-            pool.raycastTarget = false;
-            var hero = MakeImage(root, "HeroSamurai", loadSprite("samurai_map"), ToCanvas(135f, 603f), new Vector2(262f, 226f));
-            hero.preserveAspect = true;
-            hero.raycastTarget = false;
 
             // ---- title ----
             var title = MakeText(root, "MapTitle", 40, TextAnchor.UpperLeft, ToCanvas(34f + 250f, 18f + 26f), new Vector2(500f, 56f), "野外路線");
             title.fontStyle = FontStyle.Bold;
             title.color = Ink;
             var sub = MakeText(root, "MapSub", 15, TextAnchor.UpperLeft, ToCanvas(36f + 250f, 70f + 10f), new Vector2(500f, 24f), "無銘之途　・　第一區域");
-            sub.color = new Color(0.91f, 0.827f, 0.627f);
+            sub.color = new Color(0.804f, 0.749f, 0.604f);
 
             // ---- status banner ----
             var banner = MakeImage(root, "Banner", loadSprite("map_banner"), Vector2.zero, new Vector2(640f, 44f));
             banner.raycastTarget = false;
             var bannerText = MakeText(root, "BannerText", 15, TextAnchor.MiddleRight, Vector2.zero, new Vector2(620f, 44f), "");
             bannerText.color = new Color(0.953f, 0.902f, 0.784f);
-            // right aligned: banner right edge at 1280-28
             banner.rectTransform.anchoredPosition = ToCanvas(DesignW - 28f - 320f, 22f + 22f);
             bannerText.rectTransform.anchoredPosition = ToCanvas(DesignW - 28f - 22f - 310f, 22f + 22f);
             var ticker = bannerText.gameObject.AddComponent<PaintedMapStatusTicker>();
             ticker.Init(bannerText, progress);
 
-            // ---- parchment scroll ----
-            float sx = DesignW * 0.5f + 75f;
+            // ---- dark bottom strip ----
+            float sx = DesignW * 0.5f;
             float sy = DesignH - 14f - 30f;
-            var scroll = MakeImage(root, "Scroll", loadSprite("map_scroll"), ToCanvas(sx, sy), new Vector2(760f, 62f));
-            scroll.raycastTarget = false;
-            var rl = MakeImage(root, "RollerL", loadSprite("map_roller"), ToCanvas(sx - 380f, sy), new Vector2(18f, 74f));
-            rl.raycastTarget = false;
-            var rr = MakeImage(root, "RollerR", loadSprite("map_roller"), ToCanvas(sx + 380f, sy), new Vector2(18f, 74f));
-            rr.raycastTarget = false;
+            var strip = MakeImage(root, "BottomStrip", null, ToCanvas(sx, sy), new Vector2(600f, 60f));
+            strip.color = new Color(0.06f, 0.055f, 0.045f, 0.92f);
+            strip.raycastTarget = false;
+            var l1 = MakeImage(root, "StripLineTop", line, ToCanvas(sx, sy - 30f), new Vector2(600f, 1.5f));
+            l1.color = new Color(0.769f, 0.667f, 0.431f, 0.6f);
+            l1.raycastTarget = false;
+            var l2 = MakeImage(root, "StripLineBottom", line, ToCanvas(sx, sy + 30f), new Vector2(600f, 1.5f));
+            l2.color = new Color(0.769f, 0.667f, 0.431f, 0.6f);
+            l2.raycastTarget = false;
             string curTitle = cur != null ? cur.TitleZh : "";
-            var h = MakeText(root, "ScrollHead", 17, TextAnchor.MiddleCenter, ToCanvas(sx, sy - 11f), new Vector2(720f, 24f), "目前：" + curTitle);
+            var h = MakeText(root, "StripHead", 17, TextAnchor.MiddleCenter, ToCanvas(sx, sy - 11f), new Vector2(580f, 24f), "目前：" + curTitle);
             h.fontStyle = FontStyle.Bold;
-            h.color = ParchmentInk;
-            var d = MakeText(root, "ScrollDesc", 14, TextAnchor.MiddleCenter, ToCanvas(sx, sy + 12f), new Vector2(720f, 22f), "選擇下一站 — 發亮嘅徽章係可以去嘅路線");
-            d.color = ParchmentInkSoft;
-            foreach (var t in new[] { h, d })
-            {
-                var ol = t.GetComponent<Outline>();
-                if (ol != null) ol.enabled = false;
-            }
+            h.color = StripInk;
+            var d = MakeText(root, "StripDesc", 14, TextAnchor.MiddleCenter, ToCanvas(sx, sy + 12f), new Vector2(580f, 22f), "選擇下一站 — 黃色箭嘴指向可以去嘅地點");
+            d.color = StripInkSoft;
         }
 
-        static void DrawRoute(Transform root, Sprite dot, Vector2 a, Vector2 b, bool hot, bool walked)
+        static Vector2 Bez(Vector2 a, Vector2 b, float t)
+        {
+            float mx = (a.x + b.x) * 0.5f;
+            Vector2 p1 = new Vector2(mx, a.y), p2 = new Vector2(mx, b.y);
+            float u = 1f - t;
+            return u * u * u * a + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * b;
+        }
+
+        static void DrawArrowRoute(Transform root, Sprite line, Sprite arrow, Vector2 a, Vector2 b,
+            float ra, float rb, bool hot, bool walked)
         {
             // cubic bezier with control points (mx, ay) and (mx, by), as in the web preview
-            float mx = (a.x + b.x) * 0.5f;
-            Vector2 p0 = a, p1 = new Vector2(mx, a.y), p2 = new Vector2(mx, b.y), p3 = b;
-            const int samples = 80;
-            var pts = new Vector2[samples + 1];
-            var dist = new float[samples + 1];
-            for (int i = 0; i <= samples; i++)
+            const int N = 120;
+            var pts = new Vector2[N + 1];
+            for (int i = 0; i <= N; i++) pts[i] = Bez(a, b, i / (float)N);
+
+            int i0 = 0;
+            while (i0 < N && Vector2.Distance(pts[i0], a) < ra + 6f) i0++;
+            int i1 = N;
+            while (i1 > 0 && Vector2.Distance(pts[i1], b) < rb + 16f) i1--;
+            if (i1 <= i0 + 1) return;
+
+            Color c = hot ? RouteHot : walked ? RouteWalked : RouteYellow;
+            float w = hot ? 3.6f : 3f;
+
+            for (int i = i0; i < i1; i++)
             {
-                float t = i / (float)samples;
-                float u = 1f - t;
-                pts[i] = u * u * u * p0 + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * p3;
-                if (i > 0) dist[i] = dist[i - 1] + Vector2.Distance(pts[i], pts[i - 1]);
+                Vector2 p = pts[i], q = pts[i + 1];
+                Vector2 dv = q - p;
+                float len = dv.magnitude;
+                if (len < 0.01f) continue;
+                float ang = Mathf.Atan2(-dv.y, dv.x) * Mathf.Rad2Deg; // design y is down, canvas y is up
+                Vector2 mid = (p + q) * 0.5f;
+                var sh = MakeImage(root, "RouteShadow", line, ToCanvas(mid.x, mid.y), new Vector2(len + 1.5f, w + 3f));
+                sh.color = RouteShadow;
+                sh.raycastTarget = false;
+                sh.rectTransform.localEulerAngles = new Vector3(0f, 0f, ang);
+                var seg = MakeImage(root, "RouteLine", line, ToCanvas(mid.x, mid.y), new Vector2(len + 1.2f, w));
+                seg.color = c;
+                seg.raycastTarget = false;
+                seg.rectTransform.localEulerAngles = new Vector3(0f, 0f, ang);
             }
-            float spacing = 13f;
-            float dotSize = hot ? 7f : 6f;
-            // v3: ink-dark dots on the light parchment map board
-            Color c = hot ? new Color(0.659f, 0.196f, 0.102f, 1f) : walked ? new Color(0.420f, 0.227f, 0.078f, 1f) : new Color(0.290f, 0.165f, 0.071f, 0.9f);
-            float next = spacing * 0.5f;
-            for (int i = 0; i <= samples; i++)
-            {
-                if (dist[i] + 0.001f < next) continue;
-                next += spacing;
-                Vector2 p = pts[i];
-                // skip dots hidden under medallions
-                if (Vector2.Distance(p, a) < NodeSize * 0.5f || Vector2.Distance(p, b) < NodeSize * 0.5f) continue;
-                var shadow = MakeImage(root, "RouteShadow", dot, ToCanvas(p.x + 1f, p.y + 1.5f), new Vector2(dotSize + 4f, dotSize + 4f));
-                shadow.color = new Color(1f, 0.925f, 0.745f, 0.55f); // pale halo so ink dots read on parchment
-                shadow.raycastTarget = false;
-                if (hot)
-                {
-                    var g = MakeImage(root, "RouteGlow", dot, ToCanvas(p.x, p.y), new Vector2(dotSize + 8f, dotSize + 8f));
-                    g.color = new Color(1f, 0.78f, 0.43f, 0.45f);
-                    g.raycastTarget = false;
-                }
-                var d = MakeImage(root, "RouteDot", dot, ToCanvas(p.x, p.y), new Vector2(dotSize, dotSize));
-                d.color = c;
-                d.raycastTarget = false;
-            }
+
+            // arrow head: tip just past the trimmed end, pointing along the curve
+            Vector2 tip = pts[Mathf.Min(N, i1 + 1)];
+            Vector2 back = pts[Mathf.Max(0, i1 - 3)];
+            Vector2 dir = tip - back;
+            float hang = Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg;
+            const float L = 18f, Wd = 16f;
+            // map_arrow.png points right with its tip at the right edge, so shift the centre back by half its length
+            Vector2 dn = dir.normalized;
+            Vector2 centre = tip - dn * (L * 0.5f);
+            var head = MakeImage(root, "RouteArrow", arrow, ToCanvas(centre.x, centre.y), new Vector2(L, Wd));
+            head.color = new Color(c.r, c.g, c.b, Mathf.Min(1f, c.a + 0.08f));
+            head.raycastTarget = false;
+            head.rectTransform.localEulerAngles = new Vector3(0f, 0f, hang);
         }
 
         static Image MakeImage(Transform parent, string name, Sprite sprite, Vector2 pos, Vector2 size)
@@ -290,7 +375,7 @@ namespace Mumei
         }
     }
 
-    /// <summary>Keeps the painted map status banner in sync with player progress.</summary>
+    /// <summary>Keeps the map status banner in sync with player progress.</summary>
     public class PaintedMapStatusTicker : MonoBehaviour
     {
         Text _text;
