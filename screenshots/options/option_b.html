@@ -1,0 +1,81 @@
+
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"/>
+<link rel="stylesheet" href="base.css"/>
+<style>
+html,body{margin:0;background:#000;overflow:hidden}
+#wrap{width:1280px;height:720px;max-width:none;padding:0;margin:0}
+#stage{width:1280px;height:720px;border:0;border-radius:0}
+.mnode.mk .lbl{font-size:13px}
+.mnode.mk .lbl.lp-t{top:auto;bottom:100%;transform:translate(-50%,3px)}
+.mnode.mk .lbl.lp-l{left:auto;right:100%;top:50%;transform:translate(-4px,-50%)}
+.mnode.mk .lbl.lp-r{left:100%;top:50%;transform:translate(4px,-50%)}
+.mnode.mk.start img.mk-glyph{filter:hue-rotate(80deg) saturate(.6) brightness(1.3)}
+.legend{position:absolute;padding:8px 14px 10px;background:linear-gradient(180deg,rgba(18,16,12,.9),rgba(8,8,7,.92));border:1px solid rgba(196,170,110,.55);border-radius:4px;font-family:"Noto Serif CJK TC",serif;color:#ecdfbf;box-shadow:0 4px 14px rgba(0,0,0,.7);font-size:13px}
+.legend .lt{font-weight:700;letter-spacing:.3em;color:#e8d3a0;margin-bottom:4px;font-size:14px}
+.legend .li{display:flex;align-items:center;gap:8px;height:24px;position:relative}
+.legend .li img{width:22px;height:22px}
+.legend .li img.g{position:absolute;left:3px;top:4px;width:16px;height:16px}
+.legend .li svg{width:46px;height:12px}
+.legend{left:22px;bottom:100px} .m-title{font-size:36px}
+</style></head><body>
+<div id="wrap" class="mapmode"><div id="stage" class="painted"><img id="bg" alt=""/><div id="ui"></div></div></div>
+<script src="render.js"></script>
+<script>
+
+const OPT = {
+ bg: "bg_option_b.jpg",
+ title: "世界地圖", sub: "無銘之途　・　方案 B",
+ styles: {
+  main:  {color:"#f1dc62", w:3.2, dash:"9 7"},
+  risk:  {color:"#ff7a45", w:3.2, dash:"9 7"},
+  side:  {color:"#9fe0ff", w:3.2, dash:"2 8", dots:true}
+ },
+ regions: [
+  {name:"無名港村", x:112, y:200, size:21},
+  {name:"翠影森林", x:440, y:118, size:22, color:"#cfe8b0"},
+  {name:"瘴霧沼澤", x:760, y:118, size:22, color:"#d6c4ea"},
+  {name:"雪嶺", x:1085, y:118, size:22, color:"#dcecff"},
+  {name:"炎獄火山", x:1090, y:600, size:22, color:"#ffc08a"}
+ ],
+ nodes: [
+  {id:"s", type:"start", x:110, y:300, label:"無名港村", lp:"b"},
+  {id:"p1", type:"shop", x:150, y:420, label:"港口商人", lp:"r"},
+  {id:"p2", type:"battle", x:262, y:392, label:"橋頭野盜", lp:"t"},
+  {id:"f1", type:"battle", x:345, y:300, label:"林中伏兵", lp:"l"},
+  {id:"f2", type:"event", x:420, y:232, label:"古廟探索", lp:"l"},
+  {id:"f3", type:"rest", x:470, y:350, label:"林間篝火", lp:"r"},
+  {id:"f4", type:"battle", x:545, y:440, label:"林緣野盜"},
+  {id:"r1", type:"elite", x:540, y:262, label:"鐵面侍", lp:"t"},
+  {id:"r2", type:"elite", x:650, y:300, label:"沼澤鐵面侍", lp:"b"},
+  {id:"c1", type:"chest", x:372, y:520, label:"沉船寶箱", lp:"l"},
+  {id:"c2", type:"event", x:470, y:585, label:"島嶼秘境", lp:"l"},
+  {id:"w1", type:"battle", x:650, y:420, label:"沼澤野盜", lp:"b"},
+  {id:"w2", type:"shop", x:735, y:345, label:"沼澤商人", lp:"r"},
+  {id:"n1", type:"battle", x:835, y:262, label:"雪原狼群", lp:"t"},
+  {id:"n2", type:"rest", x:935, y:212, label:"雪洞休憩", lp:"t"},
+  {id:"n3", type:"elite", x:1040, y:262, label:"雪山鐵面侍", lp:"r"},
+  {id:"v1", type:"elite", x:830, y:480, label:"熔岩鐵面侍", lp:"l"},
+  {id:"v2", type:"chest", x:925, y:545, label:"火山寶箱", lp:"b"},
+  {id:"v3", type:"battle", x:1010, y:470, label:"火山口守衛", lp:"r"},
+  {id:"boss", type:"boss", x:1130, y:372, label:"區域頭目・吞兵餘影", lp:"r"}
+ ],
+ edges: [
+  ["s","p1","main",10],["p1","p2","main",-12],["p2","f1","main",12],
+  ["f1","f2","main",-10],["f2","f3","main",12],["f3","f4","main",-10],["f4","w1","main",10],
+  ["f1","r1","risk",-12],["r1","r2","risk",10],["r2","w2","risk",-10],
+  ["f3","c1","side",10],["c1","c2","side",-10],["c2","w1","side",12],
+  ["w1","w2","main",-10],
+  ["w2","n1","main",-12],["n1","n2","main",10],["n2","n3","main",-10],["n3","boss","main",-15],
+  ["w2","v1","risk",12],["v1","v2","risk",-10],["v2","v3","risk",10],["v3","boss","risk",15]
+ ],
+ legend: [
+  {line:"main", text:"安穩主路"},
+  {line:"risk", text:"險路・多精銳"},
+  {line:"side", text:"支線・寶箱秘境"},
+  {node:"rest", text:"休憩"}, {node:"shop", text:"商人"}, {node:"boss", text:"區域頭目"}
+ ],
+ hint: "選擇下一站 — 由左面港村出發，穿過森林、沼澤，再揀雪嶺或火山一路向右"
+};
+
+renderOption(OPT);
+</script></body></html>
