@@ -233,7 +233,8 @@ namespace Mumei
             }
             float spacing = 13f;
             float dotSize = hot ? 7f : 6f;
-            Color c = hot ? new Color(1f, 0.89f, 0.627f, 1f) : walked ? new Color(0.953f, 0.851f, 0.604f, 1f) : new Color(0.851f, 0.722f, 0.471f, 0.85f);
+            // v3: ink-dark dots on the light parchment map board
+            Color c = hot ? new Color(0.659f, 0.196f, 0.102f, 1f) : walked ? new Color(0.420f, 0.227f, 0.078f, 1f) : new Color(0.290f, 0.165f, 0.071f, 0.9f);
             float next = spacing * 0.5f;
             for (int i = 0; i <= samples; i++)
             {
@@ -243,7 +244,7 @@ namespace Mumei
                 // skip dots hidden under medallions
                 if (Vector2.Distance(p, a) < NodeSize * 0.5f || Vector2.Distance(p, b) < NodeSize * 0.5f) continue;
                 var shadow = MakeImage(root, "RouteShadow", dot, ToCanvas(p.x + 1f, p.y + 1.5f), new Vector2(dotSize + 4f, dotSize + 4f));
-                shadow.color = new Color(0.078f, 0.039f, 0.016f, 0.55f);
+                shadow.color = new Color(1f, 0.925f, 0.745f, 0.55f); // pale halo so ink dots read on parchment
                 shadow.raycastTarget = false;
                 if (hot)
                 {
