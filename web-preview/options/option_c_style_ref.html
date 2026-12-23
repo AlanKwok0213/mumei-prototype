@@ -1,0 +1,83 @@
+
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"/>
+<link rel="stylesheet" href="base.css"/>
+<style>
+html,body{margin:0;background:#000;overflow:hidden}
+#wrap{width:1280px;height:720px;max-width:none;padding:0;margin:0}
+#stage{width:1280px;height:720px;border:0;border-radius:0}
+.mnode.mk .lbl{font-size:13px}
+.mnode.mk .lbl.lp-t{top:auto;bottom:100%;transform:translate(-50%,3px)}
+.mnode.mk .lbl.lp-l{left:auto;right:100%;top:50%;transform:translate(-4px,-50%)}
+.mnode.mk .lbl.lp-r{left:100%;top:50%;transform:translate(4px,-50%)}
+.mnode.mk.start img.mk-glyph{filter:none}
+.legend{position:absolute;padding:8px 14px 10px;background:linear-gradient(180deg,rgba(18,16,12,.9),rgba(8,8,7,.92));border:1px solid rgba(196,170,110,.55);border-radius:4px;font-family:"Noto Serif CJK TC",serif;color:#ecdfbf;box-shadow:0 4px 14px rgba(0,0,0,.7);font-size:13px}
+.legend .lt{font-weight:700;letter-spacing:.3em;color:#e8d3a0;margin-bottom:4px;font-size:14px}
+.legend .li{display:flex;align-items:center;gap:8px;height:24px;position:relative}
+.legend .li img{width:22px;height:22px}
+.legend .li img.g{position:absolute;left:3px;top:4px;width:16px;height:16px}
+.legend .li svg{width:46px;height:12px}
+.legend{left:22px;bottom:100px}
+</style></head><body>
+<div id="wrap" class="mapmode"><div id="stage" class="painted"><img id="bg" alt=""/><div id="ui"></div></div></div>
+<link rel="stylesheet" href="style_ref.css"/><script src="render_style_ref.js"></script>
+<script>
+
+const OPT = {
+ bg: "bg_option_c.jpg",
+ title: "諸島路線", sub: "無銘之途　・　方案 C",
+ styles: {
+  main:  {color:"#e6d04a", w:3},
+  risk:  {color:"#f08a3c", w:2.8, dash:"12 6"},
+  side:  {color:"#86e0c8", w:3, dash:"2 8", dots:true},
+  hidden:{color:"#d7a6ff", w:3, dash:"10 5 2 5"}
+ },
+ nodes: [
+  {id:"s", type:"start", x:150, y:300, label:"漁村", lp:"l"},
+  {id:"m1", type:"battle", x:225, y:395, label:"海岸野盜", lp:"l"},
+  {id:"m2", type:"event", x:330, y:470, label:"河口岔路"},
+  {id:"m3", type:"rest", x:440, y:420, label:"篝火", lp:"t"},
+  {id:"m4", type:"battle", x:520, y:320, label:"古城守衛", lp:"l"},
+  {id:"m5", type:"shop", x:640, y:360, label:"流浪商人"},
+  {id:"m6", type:"battle", x:745, y:300, label:"河谷野盜", lp:"t"},
+  {id:"m7", type:"event", x:820, y:400, label:"湖畔岔路", lp:"b"},
+  {id:"m8", type:"rest", x:930, y:455, label:"湖邊篝火"},
+  {id:"m9", type:"battle", x:1010, y:380, label:"山口守衛", lp:"b"},
+  {id:"boss", type:"boss", x:1160, y:330, label:"區域頭目・吞兵餘影", lp:"b"},
+  {id:"k1", type:"elite", x:360, y:240, label:"竹林鐵面侍", lp:"t"},
+  {id:"k2", type:"elite", x:470, y:200, label:"鐵面侍", lp:"t"},
+  {id:"h1", type:"chest", x:200, y:190, label:"竹林寶箱", lp:"l"},
+  {id:"h2", type:"event", x:290, y:150, label:"隱世小屋", lp:"t"},
+  {id:"h3", type:"chest", x:560, y:560, label:"沙洲寶箱"},
+  {id:"h4", type:"shop", x:690, y:540, label:"島上商人"},
+  {id:"x1", type:"event", x:650, y:150, label:"山中洞窟", lp:"t"},
+  {id:"x2", type:"chest", x:770, y:180, label:"洞窟寶箱", lp:"t"},
+  {id:"x3", type:"elite", x:1060, y:215, label:"火山鐵面侍", lp:"t"}
+ ],
+ edges: [
+  ["s","m1","main",-12],["m1","m2","main",12],["m2","m3","main",-10],["m3","m4","main",12],["m4","m5","main",-10],
+  ["m5","m6","main",10],["m6","m7","main",-12],["m7","m8","main",10],["m8","m9","main",-10],["m9","boss","main",12],
+  ["s","k1","risk",-15],["k1","k2","risk",10],["k2","m4","risk",-12],
+  ["s","h1","side",-10],["h1","h2","side",8],["h2","k1","side",-10],
+  ["m2","h3","side",15],["h3","h4","side",-8],["h4","m7","side",15],
+  ["m5","x1","hidden",-15],["x1","x2","hidden",8],["x2","m7","hidden",-12],
+  ["m6","x3","risk",-15],["x3","boss","risk",10]
+ ],
+ difficulty: [
+  {x:62, y:452, tier:1},
+  {x:640, y:490, tier:2},
+  {x:1090, y:590, tier:3},
+  {x:1205, y:140, tier:4}
+ ],
+ legend: [
+  {line:"main", text:"安穩主路"},
+  {line:"risk", text:"險路・多精銳"},
+  {line:"side", text:"支線・寶箱"},
+  {line:"hidden", text:"隱藏洞窟"},
+  {node:"boss", text:"區域頭目"},
+  {diff:1, text:"難度・低"}, {diff:2, text:"難度・中"}, {diff:3, text:"難度・高"}, {diff:4, text:"難度・最難"}
+ ],
+ hint: "選擇下一站 — 主路一路向右，途中有險路、寶箱支線同隱藏洞窟可以繞入"
+};
+
+renderOption(OPT);
+</script></body></html>
