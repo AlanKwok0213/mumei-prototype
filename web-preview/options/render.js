@@ -1,7 +1,7 @@
 
 // Shared renderer for map options A/B/C. Design space 1280x720.
 // Pictorial icons (no characters) for the option maps; live v5 preview still uses assets/glyph_*.png.
-const ICON = t => "icons/icon_" + t + ".png";
+const ICON = t => "icons_v2/icon_" + t + ".png";
 function renderOption(O){
   const stage = document.getElementById("stage");
   const N = {}; O.nodes.forEach(n=>{ n.r = n.type==="boss" ? 21 : 16; N[n.id]=n; });
@@ -48,7 +48,7 @@ function renderOption(O){
     const sz = b.tier===4 ? 46 : 34, gap = 1;
     const n = b.tier===4 ? 1 : b.tier;
     let imgs = "";
-    for(let i=0;i<n;i++) imgs += '<img src="icons/icon_diff'+b.tier+'.png" alt=""/>';
+    for(let i=0;i<n;i++) imgs += '<img src="icons_v2/icon_diff'+b.tier+'.png" alt=""/>';
     diff += '<div class="diff d'+b.tier+'" style="left:'+(b.x/1280*100)+'%;top:'+(b.y/720*100)+'%;--s:'+sz+'px">' + imgs +
       (b.label ? '<span>'+b.label+'</span>' : '') + '</div>';
   });
@@ -61,7 +61,7 @@ function renderOption(O){
     const size = n.type==="boss" ? 58 : 46;
     const lp = n.lp || "b";
     html += '<button class="'+cls+'" style="left:'+(n.x/1280*100)+'%;top:'+(n.y/720*100)+'%;width:'+size+'px;height:'+size+'px;margin:'+(-size/2)+'px 0 0 '+(-size/2)+'px">' +
-      '<img class="mk-bg" src="../assets/map_marker.png" alt=""/>' +
+      '<img class="mk-bg" src="icons_v2/marker_v2.png" alt=""/>' +
       '<img class="mk-glyph" src="'+ICON(n.type)+'" alt=""/>' +
       '<span class="lbl lp-'+lp+'">'+n.label+'</span></button>';
   });
@@ -74,10 +74,10 @@ function renderOption(O){
       leg += '<div class="li"><svg width="46" height="12"><line x1="2" y1="6" x2="36" y2="6" stroke="'+s.color+'" stroke-width="'+s.w+'"'+(s.dash?' stroke-dasharray="'+s.dash+'"':'')+' stroke-linecap="round"/><path d="M36,1 L45,6 L36,11 Z" fill="'+s.color+'"/></svg><span>'+it.text+'</span></div>';
     } else if(it.diff){
       const n = it.diff===4 ? 1 : it.diff;
-      let imgs = ""; for(let i=0;i<n;i++) imgs += '<img class="ds" src="icons/icon_diff'+it.diff+'.png"/>';
+      let imgs = ""; for(let i=0;i<n;i++) imgs += '<img class="ds" src="icons_v2/icon_diff'+it.diff+'.png"/>';
       leg += '<div class="li dl"><span class="dsk">'+imgs+'</span><span>'+it.text+'</span></div>';
     } else {
-      leg += '<div class="li"><img src="../assets/map_marker.png"/><img class="g" src="'+ICON(it.node)+'"/><span>'+it.text+'</span></div>';
+      leg += '<div class="li"><img src="icons_v2/marker_v2.png"/><img class="g" src="'+ICON(it.node)+'"/><span>'+it.text+'</span></div>';
     }
   });
   leg += '</div>';
