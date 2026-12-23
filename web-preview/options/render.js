@@ -1,6 +1,7 @@
 
 // Shared renderer for map options A/B/C. Design space 1280x720.
-const GLYPH = {battle:"battle",elite:"elite",chest:"chest",shop:"shop",rest:"rest",event:"event",boss:"boss",start:"battle"};
+// Pictorial icons (no characters) for the option maps; live v5 preview still uses assets/glyph_*.png.
+const ICON = t => "icons/icon_" + t + ".png";
 function renderOption(O){
   const stage = document.getElementById("stage");
   const N = {}; O.nodes.forEach(n=>{ n.r = n.type==="boss" ? 21 : 16; N[n.id]=n; });
@@ -41,6 +42,16 @@ function renderOption(O){
     svg += '<text x="'+r.x+'" y="'+r.y+'" text-anchor="middle" font-family="Noto Serif CJK TC, serif" font-weight="700" font-size="'+(r.size||22)+'" fill="'+(r.color||"#e9dcb6")+'" stroke="rgba(0,0,0,.85)" stroke-width="4" paint-order="stroke" letter-spacing="4" opacity=".92">'+r.name+'</text>';
   });
   svg += '</svg>';
+  // ---- difficulty badges (skull icons per tier; tier 4 = special purple) ----
+  let diff = "";
+  (O.difficulty||[]).forEach(b=>{
+    const sz = b.tier===4 ? 46 : 34, gap = 1;
+    const n = b.tier===4 ? 1 : b.tier;
+    let imgs = "";
+    for(let i=0;i<n;i++) imgs += '<img src="icons/icon_diff'+b.tier+'.png" alt=""/>';
+    diff += '<div class="diff d'+b.tier+'" style="left:'+(b.x/1280*100)+'%;top:'+(b.y/720*100)+'%;--s:'+sz+'px">' + imgs +
+      (b.label ? '<span>'+b.label+'</span>' : '') + '</div>';
+  });
   // ---- nodes ----
   let html = "";
   O.nodes.forEach(n=>{
@@ -51,7 +62,7 @@ function renderOption(O){
     const lp = n.lp || "b";
     html += '<button class="'+cls+'" style="left:'+(n.x/1280*100)+'%;top:'+(n.y/720*100)+'%;width:'+size+'px;height:'+size+'px;margin:'+(-size/2)+'px 0 0 '+(-size/2)+'px">' +
       '<img class="mk-bg" src="../assets/map_marker.png" alt=""/>' +
-      '<img class="mk-glyph" src="../assets/glyph_'+GLYPH[n.type]+'.png" alt=""/>' +
+      '<img class="mk-glyph" src="'+ICON(n.type)+'" alt=""/>' +
       '<span class="lbl lp-'+lp+'">'+n.label+'</span></button>';
   });
   const hereTop = start.y - 23 - 8;
@@ -61,8 +72,12 @@ function renderOption(O){
   O.legend.forEach(it=>{
     if(it.line){ const s = styles[it.line];
       leg += '<div class="li"><svg width="46" height="12"><line x1="2" y1="6" x2="36" y2="6" stroke="'+s.color+'" stroke-width="'+s.w+'"'+(s.dash?' stroke-dasharray="'+s.dash+'"':'')+' stroke-linecap="round"/><path d="M36,1 L45,6 L36,11 Z" fill="'+s.color+'"/></svg><span>'+it.text+'</span></div>';
+    } else if(it.diff){
+      const n = it.diff===4 ? 1 : it.diff;
+      let imgs = ""; for(let i=0;i<n;i++) imgs += '<img class="ds" src="icons/icon_diff'+it.diff+'.png"/>';
+      leg += '<div class="li dl"><span class="dsk">'+imgs+'</span><span>'+it.text+'</span></div>';
     } else {
-      leg += '<div class="li"><img src="../assets/map_marker.png"/><img class="g" src="../assets/glyph_'+it.node+'.png"/><span>'+it.text+'</span></div>';
+      leg += '<div class="li"><img src="../assets/map_marker.png"/><img class="g" src="'+ICON(it.node)+'"/><span>'+it.text+'</span></div>';
     }
   });
   leg += '</div>';
@@ -70,6 +85,6 @@ function renderOption(O){
   document.getElementById("ui").innerHTML =
     '<div class="m-title">'+O.title+'<small>'+O.sub+'</small></div>' +
     '<div class="m-banner">無名武士　Lv.<b>1</b>　HP <b>30/30</b>　金幣 <b>0</b>　骰×<b>3</b>　武器：赤手空拳</div>' +
-    svg + html + here + leg +
+    svg + diff + html + here + leg +
     '<div class="m-bottom"><div class="m-scroll"><div class="h">目前：出發・'+start.label+'</div><div class="d">'+O.hint+'</div></div></div>';
 }

@@ -9,7 +9,7 @@ html,body{margin:0;background:#000;overflow:hidden}
 .mnode.mk .lbl.lp-t{top:auto;bottom:100%;transform:translate(-50%,3px)}
 .mnode.mk .lbl.lp-l{left:auto;right:100%;top:50%;transform:translate(-4px,-50%)}
 .mnode.mk .lbl.lp-r{left:100%;top:50%;transform:translate(4px,-50%)}
-.mnode.mk.start img.mk-glyph{filter:hue-rotate(80deg) saturate(.6) brightness(1.3)}
+.mnode.mk.start img.mk-glyph{filter:none}
 .legend{position:absolute;padding:8px 14px 10px;background:linear-gradient(180deg,rgba(18,16,12,.9),rgba(8,8,7,.92));border:1px solid rgba(196,170,110,.55);border-radius:4px;font-family:"Noto Serif CJK TC",serif;color:#ecdfbf;box-shadow:0 4px 14px rgba(0,0,0,.7);font-size:13px}
 .legend .lt{font-weight:700;letter-spacing:.3em;color:#e8d3a0;margin-bottom:4px;font-size:14px}
 .legend .li{display:flex;align-items:center;gap:8px;height:24px;position:relative}
@@ -68,11 +68,19 @@ const OPT = {
   ["w2","n1","main",-12],["n1","n2","main",10],["n2","n3","main",-10],["n3","boss","main",-15],
   ["w2","v1","risk",12],["v1","v2","risk",-10],["v2","v3","risk",10],["v3","boss","risk",15]
  ],
+ difficulty: [
+  {x:112, y:231, tier:1},
+  {x:440, y:150, tier:2},
+  {x:760, y:150, tier:3},
+  {x:1085, y:151, tier:4},
+  {x:1090, y:632, tier:4}
+ ],
  legend: [
   {line:"main", text:"安穩主路"},
   {line:"risk", text:"險路・多精銳"},
   {line:"side", text:"支線・寶箱秘境"},
-  {node:"rest", text:"休憩"}, {node:"shop", text:"商人"}, {node:"boss", text:"區域頭目"}
+  {node:"rest", text:"休憩"}, {node:"shop", text:"商人"}, {node:"boss", text:"區域頭目"},
+  {diff:1, text:"難度・低"}, {diff:2, text:"難度・中"}, {diff:3, text:"難度・高"}, {diff:4, text:"難度・最難"}
  ],
  hint: "選擇下一站 — 由左面港村出發，穿過森林、沼澤，再揀雪嶺或火山一路向右"
 };
