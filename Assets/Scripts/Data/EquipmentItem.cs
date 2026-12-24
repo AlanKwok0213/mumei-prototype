@@ -109,7 +109,7 @@ namespace Mumei
         public static EquipmentItem RandomLoot(bool allowNamed = false)
         {
             var pool = AllLoot.FindAll(e => allowNamed || e.Tier != EquipTier.Named);
-            return pool[Random.Range(0, pool.Count)];
+            return pool[UnityEngine.Random.Range(0, pool.Count)];
         }
     }
 }

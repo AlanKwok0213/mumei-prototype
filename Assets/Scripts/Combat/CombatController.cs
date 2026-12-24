@@ -11,8 +11,10 @@ namespace Mumei
         public FighterActor Enemy;
         public DiceRoller Dice = new DiceRoller();
         public CombatPhase Phase = CombatPhase.PlayerRoll;
-        public List<DieFace> PendingActions = new List<DieFace>();
-        public int SelectedDieIndex = -1;
+        public List<DieFace> PendingActions => Dice.CurrentRoll;
+        public int Round { get; private set; }
+        public int SwordCount => PendingActions.FindAll(f => f == DieFace.Attack).Count;
+        public bool NeedsTarget => SwordCount > 0 || PendingActions.Contains(DieFace.HeavyStrike);
         public string LogZh = "";
         public PlayerProgress Progress;
         public bool IsElite;
@@ -36,7 +38,7 @@ namespace Mumei
                 Hp = progress.Hp,
                 Position = 1,
                 Facing = Facing.Right,
-                AttackPower = 4 + (progress.Weapon != null ? progress.Weapon.AttackBonus : 0),
+                AttackPower = 4,
                 DefensePower = 2 + (progress.Shield != null ? progress.Shield.DefenseBonus : 0),
                 IdleSprite = loadSprite("samurai_idle"),
                 AttackSprite = loadSprite("samurai_attack")
@@ -61,34 +63,41 @@ namespace Mumei
             Dice.SetFaces(progress.BuildDieFaces());
             Phase = CombatPhase.PlayerRoll;
             PendingActions.Clear();
-            AppendLog(boss ? "頭目戰開始！" : elite ? "精銳出現！" : "戰鬥開始！赤手空拳，小心面向。");
+            Round = 1;
+            AppendLog(boss ? "頭目戰開始！" : elite ? "精銳出現！" : "戰鬥開始！");
         }
 
         public void BeginPlayerRoll()
         {
-            Phase = CombatPhase.PlayerRoll;
+            if (Phase != CombatPhase.PlayerRoll) return;
             Player.ResetBlock();
             var roll = Dice.Roll(Progress.DiceCount);
-            PendingActions = new List<DieFace>(roll);
             Phase = CombatPhase.PlayerAssign;
             AppendLog("擲骰：" + DescribeRoll(roll) + "（可重擲一次）");
         }
 
         public bool TryReroll()
         {
-            if (Phase != CombatPhase.PlayerAssign || Dice.RerollUsed) return false;
-            var roll = Dice.RerollAll(Progress.DiceCount);
-            PendingActions = new List<DieFace>(roll);
-            AppendLog("重擲：" + DescribeRoll(roll));
+            if (Phase != CombatPhase.PlayerAssign || !Dice.TryReroll()) return false;
+            AppendLog("重擲：" + DescribeRoll(PendingActions));
             return true;
         }
 
-        public void ResolvePlayerActionsInOrder()
+        public void ResolvePlayerActionsInOrder(BodyPart target, bool combo)
         {
             if (Phase != CombatPhase.PlayerAssign) return;
             Phase = CombatPhase.PlayerResolve;
+            int paired = combo && SwordCount >= 2 ? 2 : 0;
             foreach (var face in PendingActions)
-                ResolveFace(Player, Enemy, face, true);
+            {
+                if (!Enemy.IsAlive) break;
+                if (face == DieFace.Attack && paired > 0)
+                {
+                    if (paired-- == 1) continue;
+                    ResolveFace(Player, Enemy, face, true, target, true);
+                }
+                else ResolveFace(Player, Enemy, face, true, target);
+            }
             PendingActions.Clear();
 
             if (!Enemy.IsAlive)
@@ -103,23 +112,23 @@ namespace Mumei
         {
             Phase = CombatPhase.EnemyTurn;
             Enemy.ResetBlock();
-            // Simple AI: prefer turn/move to get advantage, then attack
             float roll = UnityEngine.Random.value;
-            if (Mathf.Abs(Enemy.Position - Player.Position) > 1 && roll < 0.45f)
+            if (Mathf.Abs(Enemy.Position - Player.Position) > 1)
             {
+                Enemy.Facing = Enemy.Position > Player.Position ? Facing.Left : Facing.Right;
                 ResolveFace(Enemy, Player, DieFace.Move, false);
             }
-            else if (ActionResolver.DirectionMultiplier(Enemy, Player) < 1.3f && roll < 0.7f)
+            else if ((Player.Position - Enemy.Position) * (int)Enemy.Facing < 0)
             {
                 ResolveFace(Enemy, Player, DieFace.Turn, false);
             }
-            else if (UnityEngine.Random.value < 0.25f)
+            else if (roll < 0.25f)
             {
                 ResolveFace(Enemy, Player, DieFace.Defense, false);
             }
             else
             {
-                ResolveFace(Enemy, Player, DieFace.Attack, false);
+                ResolveFace(Enemy, Player, DieFace.Attack, false, (BodyPart)UnityEngine.Random.Range(0, 5));
             }
 
             if (!Player.IsAlive)
@@ -132,10 +141,11 @@ namespace Mumei
             }
 
             Phase = CombatPhase.PlayerRoll;
-            BeginPlayerRoll();
+            Round++;
         }
 
-        void ResolveFace(FighterActor self, FighterActor other, DieFace face, bool isPlayer)
+        void ResolveFace(FighterActor self, FighterActor other, DieFace face, bool isPlayer,
+            BodyPart target = BodyPart.Torso, bool combo = false)
         {
             int weaponBonus = isPlayer && Progress.Weapon != null ? Progress.Weapon.AttackBonus : 0;
             switch (face)
@@ -150,10 +160,17 @@ namespace Mumei
                         AppendLog(self.NameZh + "的攻擊打空了（距離太遠）。");
                         break;
                     }
+                    if (UnityEngine.Random.Range(0, 100) >= FighterActor.Accuracy(target))
+                    {
+                        AppendLog(self.NameZh + " 未命中");
+                        break;
+                    }
                     int dmg = ActionResolver.ComputeAttackDamage(self, other, heavy, weaponBonus);
+                    if (combo) dmg = dmg * 2 + 2;
                     string dir = ActionResolver.DirectionLabelZh(self, other);
                     int lost = other.ApplyDamage(dmg);
-                    AppendLog(self.NameZh + "發動" + (heavy ? "重擊" : "攻擊") + "（" + dir + "×）造成 " + dmg + " 傷害" +
+                    if (lost > 0) other.Wounds[(int)target]++;
+                    AppendLog(self.NameZh + "發動" + (combo ? "連擊" : heavy ? "重擊" : "攻擊") + "（" + dir + "）造成 " + lost + " 傷害" +
                               (lost < dmg ? "（擋去 " + (dmg - lost) + "）" : "") + "。");
                     break;
                 }
@@ -202,9 +219,7 @@ namespace Mumei
         {
             AppendLog("勝利！");
             Progress.Hp = Player.Hp;
-            int xp = IsBoss ? 20 : IsElite ? 12 : 6;
             int gold = IsBoss ? 25 : IsElite ? 12 : 5;
-            Progress.GainXp(xp);
             Progress.Gold += gold;
             Progress.NodesCleared++;
             Phase = CombatPhase.CheckEnd;

@@ -34,7 +34,7 @@ namespace Mumei
                 Row = 1,
                 Type = NodeType.Battle,
                 TitleZh = "出發・林緣",
-                DescZh = "赤手空拳踏入野外。",
+                DescZh = "手持木刀踏入野外。",
                 Available = true,
                 Reachable = true
             };

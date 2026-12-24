@@ -8,11 +8,9 @@ namespace Mumei
         public string HeroNameZh = "無銘武士";
         public int MaxHp = 30;
         public int Hp = 30;
-        public int Level = 1;
-        public int Xp = 0;
         public int Gold = 0;
-        public int DiceCount = 3;
-        public EquipmentItem Weapon = EquipmentItem.Fist();
+        public int DiceCount => Weapon != null && Weapon.Id != "fist" ? 4 : 3;
+        public EquipmentItem Weapon = EquipmentItem.WoodenBlade();
         public EquipmentItem Shield;
         public List<EquipmentItem> Inventory = new List<EquipmentItem>();
         public int CurrentAct = 1;
@@ -47,20 +45,6 @@ namespace Mumei
 
         public void Heal(int amount) { Hp = Mathf.Min(MaxHp, Hp + amount); }
         public void TakeDamage(int amount) { Hp = Mathf.Max(0, Hp - amount); }
-
-        public void GainXp(int amount)
-        {
-            Xp += amount;
-            while (Xp >= Level * 10)
-            {
-                Xp -= Level * 10;
-                Level++;
-                MaxHp += 5;
-                Hp = MaxHp;
-                if (Level == 3 || Level == 5)
-                    DiceCount = Mathf.Min(5, DiceCount + 1);
-            }
-        }
 
         public void Equip(EquipmentItem item)
         {

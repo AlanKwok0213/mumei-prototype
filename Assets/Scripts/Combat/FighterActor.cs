@@ -2,8 +2,21 @@ using UnityEngine;
 
 namespace Mumei
 {
+    public enum BodyPart { Head, Torso, RightArm, LeftArm, Legs }
+
     public class FighterActor
     {
+        public readonly int[] Wounds = new int[5];
+        public static int Accuracy(BodyPart part)
+        {
+            switch (part)
+            {
+                case BodyPart.Head: return 45;
+                case BodyPart.Torso: return 95;
+                case BodyPart.Legs: return 80;
+                default: return 70;
+            }
+        }
         public string NameZh;
         public bool IsPlayer;
         public int MaxHp;

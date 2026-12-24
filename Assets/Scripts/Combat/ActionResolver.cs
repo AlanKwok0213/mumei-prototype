@@ -20,13 +20,13 @@ namespace Mumei
             bool defenderFacesRight = defender.Facing == Facing.Right;
 
             // Back: attacker is behind where defender is looking
-            bool fromBack = defenderFacesRight ? approachingFromRight : !approachingFromRight;
+            bool fromBack = defenderFacesRight != approachingFromRight;
             // Side: attacker not in the column the defender faces toward, but not fully back —
             // simplified: if attacker faces same way as defender while adjacent => side/back lean
             bool sameFacing = attacker.Facing == defender.Facing;
 
-            if (fromBack) return 1.75f;
             if (sameFacing) return 1.35f; // side-ish
+            if (fromBack) return 1.75f; // side-ish
             return 1f; // front
         }
 

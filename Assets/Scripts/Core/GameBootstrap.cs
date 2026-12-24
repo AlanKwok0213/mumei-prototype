@@ -198,7 +198,7 @@ namespace Mumei
         void RefreshStatus()
         {
             string toastLine = string.IsNullOrEmpty(_toast) ? "" : ("\n" + _toast);
-            _statusText.text = _progress.HeroNameZh + "  Lv." + _progress.Level +
+            _statusText.text = _progress.HeroNameZh +
                 "  HP " + _progress.Hp + "/" + _progress.MaxHp +
                 "  金幣 " + _progress.Gold +
                 "  骰×" + _progress.DiceCount +
@@ -223,7 +223,7 @@ namespace Mumei
             ClearTemp(_diceRoot);
             SetBg("bg_map");
             _titleText.text = "無銘之途";
-            _hintText.text = "吞兵王吞盡天下銘兵。赤手空拳，踏入野外。";
+            _hintText.text = "吞兵王吞盡天下銘兵。手持木刀，踏入野外。";
             _logText.text = "原型 v0.1 — 地圖／行動骰戰鬥／探索事件／裝備";
             CreateButton(_mapRoot, "開始旅途", new Vector2(0, -40), new Vector2(240, 64), StartRun);
             CreateButton(_mapRoot, "說明", new Vector2(0, -120), new Vector2(240, 56), ShowHelp);
@@ -495,7 +495,7 @@ namespace Mumei
         #region Combat
         void StartCombat(bool elite, bool boss, string bg)
         {
-            SetDefaultHudVisible(true);
+            SetDefaultHudVisible(false);
             _phase = GamePhase.Combat;
             ClearTemp(_mapRoot);
             ClearTemp(_eventRoot);
@@ -503,7 +503,6 @@ namespace Mumei
             ClearTemp(_diceRoot);
             SetBg(bg);
             _titleText.text = boss ? "頭目戰" : elite ? "精銳戰" : "戰鬥";
-            _hintText.text = "擲骰 →（可重擲）→ 執行行動。面向決定傷害。";
 
             // Lane slots visual
             for (int i = 0; i < ActionResolver.LaneSize; i++)
@@ -515,8 +514,8 @@ namespace Mumei
 
             _playerImg = CreateImage(_combatRoot, "Player", new Vector2(-160, 40), new Vector2(180, 220));
             _enemyImg = CreateImage(_combatRoot, "Enemy", new Vector2(160, 40), new Vector2(160, 200));
-            _playerHpText = CreateText(_combatRoot, "PHP", 18, TextAnchor.MiddleCenter, new Vector2(-160, -160), new Vector2(200, 30), "");
-            _enemyHpText = CreateText(_combatRoot, "EHP", 18, TextAnchor.MiddleCenter, new Vector2(160, -160), new Vector2(200, 30), "");
+            _playerHpText = CreateText(_combatRoot, "PHP", 20, TextAnchor.MiddleCenter, new Vector2(-400, 290), new Vector2(440, 50), "");
+            _enemyHpText = CreateText(_combatRoot, "EHP", 20, TextAnchor.MiddleCenter, new Vector2(400, 290), new Vector2(440, 50), "");
 
             _combat.OnCombatEnded = OnCombatEnded;
             _combat.StartCombat(_progress, elite, boss, LoadSprite);
@@ -524,7 +523,6 @@ namespace Mumei
             if (_combat.Enemy.IdleSprite != null) _enemyImg.sprite = _combat.Enemy.IdleSprite;
             _playerImg.preserveAspect = true;
             _enemyImg.preserveAspect = true;
-            _combat.BeginPlayerRoll();
             RefreshCombatView();
             BuildDiceButtons();
         }
@@ -550,34 +548,123 @@ namespace Mumei
             img.rectTransform.anchoredPosition = new Vector2(x, 40);
         }
 
-        void BuildDiceButtons()
+        static readonly string[] DieIcons = { "attack", "defense", "heal", "move", "turn", "blank", "heavy" };
+
+        void DrawBody(FighterActor actor, float x, bool targeting = false, bool combo = false)
+        {
+            void Part(BodyPart part, float dx, float y, float width, float height)
+            {
+                int wounds = actor.Wounds[(int)part];
+                var pos = new Vector2(x + dx, y);
+                var size = new Vector2(width, height);
+                Image image;
+                if (targeting)
+                    image = CreateButton(_diceRoot, FighterActor.Accuracy(part) + "%", pos, size,
+                        () => ResolveRound(part, combo)).image;
+                else
+                    image = CreateImage(_diceRoot, part.ToString(), pos, size);
+                image.color = wounds == 0 ? new Color(.18f,.55f,.42f) :
+                    wounds == 1 ? new Color(.85f,.56f,.14f) : new Color(.73f,.18f,.14f);
+            }
+            float scale = targeting ? 1f : .56f;
+            float center = targeting ? 0 : 145;
+            Part(BodyPart.Head, 0, center + 111*scale, 62*scale, 54*scale);
+            Part(BodyPart.Torso, 0, center + 24*scale, 84*scale, 108*scale);
+            Part(BodyPart.RightArm, -78*scale, center + 17*scale, 62*scale, 106*scale);
+            Part(BodyPart.LeftArm, 78*scale, center + 17*scale, 62*scale, 106*scale);
+            Part(BodyPart.Legs, 0, center - 91*scale, 78*scale, 110*scale);
+        }
+
+        void ResolveRound(BodyPart target, bool combo)
+        {
+            _combat.ResolvePlayerActionsInOrder(target, combo);
+            if (_phase != GamePhase.Combat) return;
+            RefreshCombatView();
+            BuildDiceButtons();
+        }
+
+        void ChooseTarget(bool combo)
+        {
+            if (!_combat.NeedsTarget)
+            {
+                ResolveRound(BodyPart.Torso, false);
+                return;
+            }
+            BuildDiceButtons(true);
+            CreateImage(_diceRoot, "Aim", Vector2.zero, new Vector2(310, 480)).color = new Color(.09f,.08f,.1f,.98f);
+            CreateText(_diceRoot, "AimTitle", 22, TextAnchor.MiddleCenter, new Vector2(0,183),
+                new Vector2(300,40), combo ? "連擊 · 命中率" : "瞄準 · 命中率");
+            DrawBody(_combat.Enemy, 0, true, combo);
+            CreateButton(_diceRoot, "返回骰盤", new Vector2(0,-193), new Vector2(155,44), ShowRoll);
+        }
+
+        void BuildDiceButtons(bool popup = false)
         {
             ClearTemp(_diceRoot);
-            if (_combat.Phase != CombatPhase.PlayerAssign) return;
+            DrawBody(_combat.Player, -546);
+            DrawBody(_combat.Enemy, 546);
+            CreateText(_diceRoot, "Round", 26, TextAnchor.MiddleCenter, new Vector2(0,290),
+                new Vector2(250,55), "第 " + _combat.Round + " 回合");
+            if (popup) return;
+            var lines = _combat.LogZh.Split('\n');
+            CreateText(_diceRoot, "LastAction", 18, TextAnchor.MiddleCenter, new Vector2(0,-132),
+                new Vector2(930,60), string.Join("\n", lines, 0, Mathf.Min(2, lines.Length)));
+            CreateButton(_diceRoot, "裝備", new Vector2(-210,-250), new Vector2(140,52), () =>
+            {
+                BuildDiceButtons(true);
+                CreateImage(_diceRoot, "Gear", Vector2.zero, new Vector2(580,320)).color = new Color(.1f,.1f,.13f,.98f);
+                CreateText(_diceRoot, "Items", 22, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(530,240),
+                    "武器：" + _progress.Weapon.NameZh + "　盾：" + (_progress.Shield?.NameZh ?? "無") +
+                    "\n\n背包：" + string.Join("、", _progress.Inventory.ConvertAll(item => item.NameZh)));
+                CreateButton(_diceRoot, "收起", new Vector2(0,-210), new Vector2(140,52), () => BuildDiceButtons());
+            });
+            CreateButton(_diceRoot, _combat.Phase == CombatPhase.PlayerRoll ? "擲骰 × " + _progress.DiceCount : "骰盤",
+                new Vector2(0,-250), new Vector2(210,58), ShowRoll);
+            CreateButton(_diceRoot, "戰報", new Vector2(210,-250), new Vector2(140,52), () =>
+            {
+                BuildDiceButtons(true);
+                CreateImage(_diceRoot, "History", Vector2.zero, new Vector2(810,420)).color = new Color(.09f,.08f,.1f,.98f);
+                CreateText(_diceRoot, "Log", 18, TextAnchor.UpperLeft, Vector2.zero, new Vector2(740,360),
+                    string.Join("\n", lines, 0, Mathf.Min(12, lines.Length)));
+                CreateButton(_diceRoot, "收起", new Vector2(0,-255), new Vector2(140,52), () => BuildDiceButtons());
+            });
+        }
+
+        void ShowRoll()
+        {
+            if (_combat.Phase == CombatPhase.PlayerRoll) _combat.BeginPlayerRoll();
+            BuildDiceButtons(true);
+            CreateImage(_diceRoot, "DicePanel", new Vector2(0,-173), new Vector2(810,293)).color = new Color(.09f,.08f,.1f,.98f);
+            CreateText(_diceRoot, "LockHint", 19, TextAnchor.MiddleCenter, new Vector2(0,-60),
+                new Vector2(730,40), "點骰保留　·　相鄰先可攻擊　·　由左至右結算");
 
             float startX = -(_combat.PendingActions.Count - 1) * 60f;
             for (int i = 0; i < _combat.PendingActions.Count; i++)
             {
                 var face = _combat.PendingActions[i];
-                var label = DiceRoller.FaceNameZh(face);
-                CreateButton(_diceRoot, label, new Vector2(startX + i * 120f, -240), new Vector2(110, 48), () => { });
+                int index = i;
+                var locked = _combat.Dice.Locked;
+                var button = CreateButton(_diceRoot, "", new Vector2(startX+i*120,-139), new Vector2(92,92), () =>
+                {
+                    if (!locked.Add(index)) locked.Remove(index);
+                    ShowRoll();
+                });
+                button.image.color = locked.Contains(i) ? new Color(1,.77f,.27f) : Color.gray;
+                var icon = CreateImage(button.transform, "Face", Vector2.zero, new Vector2(76,76));
+                icon.sprite = LoadSprite("die_" + DieIcons[(int)face]);
+                icon.raycastTarget = false;
+                CreateText(button.transform, "FaceName", 16, TextAnchor.MiddleCenter, new Vector2(0,-60),
+                    new Vector2(110,25), DiceRoller.FaceNameZh(face));
             }
 
-            if (!_combat.Dice.RerollUsed)
-                CreateButton(_diceRoot, "重擲一次", new Vector2(-140, -300), new Vector2(180, 48), () =>
-                {
-                    if (_combat.TryReroll()) { RefreshCombatView(); BuildDiceButtons(); }
-                });
-
-            CreateButton(_diceRoot, "執行全部行動", new Vector2(140, -300), new Vector2(200, 48), () =>
+            CreateButton(_diceRoot, "重擲", new Vector2(-280,-266), new Vector2(150,48), () =>
             {
-                _combat.ResolvePlayerActionsInOrder();
-                RefreshCombatView();
-                if (_phase == GamePhase.Combat && _combat.Phase == CombatPhase.PlayerAssign)
-                    BuildDiceButtons();
-                else
-                    ClearTemp(_diceRoot);
-            });
+                if (_combat.TryReroll()) ShowRoll();
+            }).interactable = !_combat.Dice.RerollUsed && _combat.Dice.Locked.Count < _combat.PendingActions.Count;
+            CreateButton(_diceRoot, "依序執行", new Vector2(-95,-266), new Vector2(150,48), () => ChooseTarget(false));
+            CreateButton(_diceRoot, "兩劍連擊", new Vector2(95,-266), new Vector2(150,48), () => ChooseTarget(true))
+                .interactable = _combat.SwordCount >= 2;
+            CreateButton(_diceRoot, "收起", new Vector2(280,-266), new Vector2(150,48), () => BuildDiceButtons());
         }
 
         void OnCombatEnded()

@@ -562,7 +562,7 @@ namespace Mumei
         void Refresh()
         {
             if (_text == null || _progress == null) return;
-            _text.text = _progress.HeroNameZh + "　Lv." + _progress.Level +
+            _text.text = _progress.HeroNameZh +
                 "　HP " + _progress.Hp + "/" + _progress.MaxHp +
                 "　金幣 " + _progress.Gold +
                 "　骰×" + _progress.DiceCount +
