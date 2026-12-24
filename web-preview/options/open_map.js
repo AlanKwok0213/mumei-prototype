@@ -254,7 +254,7 @@ fogTex.width = WORLD + 2*PAD; fogTex.height = WORLD + 2*PAD;
 }
 const ICON = t => "icons_emblem/badge_" + t + ".png";   // white flat emblems inside the charcoal shield badge with white border
 const UNKNOWN_ICON = "icons_emblem/badge_unknown.png";   // white ? inside the dashed charcoal shield
-const PLAYER_ICON = "icons_emblem/player_banner.png";   // blue hanging banner player marker (ref_banner_blue); previous red-pole flag kept at icons_emblem/player_flag.png   // ornate gold player flag, separate marker
+const PLAYER_ICON = "icons_emblem/player_pawn.png";   // board-game pawn player marker (轉做棋子); previous blue banner kept at icons_emblem/player_banner.png, red-pole flag at icons_emblem/player_flag.png
 const nodeEls = [];
 let pflag = null;
 
