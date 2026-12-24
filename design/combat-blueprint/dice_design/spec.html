@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="zh-HK"><head><meta charset="utf-8">
+<style>
+@page { size: A4 landscape; margin: 12mm 14mm; }
+body { font-family: "Noto Sans CJK HK","Noto Sans CJK TC",sans-serif; color:#2a2018; font-size: 10.5pt; line-height:1.35; }
+h1 { font-family:"Noto Serif CJK HK","Noto Serif CJK TC",serif; font-size: 24pt; margin:0 0 4pt 0; color:#5c1e1e; }
+h2 { font-family:"Noto Serif CJK HK","Noto Serif CJK TC",serif; font-size: 13.5pt; margin: 8pt 0 3pt 0; color:#5c1e1e; border-bottom: 1.5pt solid #b08a3c; padding-bottom:2pt; }
+.sub { color:#6a5a44; font-size:10.5pt; margin-bottom:6pt; }
+.legend { background:#f4ead2; border:1pt solid #b08a3c; padding:5pt 9pt; font-size:10.5pt; }
+ul { margin: 3pt 0 3pt 0; padding-left: 18pt; }
+li { margin: 1.5pt 0; }
+table { border-collapse: collapse; width:100%; margin-top:4pt; font-size:10.5pt; }
+th, td { border: 0.8pt solid #a08858; padding: 3pt 7pt; text-align:left; vertical-align:top; }
+th { background:#5c1e1e; color:#f4ead2; font-weight:bold; }
+tr:nth-child(even) td { background:#faf4e6; }
+.layout { width:100%; border:none; }
+.layout td.lc { border:none; background:none !important; vertical-align:top; width:50%; padding:0 10pt 0 0; }
+.tag { color:#8a2a2a; font-weight:bold; }
+.page { page-break-before: always; }
+.img { width: 100%; border: 0.8pt solid #a08858; }
+.cap { font-size: 10.5pt; color:#3a3028; margin-top:4pt; }
+</style></head><body>
+<h1>《無銘之途》擲骰設計（建議稿）</h1>
+<div class="sub">擲骰手法參考《奇妙探險隊》　·　擲骰子數同有冇重擲都睇裝備能力　·　2026-12-24</div>
+<div class="legend"><b>點樣睇呢份設計：</b>冇標示嘅係你已經決定嘅規則。標 <span class="tag">建議</span> 嘅係我提出嘅做法，標 <span class="tag">例子</span> 嘅係示意數值或者示意內容，兩樣都未定，等你決定。</div>
+
+<table class="layout"><tr><td class="lc">
+<h2>一、你已決定嘅規則</h2>
+<ul>
+<li>擲骰用《奇妙探險隊》嘅手法：骰面係行動符號，唔係點數；一次擲晒全部骰；留低想要嘅骰，重擲其餘；擲出嚟嘅骰組成組合，發動行動；組合可以係一粒或者幾粒；一回合可以發動組合，然後結束回合。</li>
+<li>擲幾多粒骰，取決於裝備能力。</li>
+<li>有冇得重擲，都係睇裝備能力。</li>
+<li>骰子分三種：每個職業都有嘅基礎骰、跟裝備欄而家裝住嘅武器變嘅武器骰、職業專屬嘅技能骰。</li>
+<li>攻擊時睇武器同身上 buff，決定骰子數量，同埋傷害或防禦。</li>
+<li>玩家可以揀攻擊敵人邊個部位。</li>
+<li>擲骰畫面用彈出視窗，喺下面一半中間。</li>
+</ul>
+
+<h2>二、裝備能力點樣俾骰</h2>
+<ul>
+<li>每回合開始，按裝備欄而家嘅裝備同身上 buff 組成骰池，然後一次擲晒。</li>
+<li><span class="tag">例子</span>：基礎骰 2 粒（每個職業都有）。</li>
+<li><span class="tag">例子</span>：裝備欄每件武器加武器骰，長劍 +1 粒、匕首 +1 粒。</li>
+<li><span class="tag">例子</span>：裝備欄放入職業道具、進化成職業之後，加職業技能骰 1 粒。</li>
+<li>身上 buff 都會影響骰子數量（你已定），點樣加減未定。</li>
+<li>圖中例子：2 + 1 + 1 + 1 = 共 5 粒。</li>
+</ul>
+
+<h2>三、裝備能力點樣俾重擲</h2>
+<ul>
+<li><span class="tag">建議</span>：每回合第一次擲骰一定有，唔計做重擲。</li>
+<li><span class="tag">建議</span>：之後可唔可以重擲、可以重擲幾多次，由裝備能力提供。冇任何裝備提供重擲，就只擲一次。</li>
+<li><span class="tag">例子</span>：匕首嘅能力俾 1 次重擲。</li>
+<li><span class="tag">建議</span>：重擲時，留低嘅骰唔會再擲，只擲其餘骰仔。</li>
+</ul>
+</td><td class="lc" style="padding:0 0 0 10pt">
+<h2>四、回合流程（《奇妙探險隊》手法）</h2>
+<ul>
+<li>1. 你的回合開始，下面一半中間彈出「擲骰 · 組合」。</li>
+<li>2. 按裝備能力同 buff 組成骰池，一次擲晒全部骰。</li>
+<li>3. 留低想要嘅骰。<span class="tag">建議</span>：撳骰仔放入「保留區」。</li>
+<li>4. 如果裝備有提供重擲，而且仲有次數，可以重擲其餘骰仔。</li>
+<li>5. 右邊列出而家可以組成嘅組合。<span class="tag">建議</span>：撳組合名發動。</li>
+<li>6. 組合可以係一粒或者幾粒骰。用咗嘅骰離開，其餘骰仔可以繼續組合。</li>
+<li>7. 攻擊組合要揀敵人部位。<span class="tag">建議</span>：喺發動攻擊組合嗰陣揀。</li>
+<li>8. 骰仔用晒或者唔想再做，撳「結束回合」。</li>
+</ul>
+
+<h2>五、骰面符號（建議）</h2>
+<table>
+<tr><th style="width:22%">骰子</th><th>六個骰面（建議）</th></tr>
+<tr><td>基礎骰</td><td>劍 ×2、盾 ×2、回復 ×1、空白 ×1</td></tr>
+<tr><td>武器骰：長劍（例子）</td><td>重擊 ×2、劍 ×1、盾 ×1、空白 ×2</td></tr>
+<tr><td>武器骰：匕首（例子）</td><td>突刺 ×3、劍 ×1、空白 ×2</td></tr>
+<tr><td>職業技能骰</td><td>技能 ×2、旗幟（輔助）×1、空白 ×3</td></tr>
+</table>
+<div class="sub" style="margin-top:3pt">符號同每面數量都係建議；職業技能骰嘅效果未定。</div>
+</td></tr></table>
+
+<h2>六、組合表（建議）</h2>
+<table>
+<tr><th style="width:16%">組合</th><th style="width:30%">需要嘅骰面</th><th>效果（建議）</th></tr>
+<tr><td>攻擊</td><td>劍 ×1</td><td>攻擊揀定嘅部位</td></tr>
+<tr><td>連擊</td><td>劍 ×2</td><td>較強嘅攻擊</td></tr>
+<tr><td>防禦</td><td>盾 ×1</td><td>防禦</td></tr>
+<tr><td>堅守</td><td>盾 ×2</td><td>較強嘅防禦</td></tr>
+<tr><td>回復</td><td>回復 ×1</td><td>回復生命</td></tr>
+<tr><td>重擊</td><td>長劍「重擊」×1</td><td>長劍攻擊</td></tr>
+<tr><td>突刺</td><td>匕首「突刺」×1</td><td>匕首攻擊</td></tr>
+<tr><td>貫刺</td><td>劍 ×1 ＋ 匕首「突刺」×1</td><td>例子：傷害較高嘅攻擊</td></tr>
+<tr><td>職業技能</td><td>「技能」×1</td><td>效果未定</td></tr>
+</table>
+<div class="sub" style="margin-top:3pt">傷害同防禦數值未定，所以冇寫具體數字。</div>
+
+<h2>七、未解決問題</h2>
+<ul>
+<li>每件裝備實際加幾多粒骰；身上 buff 點樣加減骰數。</li>
+<li>邊件裝備提供重擲、提供幾多次。</li>
+<li>留低骰仔嘅做法：用「保留區」，定係好似《奇妙探險隊》咁撳骰仔鎖定。</li>
+<li>揀敵人部位係喺組合之前定之後。</li>
+<li>職業技能骰同職業技能組合嘅效果；進化職業之後骰子點變。</li>
+<li>斷手之後，嗰隻手嘅武器同骰子點處理。</li>
+<li>原型舊骰面（移動、轉身等）保留幾多。</li>
+</ul>
+
+<div class="page">
+<h1 style="font-size:18pt">界面圖 1：擲骰之後，列出可用組合</h1>
+<img class="img" width="880" height="495" src="mock1.png">
+<div class="cap">沿用最新下面一半佈局（裝備欄喺左、背包喺右，冇骰仔欄），上半部打鬥畫面冇改。「擲骰 · 組合」彈出視窗喺下面一半中間。左邊「擲骰區」係今次擲出嚟嘅骰，中間「保留區」（建議）放留低嘅骰，右邊列出可用組合（建議）。下面寫明骰仔來源（例子）同重擲（建議：由裝備能力提供，例子：匕首俾 1 次）。</div>
+</div>
+
+<div class="page">
+<h1 style="font-size:18pt">界面圖 2：揀咗組合，揀攻擊部位</h1>
+<img class="img" width="880" height="495" src="mock2.png">
+<div class="cap">揀咗「貫刺」（建議組合：基礎骰嘅劍 ＋ 匕首嘅突刺），兩粒骰用金色框同編號標示。右邊變成已揀組合，下面揀攻擊部位（建議：發動攻擊組合嗰陣揀），例子揀咗「右手」。撳「發動『貫刺』」就攻擊，撳「取消」返去揀組合。</div>
+</div>
+</body></html>

@@ -1,0 +1,5 @@
+N=chr(10)
+s=open('mkdocx.py').read()
+s=s.replace("    t.autofit=False"+N, "    t.autofit=False"+N+"    t._tbl.tblPr.append(parse_xml('<w:tblW %s w:w=\"%d\" w:type=\"dxa\"/>'%(nsdecls('w'), sum(widths)*56.7)))"+N+"    grid=t._tbl.find(qn('w:tblGrid'))"+N+"    if grid is not None:"+N+"        for gc,wd in zip(grid.findall(qn('w:gridCol')),widths): gc.set(qn('w:w'),str(int(wd*56.7)))"+N)
+s=s.replace("from docx.oxml import OxmlElement","from docx.oxml import OxmlElement"+N+"from docx.oxml.parser import parse_xml"+N+"from docx.oxml.ns import nsdecls")
+open('mkdocx.py','w').write(s)
