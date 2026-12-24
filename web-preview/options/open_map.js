@@ -268,7 +268,17 @@ const BOSS_ICON = BOSS_VARIANTS[BOSS_VARIANT];   // white ? inside the dashed ch
 const CHARACTERS = {samurai: "icons_emblem/player_helmet_front_samurai_close.png", knight: "icons_emblem/player_helmet_front_knight_close.png", general: "icons_emblem/player_helmet_front_general_close.png"};
 const CHAR_Q = (Q.get("char") || "samurai").toLowerCase();
 const CHARACTER = CHARACTERS[CHAR_Q] ? CHAR_Q : "samurai";
-const PLAYER_ICON = CHARACTERS[CHARACTER];   // earlier: flat solid-colour yellow king kept at icons_emblem/player_king_yellow.png (純黃色); charcoal + white king kept at icons_emblem/player_king_flat.png; earlier still (純黃色); charcoal + white king kept at icons_emblem/player_king_flat.png; earlier: flat solid-colour charcoal + white king with cross, sword and crown shield (棋子, ref_king_pawn); flat pawn kept at icons_emblem/player_pawn_flat.png; shaded theme pawn kept at icons_emblem/player_pawn_theme.png, blue-and-gold pawn at icons_emblem/player_pawn.png, banner at icons_emblem/player_banner.png, flag at icons_emblem/player_flag.png
+// player icon redesign (用戶：「個玩家個icon同我重新設計」/「幫改」): original flat yellow #ffd21f designs, not copied from the stock sheet.
+// ?player=1 simple clean helmet per character | ?player=2 front-facing armoured bust per character | ?player=3 map pin with a diamond crest (character-neutral) | ?player=4 swallow-tail pennant on a pole (character-neutral) | ?player=current (default, or no param) = the _close helmet per character, unchanged
+const PLAYER_DESIGNS = {
+  "1": {samurai: "icons_emblem/player_d1_helmet_samurai.png", knight: "icons_emblem/player_d1_helmet_knight.png", general: "icons_emblem/player_d1_helmet_general.png"},
+  "2": {samurai: "icons_emblem/player_d2_bust_samurai.png", knight: "icons_emblem/player_d2_bust_knight.png", general: "icons_emblem/player_d2_bust_general.png"},
+  "3": {samurai: "icons_emblem/player_d3_pin.png", knight: "icons_emblem/player_d3_pin.png", general: "icons_emblem/player_d3_pin.png"},
+  "4": {samurai: "icons_emblem/player_d4_pennant.png", knight: "icons_emblem/player_d4_pennant.png", general: "icons_emblem/player_d4_pennant.png"},
+  current: CHARACTERS};
+const PLAYER_Q = (Q.get("player") || "current").toLowerCase();
+const PLAYER_DESIGN = PLAYER_DESIGNS[PLAYER_Q] ? PLAYER_Q : "current";
+const PLAYER_ICON = PLAYER_DESIGNS[PLAYER_DESIGN][CHARACTER];   // earlier: flat solid-colour yellow king kept at icons_emblem/player_king_yellow.png (純黃色); charcoal + white king kept at icons_emblem/player_king_flat.png; earlier still (純黃色); charcoal + white king kept at icons_emblem/player_king_flat.png; earlier: flat solid-colour charcoal + white king with cross, sword and crown shield (棋子, ref_king_pawn); flat pawn kept at icons_emblem/player_pawn_flat.png; shaded theme pawn kept at icons_emblem/player_pawn_theme.png, blue-and-gold pawn at icons_emblem/player_pawn.png, banner at icons_emblem/player_banner.png, flag at icons_emblem/player_flag.png
 const nodeEls = [];
 let pflag = null;
 
@@ -296,7 +306,7 @@ function buildDom(){
   nodesEl.appendChild(boss);
   // player marker: flat solid gold flag (no shield), layered outside/above the current node's own badge
   pflag = document.createElement("img");
-  pflag.className = "pflag helmet"; pflag.src = PLAYER_ICON; pflag.dataset.character = CHARACTER; pflag.alt = "";
+  pflag.className = "pflag helmet"; pflag.src = PLAYER_ICON; pflag.dataset.character = CHARACTER; pflag.dataset.design = PLAYER_DESIGN; pflag.alt = "";
   const legend = document.getElementById("legend");
   const items = [["start","起點・營地"],["battle","戰鬥"],["elite","精銳"],["chest","寶箱"],["shop","商店"],["rest","休息"],["event","事件"]];
   legend.innerHTML = items.map(([t, l]) => '<span class="lg"><img src="' + ICON(t) + '">' + l + '</span>').join("") +
