@@ -275,9 +275,12 @@ const PLAYER_DESIGNS = {
   "2": {samurai: "icons_emblem/player_d2_bust_samurai.png", knight: "icons_emblem/player_d2_bust_knight.png", general: "icons_emblem/player_d2_bust_general.png"},
   "3": {samurai: "icons_emblem/player_d3_pin.png", knight: "icons_emblem/player_d3_pin.png", general: "icons_emblem/player_d3_pin.png"},
   "4": {samurai: "icons_emblem/player_d4_pennant.png", knight: "icons_emblem/player_d4_pennant.png", general: "icons_emblem/player_d4_pennant.png"},
-  current: CHARACTERS};
-const PLAYER_Q = (Q.get("player") || "current").toLowerCase();
-const PLAYER_DESIGN = PLAYER_DESIGNS[PLAYER_Q] ? PLAYER_Q : "current";
+  current: CHARACTERS,
+  // white pennant (用戶：「要第4個純白，中間有角色圖標」): design 4 swallow-tail pennant recoloured flat pure white #ffffff with a very thin charcoal #1d2128 edge for separation,
+  // the diamond replaced by that character's _close helmet recoloured charcoal #1d2128. Default player marker.
+  white: {samurai: "icons_emblem/player_pennant_white_samurai.png", knight: "icons_emblem/player_pennant_white_knight.png", general: "icons_emblem/player_pennant_white_general.png"}};
+const PLAYER_Q = (Q.get("player") || "white").toLowerCase();
+const PLAYER_DESIGN = PLAYER_DESIGNS[PLAYER_Q] ? PLAYER_Q : "white";
 const PLAYER_ICON = PLAYER_DESIGNS[PLAYER_DESIGN][CHARACTER];   // earlier: flat solid-colour yellow king kept at icons_emblem/player_king_yellow.png (純黃色); charcoal + white king kept at icons_emblem/player_king_flat.png; earlier still (純黃色); charcoal + white king kept at icons_emblem/player_king_flat.png; earlier: flat solid-colour charcoal + white king with cross, sword and crown shield (棋子, ref_king_pawn); flat pawn kept at icons_emblem/player_pawn_flat.png; shaded theme pawn kept at icons_emblem/player_pawn_theme.png, blue-and-gold pawn at icons_emblem/player_pawn.png, banner at icons_emblem/player_banner.png, flag at icons_emblem/player_flag.png
 const nodeEls = [];
 let pflag = null;
