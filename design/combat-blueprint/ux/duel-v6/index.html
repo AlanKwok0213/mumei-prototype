@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-HK">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>無銘之途 · 戰鬥操作示意</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#120f10;display:grid;place-items:center;min-height:100vh;color:#fff1cf;font-family:"Noto Serif CJK TC",serif}
+main{width:min(100vw,177.77vh);aspect-ratio:16/9;position:relative;container-type:inline-size;background:linear-gradient(#160f1266,transparent 25%,transparent 70%,#160f12db),url(../../start/v6/v10_bg_c.png) center/cover;overflow:hidden}
+button,output{font:inherit;font-size:1.45cqw;letter-spacing:.08em;color:inherit;background:#172132ee;border:1px solid #f5d793;box-shadow:inset 0 0 0 3px #191315,inset 0 0 0 4px #967242,0 4px 10px #130c0b66;border-radius:.6cqw;padding:1cqw 2cqw}
+button{cursor:pointer}button:hover,button:focus-visible{outline:2px solid #fff2b9;filter:brightness(1.18)}
+header,nav{position:absolute;display:flex;align-items:center;justify-content:center;gap:1cqw;left:0;right:0}
+header{top:2cqw;justify-content:space-between;padding:0 3cqw}nav{bottom:2cqw}
+header button{width:23cqw;font-size:1.35cqw}header button:after{content:"";display:block;height:.5cqw;margin-top:.6cqw;background:linear-gradient(to right,#e0af63 var(--hp),#31242a var(--hp))}
+.red,header button:last-child{background:#692327f5}
+.red{min-width:18cqw;font-size:1.7cqw}
+.unit{position:absolute;bottom:10cqw;height:34cqw;filter:drop-shadow(0 1cqw .5cqw #211412aa)}
+.left{left:18%}.right{right:21%;transform:scaleX(-1)}
+dialog{position:absolute;inset:auto 0 1.8cqw;margin:auto;background:#211d1bf7;color:inherit;border:double .45cqw #cdaa69;border-radius:1cqw;padding:1.6cqw 3cqw;text-align:center;box-shadow:0 1cqw 4cqw #080706aa;max-width:95%}
+dialog::backdrop{background:#130f122e}
+h2{font-size:1.7cqw;margin:0 4cqw 1.1cqw;color:#f5cf86;font-weight:500}
+.close{position:absolute;right:.7cqw;top:.6cqw;padding:.25cqw .8cqw}
+p{font-size:1.35cqw;margin:1cqw}
+.row{display:flex;gap:1cqw;justify-content:center;align-items:center}
+.dice button{width:5.6cqw;height:5.6cqw;padding:0;background:#f6e7c6;color:#322114;font-size:2cqw}
+.dice button:nth-child(4),.dice button:nth-child(5){background:#812e28;color:white}
+.dice button:last-child{background:#986b26;color:white}
+.dice [aria-pressed=true]{outline:.25cqw solid #ffd96d;transform:translateY(-.5cqw)}
+button:disabled{opacity:.5;cursor:default}
+figure{margin:0;font-size:1.3cqw}figure img{display:block;height:17cqw;margin-top:.6cqw}
+[hidden]{display:none!important}
+.map{display:block;width:19cqw;height:25cqw;margin:auto}
+.status{position:absolute;top:9cqw;padding:.4cqw;background:#16171bd9;border-radius:1cqw}
+.status[data-open=health]{left:3cqw}
+.status[data-open=enemy]{right:3cqw}
+.status .map{width:9cqw;height:12cqw}
+.status .map text{font-size:16px}
+.status .map{pointer-events:none}
+.map path{stroke:#161820;stroke-width:2}
+.map text{fill:white;stroke:#201d19;stroke-width:3;paint-order:stroke;font:bold 12px sans-serif;pointer-events:none}
+.map [role=button]{cursor:pointer}
+.map g:is(:hover,:focus) path,.map .picked path{fill:#ffdd80;stroke:white}
+.dice button{position:relative;font-size:2.7cqw}
+.dice [aria-pressed=true]:after{content:'✓';position:absolute;right:-.3em;top:-.3em;background:#265744;color:white;border-radius:50%;font-size:1.3cqw;width:1.6em;border:1px solid gold}
+</style>
+<main>
+<img class="unit left" src="../../start/v16/chars/char_v16_japanese.png" alt="無名者">
+<img class="unit right" src="../../start/v16/chars/char_v16_chinese.png" alt="山賊">
+<header><button style="--hp:80%" data-open="health">無名者　24 / 30　＋</button><output>第三回合</output><button style="--hp:60%" data-open="enemy">山賊　18 / 30　＋</button></header>
+<button class="status" data-open="health" aria-label="查看我方傷勢"></button>
+<button class="status" data-open="enemy" aria-label="查看敵方傷勢"></button>
+<nav><button data-open="gear" aria-label="裝備與背包"><svg width="2em" height="1.3em" viewBox="0 0 32 32" fill="currentColor"><path fill-rule="evenodd" d="M9 8V3H23V8H27Q30 8 30 13V29H2V13Q2 8 5 8Z M12 8H20V6H12Z M6 15V18H14V21H18V18H26V15Z"/></svg></button><button class="red" data-open="roll">⚄　擲骰 ×6</button><button data-open="end" aria-label="結束回合">▶│</button></nav>
+<dialog aria-labelledby="heading">
+<button class="close" aria-label="關閉">×</button><h2 id="heading"></h2>
+<section id="health" title="無名者"><p>長劍　／　匕首</p></section>
+<section id="enemy" title="山賊"><p>木棍　→　重擊</p></section>
+<section id="gear" title="裝備與背包"><div class="row"><figure>裝備欄<img src="equipment.png" alt="已裝備武器及職業道具"></figure><figure>背包<img src="bag.png" alt="格仔背包"></figure></div></section>
+<section id="roll" title="點骰保留"><div class="row dice"></div><p id="hint"></p><div class="row"><button id="reroll" aria-label="重擲未保留骰子">↻　1</button><button class="red" id="combo"></button></div></section>
+<section id="aim" title="瞄準"><button data-open="roll" aria-label="返回骰盤">↶　⚄</button></section>
+<section id="end" title="示範結束"><div id="result"></div><button onclick="location.reload()">↻　重試</button></section>
+</dialog>
+</main>
+<script>
+const $=s=>document.querySelector(s), modal=$('dialog');
+function show(id){
+ if(id!=='end')$('#result').replaceChildren();
+ document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==id);
+ $('#heading').textContent=$('#'+id).title;
+ if(!modal.open)modal.showModal();
+ $('.close').focus();
+}
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>show(b.dataset.open));
+$('.close').onclick=()=>modal.close();
+modal.onclick=e=>{if(e.target===modal)modal.close()};
+const faces=['劍劍盾盾回空','劍劍盾盾回空','劍劍盾盾回空','劍劍重重盾空','劍刺刺閃劍空','技技劍盾回空'];
+let spent=false;
+function refresh(){
+ const dice=[...$('.dice').children], swords=dice.filter(b=>b.dataset.face==='劍').length;
+ const locked=dice.filter(b=>b.ariaPressed==='true').length;
+ $('#hint').textContent=`✓ ${locked} / 6`;
+ $('#combo').textContent=swords>=2?'⚔ 連擊':swords?'攻擊':'結束回合';
+ $('#combo').onclick=()=>show(swords?'aim':'end');
+ $('#reroll').disabled=spent||locked===6;
+}
+function face(b,v){
+ const paths={劍:'M4 27L9 21 5 17 8 14 12 18 24 3 30 2 29 9 15 21 19 25 16 28 12 24 7 30Z',盾:'M16 2L29 7Q29 24 16 30Q3 24 3 7Z M16 6V25Q23 20 25 10Z',回:'M12 3H20V12H29V20H20V29H12V20H3V12H12Z',空:'M16 3A13 13 0 1 0 16.1 3M16 7A9 9 0 1 0 16.1 7',重:'M3 10L12 2 26 16 17 25 12 20 4 29 1 26Z',刺:'M2 27L16 13 15 9 31 1 23 17 19 16 5 30Z',閃:'M18 1L5 18H14L11 31 28 12H18Z',技:'M16 1L20 11 31 16 20 20 16 31 12 20 1 16 12 11Z'};
+ b.dataset.face=v;
+ b.ariaLabel=({重:'重擊',刺:'突刺',技:'技能',閃:'閃避',空:'空白',回:'回復'})[v]||v;
+ b.innerHTML=`<svg width="65%" viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" d="${paths[v]}"/></svg>`;
+}
+Array.from('劍劍盾重刺技').forEach(v=>{
+ const b=document.createElement('button');face(b,v);b.ariaPressed='false';
+ b.onclick=()=>{b.ariaPressed=String(b.ariaPressed!=='true');refresh()};
+ $('.dice').append(b);
+});
+$('#reroll').onclick=()=>{
+ [...$('.dice').children].forEach((b,i)=>{if(b.ariaPressed!=='true')face(b,faces[i][Math.floor(Math.random()*6)])});
+ spent=true;$('#reroll').textContent='↻　0';refresh();
+};
+const parts=[
+ ['頭部',45,85,24,'M69 24Q68 3 85 3T101 24L96 39 85 46 74 39Z'],
+ ['身體',95,85,82,'M74 46L85 51 96 46 112 53 103 99 108 114 85 124 62 114 67 99 58 53Z'],
+ ['右手',70,31,105,'M55 53L42 60 36 91 20 126 24 142 35 136 50 101 61 77Z'],
+ ['左手',70,139,105,'M115 53L128 60 134 91 150 126 146 142 135 136 120 101 109 77Z'],
+ ['腳部',80,85,162,'M62 117L85 127 108 117 115 170 123 202 135 214 107 214 85 146 63 214 35 214 47 202 55 170Z']
+];
+function bodyMap(mode,selected=-1){
+ const map=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ map.setAttribute('viewBox','0 0 170 220');map.setAttribute('class','map');
+ const aim=mode==='aim';
+ map.innerHTML=parts.map(([label,chance,x,y,path],i)=>{
+  const state=mode==='health'?0:[1,0,2,0,1][i];
+  const desc=aim?chance+'%':['完好','受傷','重傷'][state];
+  const color=selected>=0&&selected!==i?'#494543':['#65c59b','#e3ae51','#e06756'][state];
+  return `<g role="${aim?'button':'img'}" ${aim?'tabindex="0"':''} aria-label="${label} ${desc}" class="${selected===i?'picked':''}"><path fill="${color}" d="${path}"/><text text-anchor="middle" x="${x}" y="${y+4}">${aim?desc:['✓','!','!!'][state]}</text></g>`;
+ }).join('');
+ if(aim)Array.from(map.children).forEach((g,i)=>{
+  g.onclick=()=>{$('#result').replaceChildren(bodyMap('result',i));show('end')};
+  g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();g.onclick()}};
+ });
+ return map;
+}
+for(const id of ['health','enemy','aim'])$('#'+id).prepend(bodyMap(id));
+for(const button of document.querySelectorAll('.status'))button.append(bodyMap(button.dataset.open));
+refresh();
+</script>
+</html>
