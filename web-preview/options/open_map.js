@@ -278,7 +278,7 @@ function buildDom(){
   });
   const boss = document.createElement("div");
   boss.className = "onode bossmark hidden"; boss.id = "bossmark";
-  boss.innerHTML = '<div class="omen"></div><img class="badge" src="' + ICON("boss") + '" alt=""><div class="lbl">BOSS</div>';
+  boss.innerHTML = '<div class="omen"></div><img class="badge" src="' + ICON("boss") + '" alt=""><div class="iglow" style="-webkit-mask-image:url(&quot;' + ICON("boss") + '&quot;);mask-image:url(&quot;' + ICON("boss") + '&quot;)"></div><div class="lbl">BOSS</div>';
   nodesEl.appendChild(boss);
   // player marker: flat solid gold flag (no shield), layered outside/above the current node's own badge
   pflag = document.createElement("img");

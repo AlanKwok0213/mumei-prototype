@@ -17,35 +17,45 @@ html,body{margin:0;padding:0;background:#000;overflow:hidden}
 .onode .lbl{position:absolute;left:50%;top:100%;transform:translate(-50%,1px);white-space:nowrap;font-size:12px;font-weight:600;letter-spacing:.04em;color:#fff;
   text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 5px rgba(0,0,0,.85),0 0 9px rgba(0,0,0,.6);pointer-events:none}
 .onode.reach{cursor:pointer;z-index:5}
-.onode.reach .badge{filter:brightness(1.15) drop-shadow(0 0 4px rgba(255,255,255,.95)) drop-shadow(0 0 11px rgba(255,255,255,.55))}
+.onode.reach .badge{filter:brightness(1.15) drop-shadow(0 2px 2px rgba(0,0,0,.65))}
 .onode.reach:hover{transform:scale(1.15)}
 .onode.cur{z-index:6}
 .onode.cur .badge{filter:brightness(1.16) drop-shadow(0 2px 2px rgba(0,0,0,.65))}
 /* player flag: separate layer planted on the upper-right of the current node's badge, outside the shield,
    clear of the 「目前位置」 label above and the node name below; the node's own icon stays visible */
 /* enlarged 1.5x (40px -> 60px tall); pole tip kept at the same planted spot horizontally (shifted 3px right); lowered 8px so the spearhead clears the 「目前位置」 label above, pole tip still above the node name below */
-.onode .pflag{position:absolute;left:62px;top:-27px;height:60px;width:auto;display:block;pointer-events:none;z-index:3}
+/* red-pole flag (ref_flag_redpole): long pole, so 76px tall to keep the cloth readable; bottom tip kept at the old planted spot */
+/* red-pole flag (ref_flag_redpole): long pole, so 76px tall to keep the cloth readable; shifted right so the spearhead clears the 「目前位置」 label */
+.onode .pflag{position:absolute;left:70px;top:-40px;height:76px;width:auto;display:block;pointer-events:none;z-index:3}
 .ring{position:absolute;inset:-8px;border-radius:50%;pointer-events:none}
-.ring.reach{inset:-6px;border:1.5px solid rgba(255,255,255,.55);box-shadow:0 0 8px rgba(255,255,255,.35)}
+/* reachable nodes: outer white ring removed; they glow inside the badge instead (see .iglow) */
+.ring.reach{inset:-6px;border:none;box-shadow:none}
 /* current node: outer pale ring removed; the glow now sits inside the badge (see .iglow). The ring element only anchors the 「目前位置」 label */
 .ring.cur{inset:-12px;border:none;box-shadow:none}
 .ring.cur::after{content:"目前位置";position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);white-space:nowrap;
   font-size:12px;font-weight:700;color:#10203a;background:#fff;border-radius:3px;padding:2px 7px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
 
 .onode.bossmark{width:90px;height:90px;margin:-45px 0 0 -45px;z-index:7;pointer-events:none}
-.onode.bossmark .badge{filter:brightness(1.08) drop-shadow(0 0 6px rgba(255,70,50,.95)) drop-shadow(0 0 16px rgba(220,30,30,.75)) drop-shadow(0 2px 3px rgba(0,0,0,.7))}
+.onode.bossmark .badge{filter:brightness(1.08) drop-shadow(0 2px 3px rgba(0,0,0,.7))}
 .onode.bossmark .lbl{color:#ffd9d2;font-weight:800;letter-spacing:.12em}
-.onode.bossmark .omen{position:absolute;inset:-22px;border-radius:50%;
-  background:radial-gradient(circle,rgba(190,20,20,.42) 0%,rgba(150,10,10,.22) 45%,rgba(120,0,0,0) 72%);
-  box-shadow:0 0 0 1.5px rgba(255,80,60,.45),0 0 22px rgba(220,30,30,.45)}
+/* Boss: outer red halo removed; the red glow is drawn inside the Boss badge (see .iglow) */
+.onode.bossmark .omen{display:none}
 .onode.bossmark.onplayer{transform:translate(36px,-36px)}
 
 /* inner glow of the current node's icon: pale blue-white light behind/around the white emblem,
    masked by the badge image so it is clipped to the shield and never spills outside the badge */
 .onode .iglow{display:none;position:absolute;inset:0;pointer-events:none;z-index:2;
-  background:radial-gradient(circle at 50% 43%,rgba(225,245,255,.95) 0%,rgba(150,220,255,.7) 30%,rgba(110,195,255,.32) 55%,rgba(100,190,255,0) 78%);
+  /* tightened (光細些小): fades out at 48% instead of 78% of the gradient radius */
+  background:radial-gradient(circle at 50% 43%,rgba(225,245,255,.95) 0%,rgba(150,220,255,.72) 18%,rgba(110,195,255,.3) 34%,rgba(100,190,255,0) 48%);
   mix-blend-mode:screen;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
 .onode.cur .iglow{display:block}
+/* reachable nodes: white inner glow, clipped to that node's own badge image */
+.onode.reach .iglow{display:block;
+  background:radial-gradient(circle at 50% 43%,rgba(255,255,255,.9) 0%,rgba(255,255,255,.6) 18%,rgba(235,245,255,.26) 34%,rgba(230,240,255,0) 48%)}
+.onode.cur .iglow{background:radial-gradient(circle at 50% 43%,rgba(225,245,255,.95) 0%,rgba(150,220,255,.72) 18%,rgba(110,195,255,.3) 34%,rgba(100,190,255,0) 48%)}
+/* Boss: red inner glow, clipped to the Boss shield */
+.onode.bossmark .iglow{display:block;
+  background:radial-gradient(circle at 50% 44%,rgba(255,120,95,.95) 0%,rgba(240,50,40,.7) 20%,rgba(210,25,20,.34) 38%,rgba(190,15,15,0) 54%)}
 
 
 #topbar{position:absolute;left:0;right:0;top:0;height:46px;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:0 26px;
