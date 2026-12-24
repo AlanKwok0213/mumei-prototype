@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"/>
+<title>無銘之途 ・ 開放探索大地圖</title>
+<link rel="stylesheet" href="open_map.css"/>
+</head><body>
+<div id="stage">
+  <div id="world">
+    <img id="terrain" src="open_map_terrain.jpg" alt=""/>
+    <svg id="routes"></svg>
+    <div id="nodes"></div>
+  </div>
+  <canvas id="fog"></canvas>
+  <div id="topbar">
+    <div class="tb-left"><span class="tb-title">無銘之途</span><span class="tb-sub">開放探索 ・ 大地圖</span></div>
+    <div class="tb-mid"><span id="turn" class="turn">第 0 回合</span><span id="bossStatus" class="boss-status calm">BOSS 出沒倒數：8 回合</span></div>
+    <div class="tb-right"><span>無名武士</span><span>HP <b>30/30</b></span><span>金幣 <b>0</b></span></div>
+  </div>
+  <div id="botbar"><div id="legend"></div><div id="hint"></div></div>
+</div>
+<script src="open_map.js"></script>
+</body></html>
+
