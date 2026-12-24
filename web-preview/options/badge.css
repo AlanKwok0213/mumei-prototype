@@ -1,0 +1,88 @@
+
+/* style_ref overrides: modern open-world map UI */
+#stage.painted::after{background:none}
+.mnode.mk{width:36px;height:36px;margin:-18px 0 0 -18px}
+.mnode.mk img.mk-bg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+.mnode.mk img.mk-glyph{position:absolute;left:15%;top:15%;width:70%;height:70%;filter:none}
+.mnode.mk.boss img.mk-glyph{filter:none}
+.mnode.mk .lbl{left:50%;top:100%;transform:translate(-50%,1px);min-width:0;padding:0 3px;font-family:"Noto Sans CJK TC",sans-serif;
+  font-size:12px;font-weight:600;letter-spacing:.04em;color:#ffffff;background:none;border:0;
+  text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 5px rgba(0,0,0,.85),0 0 9px rgba(0,0,0,.6)}
+.mnode.mk .lbl.lp-t{top:auto;bottom:100%;transform:translate(-50%,-1px)}
+.mnode.mk.locked img.mk-bg,.mnode.mk.locked img.mk-glyph{filter:brightness(.8) saturate(.62)}
+.mnode.mk.locked .lbl{opacity:.7}
+.mnode.mk.open img.mk-bg{filter:brightness(1.12) drop-shadow(0 0 0 #fff) drop-shadow(0 0 5px rgba(255,255,255,.95)) drop-shadow(0 0 12px rgba(255,255,255,.55))}
+.mnode.mk.open:hover{transform:scale(1.15)}
+.mnode.mk.cur img.mk-bg{filter:brightness(1.15) drop-shadow(0 0 6px rgba(255,255,255,1)) drop-shadow(0 0 16px rgba(255,255,255,.75)) drop-shadow(0 0 26px rgba(120,220,255,.6))}
+.mnode.mk.cur::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:2px solid rgba(255,255,255,.9);box-shadow:0 0 8px rgba(255,255,255,.6)}
+body.sq .mnode.mk.cur::after{border-radius:28%}
+.mnode.mk.boss{width:46px;height:46px;margin:-23px 0 0 -23px}
+.here{font-family:"Noto Sans CJK TC",sans-serif;font-size:12px;font-weight:700;color:#10203a;background:#ffffff;border:0;border-radius:3px;padding:2px 7px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.here::after{border-top-color:#ffffff}
+.topbar{position:absolute;left:0;right:0;top:0;height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;
+  background:linear-gradient(180deg,rgba(8,12,18,.86),rgba(8,12,18,.62));border-bottom:1px solid rgba(255,255,255,.14);
+  font-family:"Noto Sans CJK TC",sans-serif;color:#f2f5f8}
+.tb-title{font-size:22px;font-weight:700;letter-spacing:.18em}
+.tb-title small{font-size:12px;letter-spacing:.2em;color:#b8c4d2;margin-left:12px;font-weight:500}
+.tb-stats{display:flex;gap:18px;font-size:13px;color:#d6dee8}
+.tb-stats b{color:#ffffff}
+.botbar{position:absolute;left:0;right:0;bottom:0;height:38px;display:flex;align-items:center;justify-content:center;gap:18px;
+  background:linear-gradient(0deg,rgba(8,12,18,.86),rgba(8,12,18,.55));border-top:1px solid rgba(255,255,255,.12);
+  font-family:"Noto Sans CJK TC",sans-serif;font-size:13px;color:#d6dee8}
+.botbar b{color:#fff;font-size:14px}
+.legend{background:rgba(8,12,18,.78)!important;border:1px solid rgba(255,255,255,.18)!important;border-radius:6px!important;
+  font-family:"Noto Sans CJK TC",sans-serif!important;color:#eef2f6!important}
+.legend .lt{color:#ffffff!important;letter-spacing:.25em!important}
+.diff{background:radial-gradient(ellipse at center, rgba(6,8,12,.5) 0%, rgba(6,8,12,.25) 60%, rgba(6,8,12,0) 100%)}
+
+/* flag markers on the aerial terrain */
+.mnode.mk{width:46px;height:46px;margin:-23px 0 0 -23px}
+.mnode.mk.boss{width:62px;height:62px;margin:-31px 0 0 -31px}
+.mnode.mk img.mk-bg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}
+.mnode.mk .lbl{top:78%}
+.mnode.mk .lbl.lp-t{bottom:86%;top:auto}
+.mnode.mk.locked img.mk-bg{filter:brightness(.78) saturate(.6) drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.mnode.mk.open img.mk-bg{filter:brightness(1.14) drop-shadow(0 0 4px rgba(255,255,255,.95)) drop-shadow(0 0 11px rgba(255,255,255,.6))}
+.mnode.mk.cur img.mk-bg{filter:brightness(1.16) drop-shadow(0 0 5px rgba(255,255,255,1)) drop-shadow(0 0 14px rgba(255,255,255,.8)) drop-shadow(0 0 24px rgba(120,220,255,.6))}
+.mnode.mk.cur::after{display:none}
+.legend .li img.lf{width:30px;height:30px}
+.legend .li img{width:30px;height:30px}
+
+.here{transform:translate(26px,-50%)!important;white-space:nowrap}
+.here::after{left:-5px!important;bottom:auto!important;top:50%!important;margin:-5px 0 0 0!important;border:5px solid transparent!important;border-right-color:#ffffff!important}
+
+/* reference-style flag badges: small rounded squares with a white flag pictogram */
+.mnode.mk{width:34px;height:34px;margin:-17px 0 0 -17px}
+.mnode.mk.boss{width:46px;height:46px;margin:-23px 0 0 -23px}
+.mnode.mk .lbl{top:100%}
+.mnode.mk .lbl.lp-t{bottom:100%;top:auto}
+.here{transform:translate(22px,-50%)!important}
+.legend .li img.lf{width:26px;height:26px}
+
+/* real pennant flags on a pole, one dark red cloth, plain white icons */
+.mnode.mk{width:auto!important;height:50px!important;margin:0!important;transform:translate(-22%,-50%)}
+.mnode.mk.boss{width:auto!important;height:66px!important}
+.mnode.mk.open:hover{transform:translate(-22%,-50%) scale(1.15)}
+.mnode.mk img.mk-bg{width:auto;height:100%;display:block}
+.mnode.mk .lbl{top:100%;left:55%}
+.mnode.mk .lbl.lp-t{bottom:100%;top:auto}
+.mnode.mk .lbl.lp-l{left:auto;right:80%;top:50%;transform:translate(0,-50%)}
+.mnode.mk .lbl.lp-r{left:104%;top:50%;transform:translate(0,-50%)}
+.legend .li img.lf{width:auto;height:30px}
+.here{transform:translate(46px,-50%)!important}
+.here{transform:translate(-50%,calc(-100% - 8px))!important}
+.here::after{left:50%!important;bottom:-6px!important;top:auto!important;margin:0 0 0 -5px!important;border:5px solid transparent!important;border-top-color:#ffffff!important;border-right-color:transparent!important}
+/* 目前位置 left of the start flag so the flag cloth stays visible */
+.here{transform:translate(calc(-100% - 16px),-50%)!important}
+.here::after{left:auto!important;right:-10px!important;bottom:auto!important;top:50%!important;margin:-5px 0 0 0!important;border:5px solid transparent!important;border-left-color:#ffffff!important;border-top-color:transparent!important}
+/* solid-colour modern crest badges (shield shape), centred on the node */
+.mnode.mk{width:auto!important;height:46px!important;margin:0!important;transform:translate(-50%,-50%)}
+.mnode.mk.boss{width:auto!important;height:64px!important}
+.mnode.mk.open:hover{transform:translate(-50%,-50%) scale(1.15)}
+.mnode.mk img.mk-bg{width:auto;height:100%;display:block}
+.mnode.mk .lbl{top:100%;left:50%}
+.mnode.mk .lbl.lp-t{bottom:100%;top:auto}
+.mnode.mk .lbl.lp-l{left:auto;right:100%;top:50%;transform:translate(-4px,-50%)}
+.mnode.mk .lbl.lp-r{left:100%;top:50%;transform:translate(4px,-50%)}
+.legend .li img.lf{width:auto;height:28px}
+.here{transform:translate(calc(-100% - 26px),-50%)!important}
