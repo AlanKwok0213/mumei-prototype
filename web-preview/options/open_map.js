@@ -254,11 +254,12 @@ fogTex.width = WORLD + 2*PAD; fogTex.height = WORLD + 2*PAD;
 }
 const ICON = t => "icons_emblem/badge_" + t + ".png";   // white flat emblems inside the charcoal shield badge with white border
 const UNKNOWN_ICON = "icons_emblem/badge_unknown.png";
-// Boss emblem (ref_helmet_icons bottom-right two icons): ?boss=point (default, variant A: pointed hood with star) | ?boss=skull (variant B) | ?boss=current (old horned skull, file badge_boss.png unchanged)
+// Boss emblem (ref_helmet_icons bottom-right two icons): ?boss=dragon (default, dragon/demon helmet) | ?boss=point (variant A: pointed hood with star) | ?boss=skull (variant B) | ?boss=current (old horned skull, file badge_boss.png unchanged)
 // _close: Boss emblems redrawn to closely follow ref_helmet_icons bottom row 3rd (pointed hood) and bottom-right (skull). Previous variants kept at badge_boss_{point,skull}.png
-const BOSS_VARIANTS = {point: "icons_emblem/badge_boss_point_close.png", skull: "icons_emblem/badge_boss_skull_close.png", current: "icons_emblem/badge_boss.png"};
-const BOSS_Q = (Q.get("boss") || "point").toLowerCase();
-const BOSS_VARIANT = BOSS_VARIANTS[BOSS_Q] ? BOSS_Q : "point";
+// dragon: Boss emblem drawn to closely follow ref_row2_last (second row, far right: dragon/demon helmet with tall spikes), original SVG drawing, not cut or traced from the stock sheet
+const BOSS_VARIANTS = {dragon: "icons_emblem/badge_boss_dragon_close.png", point: "icons_emblem/badge_boss_point_close.png", skull: "icons_emblem/badge_boss_skull_close.png", current: "icons_emblem/badge_boss.png"};
+const BOSS_Q = (Q.get("boss") || "dragon").toLowerCase();
+const BOSS_VARIANT = BOSS_VARIANTS[BOSS_Q] ? BOSS_Q : "dragon";
 const BOSS_ICON = BOSS_VARIANTS[BOSS_VARIANT];   // white ? inside the dashed charcoal shield
 // player marker: flat solid-colour side-profile helmet (純色側面騎士頭盔), one variant per character (個icon取決於玩家用咩角色).
 // ?char=samurai (default, the HUD character 無名武士 / 無銘武士), ?char=knight, ?char=general. Flat yellow king kept at icons_emblem/player_king_yellow.png
