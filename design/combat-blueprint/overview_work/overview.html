@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8"/>
+<title>《無銘之途》整體設計</title>
+<style>
+@page { size: A4 landscape; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin:0; padding:0; }
+body { font-family: "Noto Sans CJK TC", "Noto Sans CJK HK", sans-serif; color:#2a2018; }
+.page { position: relative; width: 297mm; height: 210mm; overflow: hidden; page-break-after: always; background: #fbf7ee; padding: 11mm 14mm 12mm 14mm; }
+.page:last-child { page-break-after: auto; }
+h1, h2, h3 { font-family: "Noto Serif CJK TC", "Noto Serif CJK HK", serif; }
+.hdr { display:flex; justify-content:space-between; align-items:flex-end; border-bottom: 1.6pt solid #b08a3c; padding-bottom: 2mm; margin-bottom: 4mm; }
+.hdr h1 { margin:0; font-size: 21pt; color:#5c1e1e; line-height:1.15; }
+.hdr .sec { font-size: 10pt; color:#7a6848; font-family:"Noto Serif CJK TC", serif; }
+.ftr { position:absolute; left:14mm; right:14mm; bottom:5mm; display:flex; justify-content:space-between; font-size:8.5pt; color:#8a7a60; border-top:0.6pt solid #d8c8a4; padding-top:1.5mm; }
+h2 { font-size: 13pt; color:#5c1e1e; margin: 3mm 0 1.5mm 0; border-left: 3pt solid #b08a3c; padding-left: 2.5mm; line-height:1.2; }
+h2:first-child { margin-top: 0; }
+p { margin: 1mm 0 1.5mm 0; font-size: 10.3pt; line-height: 1.5; }
+ul { margin: 1mm 0 1.5mm 0; padding-left: 5mm; }
+li { font-size: 10.3pt; line-height: 1.48; margin: 0.6mm 0; }
+.cols { display:flex; gap: 8mm; }
+.cols > div { flex: 1; min-width: 0; }
+.legend { background:#f4ead2; border:1pt solid #b08a3c; padding: 2mm 3.5mm; font-size: 10pt; line-height:1.45; margin: 0 0 3mm 0; }
+.tag { color:#8a2a2a; font-weight:bold; }
+.ex { color:#8a2a2a; font-weight:bold; }
+.note { background:#f7efe0; border-left: 2.5pt solid #a08858; padding: 1.8mm 3mm; font-size: 9.6pt; line-height:1.45; margin-top: 2mm; color:#3a3028; }
+figure { margin: 0; }
+figure img { display:block; width:100%; height:auto; border: 0.8pt solid #a08858; }
+figcaption { font-size: 8.8pt; line-height:1.4; color:#4a3e30; margin-top: 1.2mm; }
+figcaption b { color:#5c1e1e; }
+.row { display:flex; gap: 6mm; align-items:flex-start; }
+.row figure { flex:1; min-width:0; }
+table { border-collapse: collapse; width:100%; margin: 1.5mm 0; font-size: 9.8pt; }
+th, td { border: 0.8pt solid #a08858; padding: 1.3mm 2.5mm; text-align:left; vertical-align:top; line-height:1.4; }
+th { background:#5c1e1e; color:#f4ead2; font-weight:bold; }
+tr:nth-child(even) td { background:#faf4e6; }
+.small li, li.small { font-size: 9.6pt; }
+
+/* cover */
+.cover { background: #1f2230; color:#efe6d2; padding: 0; }
+.cover .bgwrap { position:absolute; left:0; top:0; bottom:0; width:52%; overflow:hidden; }
+.cover .bg { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; object-position: left center; }
+.cover .bgwrap::after { content:""; position:absolute; inset:0; background: linear-gradient(90deg, rgba(31,34,48,0.15) 0%, rgba(31,34,48,0.35) 60%, #1f2230 100%); }
+.cover .shade { position:absolute; inset:0; background: linear-gradient(90deg, rgba(20,22,32,0.35) 0%, rgba(20,22,32,0.82) 42%, rgba(20,22,32,0.94) 100%); }
+.cover .content { position:absolute; left: 52%; right: 5%; top: 0; bottom: 0; display:flex; flex-direction:column; justify-content:center; }
+.cover .logo { width: 100%; border: 1.2pt solid #b08a3c; display:block; }
+.cover h1 { font-size: 40pt; margin: 7mm 0 1mm 0; color:#f3e3b8; letter-spacing: 2pt; }
+.cover .en { font-size: 13pt; letter-spacing: 3pt; color:#c9b88e; }
+.cover .doc { font-size: 20pt; margin-top: 6mm; color:#ffffff; font-family:"Noto Serif CJK TC", serif; }
+.cover .meta { margin-top: 5mm; font-size: 10.5pt; color:#d8ccb0; line-height:1.6; }
+.cover .toc { margin-top: 6mm; font-size: 10pt; color:#e6dcc4; line-height:1.7; border-top: 0.8pt solid #8a7444; padding-top: 3mm; }
+</style>
+</head>
+<body>
+
+<!-- ===================== 1 封面 ===================== -->
+<section class="page cover">
+  <div class="bgwrap"><img class="bg" src="../start/v16/01_title_start_v16.png" alt=""/></div>
+  <div class="content">
+    <img class="logo" src="logo_crop.png" alt="PATH OF THE NAMELESS"/>
+    <h1>《無銘之途》</h1>
+    <div class="en">PATH OF THE NAMELESS</div>
+    <div class="doc">整體設計</div>
+    <div class="meta">2D 中世紀風格回合制遊戲 · 整體解說<br/>2026-12-24 整理 · 根據戰鬥玩法藍圖 v5、擲骰設計、開始流程同角色 v16、開放地圖預覽</div>
+    <div class="toc">目錄：一、遊戲概覽同世界觀　二、開始流程（v16）　三、角色（v16）　四、開放地圖　五、戰鬥畫面同裝備　六、擲骰　七、部位攻擊　八、仲未定</div>
+  </div>
+</section>
+
+<!-- ===================== 2 概覽同世界觀 ===================== -->
+<section class="page">
+  <div class="hdr"><h1>一、遊戲概覽同世界觀</h1><div class="sec">《無銘之途》整體設計</div></div>
+  <div class="legend"><b>點樣睇呢份文件：</b>冇標示嘅係你已經決定嘅規則。標 <span class="tag">建議</span> 嘅係提出嚟嘅做法，標 <span class="ex">例子</span> 嘅係示意數值或者示意內容，兩樣都未定，等你決定。圖入面嘅道具擺法、骰數同選項亦只係示意。</div>
+  <div class="cols">
+    <div>
+      <h2>遊戲概覽</h2>
+      <p>《無銘之途》係一隻中世紀風格嘅 2D 回合制遊戲。玩家由一個差唔多冇裝備嘅平民開始，喺開放地圖探索，用擲骰打一對一戰鬥，冇升級系統。</p>
+      <ul>
+        <li><b>開始：</b>標題畫面之後，分三步自己設計角色：人物身份、樣貌、旗幟，然後出發。</li>
+        <li><b>探索：</b>喺開放地圖沿路線移動，每行一步加一回合；未見過嘅地方有迷霧。</li>
+        <li><b>戰鬥：</b>橫向側面，一個角色對一個敵人；擲骰組成組合發動行動。</li>
+        <li><b>成長：</b>冇升級系統。角色靠搵返武器同裝備變強，放入職業道具就進化成嗰種職業。</li>
+      </ul>
+      <h2>世界觀（原型寫低嘅設定）</h2>
+      <p>每個武者天生有「銘兵」。吞兵王吞晒所有銘兵，英雄由赤手空拳出發，喺野外搵返武器，最終挑戰吞兵王。</p>
+      <div class="note">原型 README 寫「由赤手空拳出發」；而家嘅開始設計係差唔多冇裝備嘅平民，按出身地帶住木刀、木棍或者木杖。</div>
+    </div>
+    <div>
+      <h2>呢份文件點樣整合之前嘅設計</h2>
+      <ul>
+        <li><b>戰鬥玩法藍圖 v5：</b>戰鬥畫面、裝備欄同背包、道具類型、骰子、部位攻擊。</li>
+        <li><b>擲骰設計（建議稿）：</b>參考《奇妙探險隊》嘅擲骰手法同擲骰彈出視窗，保留入面「建議」同「例子」嘅標示。</li>
+        <li><b>開始流程同角色 v16：</b>標題、載入遊戲、設定，同三步角色設計。</li>
+        <li><b>開放地圖：</b>Game Design 負責嘅開放地圖網頁預覽。</li>
+      </ul>
+      <h2>同舊藍圖唔同嘅地方</h2>
+      <ul>
+        <li>藍圖「開局」寫玩家一開始有三名角色，揀其中一名，三名都係新兵樣貌，只有一把基礎武器。之後改為自己設計一個平民角色，按出身地起步。</li>
+        <li>藍圖「未定」列咗「三名角色係咪武士、騎士、將軍」。而家三個出身地係日本、歐洲、中國；開放地圖玩家標記入面仲係武士、騎士、將軍嘅頭盔圖示。</li>
+        <li>藍圖「未定」入面「裝備欄同背包喺下面一半點樣排」同「骰仔顯示喺畫面邊度」，之後嘅界面圖已經定咗：裝備欄喺左、背包喺右；擲骰用彈出視窗，喺下面一半中間。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>2</span></div>
+</section>
+
+<!-- ===================== 3 開始流程：標題、載入、設定 ===================== -->
+<section class="page">
+  <div class="hdr"><h1>二、開始流程（v16）</h1><div class="sec">《無銘之途》整體設計</div></div>
+  <figure><img src="../start/v16/01_title_start_v16.png" alt="" style="width:150mm; margin:0 auto;"/><figcaption style="width:150mm; margin-left:auto; margin-right:auto;"><b>圖 1　標題畫面（v16）。</b>《聖獸之王》風格，英文標題 PATH OF THE NAMELESS；選項有開始遊戲、繼續、載入遊戲、設定。</figcaption></figure>
+  <div class="cols" style="gap:8mm; margin-top:4mm;">
+    <div style="flex:1.15;">
+      <h2>流程</h2>
+      <ul>
+        <li>標題畫面係《聖獸之王》風格，英文標題 PATH OF THE NAMELESS，有開始遊戲、繼續、載入遊戲同設定。</li>
+        <li>撳「開始遊戲」之後，好似《騎馬與砍殺》咁自己設計角色，分三步：人物身份 → 樣貌 → 旗幟，然後「出發」。</li>
+        <li>「載入遊戲」可以讀返之前嘅存檔。</li>
+        <li>開始造型參考《騎馬與砍殺》，差唔多冇裝備，轉成 2D，畫風偏動漫。</li>
+      </ul>
+    </div>
+    <div>
+      <figure><img src="../start/v16/02_load_game_v16.png" alt=""/><figcaption><b>圖 2　載入遊戲（v16）。</b>四個存檔位，每個顯示頭像、地點、日數、儲存時間；頭像已經換成 v16 嘅布頭套、黑面具白眼。</figcaption></figure>
+    </div>
+    <div>
+      <figure><img src="../start/v16/03_settings_v16.png" alt=""/><figcaption><b>圖 3　設定（v16）。</b>音樂、音效、畫面（全螢幕／視窗）、語言（繁體中文）。</figcaption></figure>
+    </div>
+  </div>
+  <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>3</span></div>
+</section>
+
+<!-- ===================== 4 開始流程：三步角色設計 ===================== -->
+<section class="page">
+  <div class="hdr"><h1>二、開始流程（v16）：三步角色設計</h1><div class="sec">《無銘之途》整體設計</div></div>
+  <div class="row">
+    <figure><img src="../start/v16/04_identity_v16.png" alt=""/><figcaption><b>圖 4　第一步：人物身份。</b>姓名預設「無名」（可自行輸入）；出身地揀日本、歐洲或者中國，卡片只有文字，冇頭像；另外有出身、少年時期、踏上旅途的原因；右邊係身份摘要。</figcaption></figure>
+    <figure><img src="../start/v16/05_appearance_v16.png" alt=""/><figcaption><b>圖 5　第二步：樣貌。</b>左邊預覽日本角色：藍色布頭套、黑面具白眼。右邊有髮型、髮色、面具、膚色、服裝；文字仲寫住「束髮（預設）」同「白面具（預設）」。</figcaption></figure>
+    <figure><img src="../start/v16/06_banner_v16.png" alt=""/><figcaption><b>圖 6　第三步：旗幟。</b>「無名之旗」，可揀旗形、底色、圖案、圖案顏色；圖案仲係白面具。撳「出發」開始遊戲。</figcaption></figure>
+  </div>
+  <div class="cols" style="margin-top:5mm;">
+    <div>
+      <h2>人物身份</h2>
+      <ul>
+        <li>出身地揀日本、歐洲或者中國，起步武器分別係木刀、木棍同木杖。</li>
+        <li>出身地卡片只有文字，冇頭像。</li>
+        <li>身份摘要顯示 v16 嘅布頭套日本角色。</li>
+      </ul>
+    </div>
+    <div>
+      <h2>樣貌同旗幟</h2>
+      <ul>
+        <li>樣貌頁預覽已經係 v16 角色：同衫色一樣嘅補丁布頭套、黑面具白眼。</li>
+        <li>樣貌頁文字仲寫住「白面具（預設）」同「束髮（預設）」，旗幟頁圖案仲係白面具，同而家嘅黑面具白眼未對上（見第八節）。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>4</span></div>
+</section>
+
+<!-- ===================== 5 角色 v16 ===================== -->
+<section class="page">
+  <div class="hdr"><h1>三、角色（v16）</h1><div class="sec">《無銘之途》整體設計</div></div>
+  <div class="cols" style="gap:7mm;">
+    <div style="flex:1.35;">
+      <figure><img src="../start/v16/chars/chars_v16_lineup.png" alt=""/><figcaption><b>圖 7　起始平民角色 v16。</b>日本（起始：木刀）、歐洲（起始：木棍）、中國（起始：木杖）；下面係頭部特寫：藍色、卡其色、黃色布頭套。</figcaption></figure>
+    </div>
+    <div style="flex:1;">
+      <h2>v16 造型</h2>
+      <ul>
+        <li>戴同衫色一樣嘅補丁布頭套：日本藍色、歐洲卡其色、中國黃色。</li>
+        <li>頭套入面係黑面具白眼。</li>
+        <li>著補丁平民裝，差唔多冇裝備。</li>
+        <li>日本角色支木刀係直身、冇護手。</li>
+        <li>角色造型仲等你確認。</li>
+      </ul>
+      <h2>起步武器</h2>
+      <table>
+        <tr><th>出身地</th><th>起步武器</th><th>布頭套顏色</th></tr>
+        <tr><td>日本</td><td>木刀</td><td>藍色</td></tr>
+        <tr><td>歐洲</td><td>木棍</td><td>卡其色</td></tr>
+        <tr><td>中國</td><td>木杖</td><td>黃色</td></tr>
+      </table>
+      <div class="note">戰鬥界面圖入面嘅角色仍然係之前嘅新兵樣貌，未換成 v16 平民角色。</div>
+    </div>
+  </div>
+  <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>5</span></div>
+</section>
+
+<!-- ===================== 6 開放地圖 ===================== -->
+<section class="page">
+  <div class="hdr"><h1>四、開放地圖</h1><div class="sec">《無銘之途》整體設計 · 由 Game Design 負責</div></div>
+  <div class="row">
+    <figure><img src="/workspace/mumei-prototype/web-preview/options/screenshots/open_map_2_explore_pennantwhite_wide.png" alt=""/><figcaption><b>圖 8　開放地圖：探索中（第 4 回合）。</b>玩家位置用白色燕尾旗標示；未見過嘅節點喺迷霧入面顯示「?」；頂部顯示回合同 Boss 出沒倒數。</figcaption></figure>
+    <figure><img src="/workspace/mumei-prototype/web-preview/options/screenshots/open_map_4_boss_spotted_pennantwhite_wide.png" alt=""/><figcaption><b>圖 9　開放地圖：Boss 進入視野（第 11 回合）。</b>Boss 用龍盔徽章標示，帶紅色光；頂部顯示「BOSS 進入視野！」。</figcaption></figure>
+  </div>
+  <div class="cols" style="margin-top:4mm; gap:7mm;">
+    <div>
+      <h2>地圖規則（按網頁預覽）</h2>
+      <ul>
+        <li>玩家喺島上一個隨機陸地位置開始，起點係「營地」。</li>
+        <li>路線向四面八方分支；撳相鄰、發光嘅節點移動，每行一步加一回合。</li>
+        <li>玩家身邊有視野範圍。未見過嘅地方有迷霧遮住，節點顯示「?」。</li>
+        <li>節點有戰鬥、精銳、寶箱、商店、休息同事件。</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Boss</h2>
+      <ul>
+        <li>Boss 喺第 8 回合喺未知位置出現，出現喺玩家視野之外。</li>
+        <li>之後每回合向玩家行近一步。</li>
+        <li>Boss 入到玩家視野先會見到。</li>
+        <li>玩家位置用白色燕尾旗標示，旗中間有角色頭盔圖示。</li>
+      </ul>
+    </div>
+    <div>
+      <h2>地圖畫面備註</h2>
+      <ul>
+        <li>預設地圖用原本地形同深色盾形節點徽章。另有《聖獸之王》風格嘅地形同紋章圖標試驗版，要加參數先會顯示，唔係預設。</li>
+        <li>頂部右邊仲寫住「無名武士　HP 30/30　金幣 0」，係預覽入面嘅顯示。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>6</span></div>
+</section>
+
+<!-- ===================== 7 戰鬥畫面同裝備 ===================== -->
+<section class="page">
+  <div class="hdr"><h1>五、戰鬥畫面同裝備</h1><div class="sec">《無銘之途》整體設計</div></div>
+  <div class="cols" style="gap:7mm;">
+    <div style="flex:1.3;">
+      <figure><img src="../ux/combat_ux_dice_closed.png" alt=""/><figcaption><b>圖 10　戰鬥畫面（未擲骰）。</b>上半部係打鬥，敵人身上標出可以揀嚟攻擊嘅部位；下面一半裝備欄喺左、背包喺右。格仔形狀同道具擺法只係例子。圖中角色仍然係之前嘅新兵樣貌。</figcaption></figure>
+      <div class="note">圖入面左下角嘅「狀態」掣（右手✓／左手✓／腳✓）同角色頭上嘅「新兵　職業：未定」，都未有設計決定講到。</div>
+    </div>
+    <div style="flex:1;">
+      <h2>戰鬥畫面</h2>
+      <ul>
+        <li>橫向中世紀風格，一個角色對一個敵人。</li>
+        <li>上半部：打鬥畫面，佔畫面一半。</li>
+        <li>下面一半：裝備欄同背包。</li>
+      </ul>
+      <h2>裝備欄同背包</h2>
+      <ul>
+        <li>裝備欄同背包係分開兩塊。</li>
+        <li>兩塊都參考《生化危機 4》，一格格，玩家自己擺位。</li>
+        <li>裝備欄同背包可以係唔同形狀，唔一定係長方形，例如右上角或者左下角少幾格。</li>
+        <li>兩塊嘅大小取決於角色 buff 同職業。</li>
+        <li>背包一定大過裝備欄。</li>
+        <li>裝備欄只限放武器類型，可以放幾多件武器睇職業。</li>
+        <li>職業道具都放入裝備欄。一放入職業道具，角色就進化成嗰種職業；任何角色都可以進化成任何職業。</li>
+      </ul>
+      <h2>道具類型</h2>
+      <p>每件道具都有類型，例如：武器、裝備、徽章、藥水、材料、職業道具。每件道具都有自己唔同嘅形象。</p>
+    </div>
+  </div>
+  <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>7</span></div>
+</section>
+
+<!-- ===================== 8 擲骰 ===================== -->
+<section class="page">
+  <div class="hdr"><h1>六、擲骰</h1><div class="sec">《無銘之途》整體設計 · 參考《奇妙探險隊》</div></div>
+  <div class="cols" style="gap:7mm;">
+    <div>
+      <h2>你已決定嘅規則</h2>
+      <ul>
+        <li>擲骰用《奇妙探險隊》嘅手法：骰面係行動符號，唔係點數；一次擲晒全部骰；留低想要嘅骰，重擲其餘；擲出嚟嘅骰組成組合，發動行動；組合可以係一粒或者幾粒；一回合可以發動組合，然後結束回合。</li>
+        <li>擲幾多粒骰，取決於裝備能力。</li>
+        <li>有冇得重擲，都係睇裝備能力。</li>
+        <li>骰子分三種：每個職業都有嘅基礎骰、跟裝備欄而家裝住嘅武器變嘅武器骰、職業專屬嘅技能骰。</li>
+        <li>攻擊時睇武器同身上 buff，決定骰子數量，同埋傷害或防禦。</li>
+        <li>玩家可以揀攻擊敵人邊個部位。</li>
+        <li>擲骰畫面用彈出視窗，喺下面一半中間。</li>
+      </ul>
+      <h2>裝備能力點樣俾骰</h2>
+      <ul>
+        <li>每回合開始，按裝備欄而家嘅裝備同身上 buff 組成骰池，然後一次擲晒。</li>
+        <li><span class="ex">例子</span>：基礎骰 2 粒（每個職業都有）。</li>
+        <li><span class="ex">例子</span>：裝備欄每件武器加武器骰，長劍 +1 粒、匕首 +1 粒。</li>
+        <li><span class="ex">例子</span>：裝備欄放入職業道具、進化成職業之後，加職業技能骰 1 粒。</li>
+        <li>身上 buff 都會影響骰子數量（你已定），點樣加減未定。</li>
+        <li>圖中<span class="ex">例子</span>：2 + 1 + 1 + 1 = 共 5 粒。</li>
+      </ul>
+    </div>
+    <div>
+      <h2>裝備能力點樣俾重擲</h2>
+      <ul>
+        <li><span class="tag">建議</span>：每回合第一次擲骰一定有，唔計做重擲。</li>
+        <li><span class="tag">建議</span>：之後可唔可以重擲、可以重擲幾多次，由裝備能力提供。冇任何裝備提供重擲，就只擲一次。</li>
+        <li><span class="ex">例子</span>：匕首嘅能力俾 1 次重擲。</li>
+        <li><span class="tag">建議</span>：重擲時，留低嘅骰唔會再擲，只擲其餘骰仔。</li>
+      </ul>
+      <h2>回合流程（《奇妙探險隊》手法）</h2>
+      <ul>
+        <li>1. 你的回合開始，下面一半中間彈出「擲骰 · 組合」。</li>
+        <li>2. 按裝備能力同 buff 組成骰池，一次擲晒全部骰。</li>
+        <li>3. 留低想要嘅骰。<span class="tag">建議</span>：撳骰仔放入「保留區」。</li>
+        <li>4. 如果裝備有提供重擲，而且仲有次數，可以重擲其餘骰仔。</li>
+        <li>5. 右邊列出而家可以組成嘅組合。<span class="tag">建議</span>：撳組合名發動。</li>
+        <li>6. 組合可以係一粒或者幾粒骰。用咗嘅骰離開，其餘骰仔可以繼續組合。</li>
+        <li>7. 攻擊組合要揀敵人部位。<span class="tag">建議</span>：喺發動攻擊組合嗰陣揀。</li>
+        <li>8. 骰仔用晒或者唔想再做，撳「結束回合」。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>8</span></div>
+</section>
+
+<!-- ===================== 9 擲骰界面圖 ===================== -->
+<section class="page">
+  <div class="hdr"><h1>六、擲骰：界面圖</h1><div class="sec">《無銘之途》整體設計</div></div>
+  <div class="row" style="justify-content:center;">
+    <figure style="flex:0 0 112mm;"><img src="../dice_design/無銘之途_擲骰設計_1_擲骰組合.png" alt=""/><figcaption><b>圖 11　擲骰之後，列出可用組合。</b>「擲骰 · 組合」彈出視窗喺下面一半中間。左邊「擲骰區」係今次擲出嚟嘅骰，中間「保留區」（建議）放留低嘅骰，右邊列出可用組合（建議）。下面寫明骰仔來源（例子）同重擲（建議：由裝備能力提供，例子：匕首俾 1 次）。</figcaption></figure>
+    <figure style="flex:0 0 112mm;"><img src="../dice_design/無銘之途_擲骰設計_2_揀組合部位.png" alt=""/><figcaption><b>圖 12　揀咗組合，揀攻擊部位。</b>揀咗「貫刺」（建議組合：基礎骰嘅劍 ＋ 匕首嘅突刺），兩粒骰用金色框同編號標示。右邊變成已揀組合，下面揀攻擊部位（建議：發動攻擊組合嗰陣揀），例子揀咗「右手」。撳「發動『貫刺』」就攻擊，撳「取消」返去揀組合。</figcaption></figure>
+  </div>
+  <div class="cols" style="margin-top:4mm; gap:7mm;">
+    <div>
+      <h2>骰面符號（建議）</h2>
+      <table>
+        <tr><th>骰子</th><th>六個骰面（建議）</th></tr>
+        <tr><td>基礎骰</td><td>劍 ×2、盾 ×2、回復 ×1、空白 ×1</td></tr>
+        <tr><td>武器骰：長劍（例子）</td><td>重擊 ×2、劍 ×1、盾 ×1、空白 ×2</td></tr>
+        <tr><td>武器骰：匕首（例子）</td><td>突刺 ×3、劍 ×1、空白 ×2</td></tr>
+        <tr><td>職業技能骰</td><td>技能 ×2、旗幟（輔助）×1、空白 ×3</td></tr>
+      </table>
+      <p style="font-size:9.4pt;">符號同每面數量都係建議；職業技能骰嘅效果未定。</p>
+    </div>
+    <div>
+      <h2>組合表（建議）</h2>
+      <table>
+        <tr><th>組合</th><th>需要嘅骰面</th><th>效果（建議）</th></tr>
+        <tr><td>攻擊</td><td>劍 ×1</td><td>攻擊揀定嘅部位</td></tr>
+        <tr><td>連擊</td><td>劍 ×2</td><td>較強嘅攻擊</td></tr>
+        <tr><td>防禦</td><td>盾 ×1</td><td>防禦</td></tr>
+        <tr><td>堅守</td><td>盾 ×2</td><td>較強嘅防禦</td></tr>
+        <tr><td>回復</td><td>回復 ×1</td><td>回復生命</td></tr>
+        <tr><td>重擊</td><td>長劍「重擊」×1</td><td>長劍攻擊</td></tr>
+        <tr><td>突刺</td><td>匕首「突刺」×1</td><td>匕首攻擊</td></tr>
+        <tr><td>貫刺</td><td>劍 ×1 ＋ 匕首「突刺」×1</td><td><span class="ex">例子</span>：傷害較高嘅攻擊</td></tr>
+        <tr><td>職業技能</td><td>「技能」×1</td><td>效果未定</td></tr>
+      </table>
+      <p style="font-size:9.4pt;">傷害同防禦數值未定，所以冇寫具體數字。</p>
+    </div>
+  </div>
+  <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>9</span></div>
+</section>
+
+<!-- ===================== 10 部位攻擊 ===================== -->
+<section class="page">
+  <div class="hdr"><h1>七、部位攻擊</h1><div class="sec">《無銘之途》整體設計</div></div>
+  <div class="cols" style="gap:7mm;">
+    <div style="flex:1.35;">
+      <figure><img src="combat_top_crop.png" alt=""/><figcaption><b>圖 13　敵人身上可以揀嚟攻擊嘅部位（戰鬥畫面截取）。</b>圖中標咗頭、右手、左手、身體、腳；呢啲部位同「狀態」掣只係示意。</figcaption></figure>
+    </div>
+    <div style="flex:1;">
+      <h2>部位攻擊規則</h2>
+      <ul>
+        <li>玩家可以揀攻擊敵人邊個部位，打中可以令敵人跌咗嗰個部位嘅裝備。</li>
+        <li>如果敵人冇斷手斷腳，下一回合會執返件裝備。</li>
+        <li>每個部位都有機會 miss。</li>
+        <li>敵人會隨機攻擊玩家嘅部位，玩家有機會斷手斷腳。</li>
+        <li>斷手斷腳係永久性傷害，除非觸發事件或者食道具先回復。</li>
+      </ul>
+      <h2>同擲骰嘅關係</h2>
+      <ul>
+        <li>攻擊組合要揀敵人部位。<span class="tag">建議</span>：喺發動攻擊組合嗰陣揀（見圖 12）。</li>
+        <li>揀敵人部位係喺組合之前定之後，未定。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>10</span></div>
+</section>
+
+<!-- ===================== 11 仲未定 ===================== -->
+<section class="page">
+  <div class="hdr"><h1>八、仲未定</h1><div class="sec">《無銘之途》整體設計</div></div>
+  <div class="cols" style="gap:8mm;">
+    <div>
+      <h2>整體流程</h2>
+      <ul>
+        <li>地圖點樣入戰鬥、打完點樣返地圖。</li>
+        <li>寶箱、商店、休息同事件實際發生咩事。</li>
+        <li>點樣贏、點樣輸，玩家死咗之後點算。</li>
+      </ul>
+      <h2>開始流程同角色</h2>
+      <ul>
+        <li>樣貌頁文字仲寫住「白面具（預設）」同「束髮（預設）」，旗幟頁圖案仲係白面具，同而家嘅黑面具白眼未對上。</li>
+        <li>v16 角色造型仲等你確認。</li>
+      </ul>
+      <h2>裝備同背包</h2>
+      <ul>
+        <li>除武器同職業道具外，其他類型係咪全部放背包。</li>
+        <li>裝備欄大細仲受唔受 buff 影響（後來講可以放幾多武器睇職業）。</li>
+        <li>徽章、材料各自有咩作用。</li>
+      </ul>
+    </div>
+    <div>
+      <h2>擲骰</h2>
+      <ul>
+        <li>每件裝備實際加幾多粒骰、提供幾多次重擲；身上 buff 點樣加減骰數。</li>
+        <li>邊件裝備提供重擲、提供幾多次。</li>
+        <li>留低骰仔嘅做法：用「保留區」，定係好似《奇妙探險隊》咁撳骰仔鎖定。</li>
+        <li>揀敵人部位係喺組合之前定之後。</li>
+        <li>職業技能骰同職業技能組合嘅效果；進化職業之後，原本嘅職業同骰子會點變。</li>
+      </ul>
+      <h2>部位攻擊</h2>
+      <ul>
+        <li>斷手之後，嗰隻手嘅武器同骰子點處理。</li>
+        <li>各部位 miss 率。</li>
+      </ul>
+      <h2>原型舊規則</h2>
+      <ul>
+        <li>原型舊規則保留幾多：行動骰面（攻擊、防禦、回復、移動、轉身、空白、重擊）、每回合重擲一次、五格站位、正擊／側擊／背擊倍率。升 LV 加骰已經取消。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>11</span></div>
+</section>
+
+</body>
+</html>
