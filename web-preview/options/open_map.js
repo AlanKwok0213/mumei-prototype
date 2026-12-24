@@ -272,7 +272,7 @@ function buildDom(){
     el.className = "onode " + n.type;
     el.style.left = n.x + "px"; el.style.top = n.y + "px";
     el.dataset.id = n.id;
-    el.innerHTML = '<div class="ring"></div><img class="badge" src="' + ICON(n.type) + '" alt=""><div class="lbl">' + n.label + '</div>';
+    el.innerHTML = '<div class="ring"></div><img class="badge" src="' + ICON(n.type) + '" alt=""><div class="iglow"></div><div class="lbl">' + n.label + '</div>';
     el.addEventListener("click", () => { if (el.classList.contains("reach")) moveTo(n.id, true); });
     nodesEl.appendChild(el); nodeEls.push(el);
   });
@@ -319,6 +319,9 @@ function render(animate){
     // the player is marked by a separate gold flag planted on top of the current node's badge (see .pflag)
     const want = seen ? ICON(G.nodes[i].type) : UNKNOWN_ICON;
     if (img.getAttribute("src") !== want) img.setAttribute("src", want);
+    // inner glow is clipped to this node's badge shape (mask = the badge image itself)
+    const ig = el.querySelector(".iglow");
+    if (ig.dataset.mask !== want) { ig.dataset.mask = want; ig.style.webkitMaskImage = ig.style.maskImage = 'url("' + want + '")'; }
     el.querySelector(".lbl").style.visibility = seen ? "" : "hidden";
     el.querySelector(".ring").className = "ring" + (i === S.pos ? " cur" : reach.has(i) ? " reach" : "");
     // move the player flag onto the node the player stands on; it leaves with the player
