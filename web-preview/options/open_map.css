@@ -21,6 +21,9 @@ html,body{margin:0;padding:0;background:#000;overflow:hidden}
 .onode.reach:hover{transform:scale(1.15)}
 .onode.cur{z-index:6}
 .onode.cur .badge{filter:brightness(1.16) drop-shadow(0 0 5px rgba(255,255,255,1)) drop-shadow(0 0 14px rgba(255,255,255,.8)) drop-shadow(0 0 24px rgba(120,220,255,.6))}
+/* player flag: separate layer planted on the upper-right of the current node's badge, outside the shield,
+   clear of the 「目前位置」 label above and the node name below; the node's own icon stays visible */
+.onode .pflag{position:absolute;left:34px;top:-6px;height:40px;width:auto;display:block;pointer-events:none;z-index:3}
 .ring{position:absolute;inset:-8px;border-radius:50%;pointer-events:none}
 .ring.reach{inset:-6px;border:1.5px solid rgba(255,255,255,.55);box-shadow:0 0 8px rgba(255,255,255,.35)}
 .ring.cur{inset:-12px;border:2px solid rgba(255,255,255,.92);box-shadow:0 0 10px rgba(255,255,255,.7),0 0 26px rgba(120,210,255,.55),inset 0 0 10px rgba(150,220,255,.35)}

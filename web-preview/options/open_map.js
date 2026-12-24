@@ -256,6 +256,7 @@ const ICON = t => "icons_badge/badge_" + t + ".png";
 const UNKNOWN_ICON = "icons_badge/badge_unknown.png";
 const PLAYER_ICON = "icons_badge/badge_player.png";
 const nodeEls = [];
+let pflag = null;
 
 function buildDom(){
   svg.setAttribute("viewBox", "0 0 " + WORLD + " " + WORLD);
@@ -279,6 +280,9 @@ function buildDom(){
   boss.className = "onode bossmark hidden"; boss.id = "bossmark";
   boss.innerHTML = '<div class="omen"></div><img class="badge" src="' + ICON("boss") + '" alt=""><div class="lbl">BOSS</div>';
   nodesEl.appendChild(boss);
+  // player marker: flat solid gold flag (no shield), layered outside/above the current node's own badge
+  pflag = document.createElement("img");
+  pflag.className = "pflag"; pflag.src = PLAYER_ICON; pflag.alt = "";
   const legend = document.getElementById("legend");
   const items = [["start","起點・營地"],["battle","戰鬥"],["elite","精銳"],["chest","寶箱"],["shop","商店"],["rest","休息"],["event","事件"]];
   legend.innerHTML = items.map(([t, l]) => '<span class="lg"><img src="' + ICON(t) + '">' + l + '</span>').join("") +
@@ -311,12 +315,14 @@ function render(animate){
     el.classList.toggle("reach", reach.has(i) && i !== S.pos);
     el.classList.toggle("visited", S.visited.has(i));
     const img = el.querySelector(".badge");
-    // the node the player stands on shows the player-character badge (hooded adventurer) instead of its type icon;
-    // the start/camp node gets its camp flag back once the player moves away
-    const want = i === S.pos ? PLAYER_ICON : seen ? ICON(G.nodes[i].type) : UNKNOWN_ICON;
+    // every node keeps showing its own badge (type icon, or "?" while unseen);
+    // the player is marked by a separate gold flag planted on top of the current node's badge (see .pflag)
+    const want = seen ? ICON(G.nodes[i].type) : UNKNOWN_ICON;
     if (img.getAttribute("src") !== want) img.setAttribute("src", want);
     el.querySelector(".lbl").style.visibility = seen ? "" : "hidden";
     el.querySelector(".ring").className = "ring" + (i === S.pos ? " cur" : reach.has(i) ? " reach" : "");
+    // move the player flag onto the node the player stands on; it leaves with the player
+    if (i === S.pos && pflag.parentNode !== el) el.appendChild(pflag);
   });
   svg.querySelectorAll(".route").forEach(pth => {
     const a = +pth.dataset.a, b = +pth.dataset.b;
