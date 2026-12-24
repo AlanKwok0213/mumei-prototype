@@ -252,8 +252,8 @@ fogTex.width = WORLD + 2*PAD; fogTex.height = WORLD + 2*PAD;
     t.fillStyle = g; t.beginPath(); t.arc(x, y, rad, 0, Math.PI * 2); t.fill();
   }
 }
-const ICON = t => "icons_emblem/emblem_" + t + ".png";   // white flat emblems, no shield
-const UNKNOWN_ICON = "icons_emblem/emblem_unknown.png";
+const ICON = t => "icons_emblem/badge_" + t + ".png";   // white flat emblems inside the charcoal shield badge with white border
+const UNKNOWN_ICON = "icons_emblem/badge_unknown.png";   // white ? inside the dashed charcoal shield
 const PLAYER_ICON = "icons_emblem/player_flag.png";   // ornate gold player flag, separate marker
 const nodeEls = [];
 let pflag = null;
