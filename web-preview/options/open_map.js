@@ -254,6 +254,7 @@ fogTex.width = WORLD + 2*PAD; fogTex.height = WORLD + 2*PAD;
 }
 const ICON = t => "icons_badge/badge_" + t + ".png";
 const UNKNOWN_ICON = "icons_badge/badge_unknown.png";
+const PLAYER_ICON = "icons_badge/badge_player.png";
 const nodeEls = [];
 
 function buildDom(){
@@ -310,7 +311,9 @@ function render(animate){
     el.classList.toggle("reach", reach.has(i) && i !== S.pos);
     el.classList.toggle("visited", S.visited.has(i));
     const img = el.querySelector(".badge");
-    const want = seen ? ICON(G.nodes[i].type) : UNKNOWN_ICON;
+    // the node the player stands on shows the player-character badge (hooded adventurer) instead of its type icon;
+    // the start/camp node gets its camp flag back once the player moves away
+    const want = i === S.pos ? PLAYER_ICON : seen ? ICON(G.nodes[i].type) : UNKNOWN_ICON;
     if (img.getAttribute("src") !== want) img.setAttribute("src", want);
     el.querySelector(".lbl").style.visibility = seen ? "" : "hidden";
     el.querySelector(".ring").className = "ring" + (i === S.pos ? " cur" : reach.has(i) ? " reach" : "");
