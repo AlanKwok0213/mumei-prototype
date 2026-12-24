@@ -1,0 +1,6 @@
+/* style A: UO miniature overworld */
+body.style-uo #stage{background:#1f6a92}
+body.style-uo .route{stroke:rgba(92,64,32,0);stroke-width:0}
+body.style-uo .route.walked{stroke:rgba(255,214,90,.95);stroke-width:4.2;filter:drop-shadow(0 0 2px rgba(60,30,0,.8))}
+body.style-uo .route.avail{stroke:rgba(255,255,255,.95);stroke-width:4}
+body.style-uo .route.fog{stroke:rgba(226,232,236,0)}
