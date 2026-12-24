@@ -2,12 +2,17 @@
 (() => {
 "use strict";
 const WORLD = 2600, VIEW_W = 1280, VIEW_H = 720;
+const PAD = 420;   // terrain image is padded with extra sea so the camera never shows the edge of the image
 const Q = new URLSearchParams(location.search);
 const SEED = +(Q.get("seed") || 20261224);
 const VISION_R = +(Q.get("vision") || 340);
 const BOSS_TURN = +(Q.get("bossturn") || 8);
 const DEBUG = Q.get("debug") === "1";
 const STATE = Q.get("state");
+const START_Q = Q.get("start");
+const OVERVIEW = Q.get("overview") === "1";   // zoomed-out whole-island view (debug/screenshot aid)
+const ZOOM = OVERVIEW ? +(Q.get("ovzoom") || 0.36) : +(Q.get("zoom") || 1);
+const CAM_DY = 44;   // centre the player in the area between the top and bottom bars so nodes are not hidden under the top bar
 
 function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -119,7 +124,7 @@ function buildGraph(seed){
   const pool = ["battle","battle","battle","battle","event","event","elite","elite","chest","rest","shop"];
   const labels = {battle:"野盜營地", elite:"鐵面侍", chest:"殘跡寶箱", shop:"流浪商人", rest:"篝火", event:"迷霧之地", start:"營地"};
   for (const n of nodes) {
-    if (n.id === 0) continue;
+    if (n.id === 0) { n.baseType = pool[Math.floor(rnd() * pool.length)]; continue; }
     n.type = pool[Math.floor(rnd() * pool.length)];
     if (n.ring === 1 && n.type === "elite" && rnd() < 0.6) n.type = "battle";
     n.label = labels[n.type];
@@ -139,12 +144,35 @@ function bfs(adj, src){
   return {dist, prev};
 }
 
-const G = buildGraph(SEED);
+// the island terrain is fixed art, so the node layout stays on the default seed; ?seed= only changes the random start
+const LAYOUT_SEED = 20261224;
+const G = buildGraph(LAYOUT_SEED);
+// nodes that landed in the river or the sea on the island art are nudged onto the nearest dry land
+const LAND_SNAP = {2:[1403,1418], 9:[1366,933], 13:[1366,1677], 33:[1535,2048], 34:[1329,2087], 41:[1426,609], 42:[769,543], 53:[550,775]};
+for (const [id, xy] of Object.entries(LAND_SNAP)) { G.nodes[+id].x = xy[0]; G.nodes[+id].y = xy[1]; }
 const N = G.nodes.length;
 const ADJ = adjacency(N, G.edges);
 const distPx = (a, b) => Math.hypot(G.nodes[a].x - G.nodes[b].x, G.nodes[a].y - G.nodes[b].y);
 
-const S = {turn:0, pos:0, path:[0], visited:new Set([0]), revealed:new Set(),
+// ---- random start: one seeded pick among the land nodes (all nodes are on the island), beaches included ----
+const COAST = [867,897,858,730,727,722,860,510,594,677,737,743,764,634,581,574,522,558,571,567,487,502,389,455,425,380,427,561,395,387,373,369,367,243,231,247,208,164,139,314,366,341,277,136,226,204,133,298,67,153,150,51,103,35]; // px from each node to the open sea // px from each node to the sea
+const BEACH_D = 200;
+const degree = id => ADJ[id].length;
+function withinHops(src, h){ const {dist} = bfs(ADJ, src); return dist.filter(d => d <= h).length; }
+function pickStart(){
+  if (START_Q !== null && START_Q !== "" && G.nodes[+START_Q]) return +START_Q;
+  // playable starts: at least 2 exits and a decent neighbourhood within 3 steps
+  const cands = G.nodes.filter(n => degree(n.id) >= 2 && withinHops(n.id, 3) >= 10).map(n => n.id);
+  const r = mulberry32(SEED ^ 0x5bd1e995);
+  return cands[Math.floor(r() * cands.length)];
+}
+const START = pickStart();
+for (const n of G.nodes) {
+  if (n.id === START) { n.type = "start"; n.label = "營地"; }
+  else if (n.id === 0) { n.type = n.baseType; n.label = {battle:"野盜營地", elite:"鐵面侍", chest:"殘跡寶箱", shop:"流浪商人", rest:"篝火", event:"迷霧之地"}[n.type]; }
+}
+
+const S = {turn:0, pos:START, path:[START], visited:new Set([START]), revealed:new Set(),
   boss:{spawned:false, node:-1, spawnNode:-1, spotted:false, everSpotted:false, trail:[]}};
 
 function revealAround(p){ for (const n of G.nodes) if (distPx(n.id, p) <= VISION_R) S.revealed.add(n.id); }
@@ -154,7 +182,7 @@ function spawnBoss(){
   let cands = G.nodes.filter(n => distPx(n.id, S.pos) > VISION_R + 140 && dist[n.id] >= 5 && dist[n.id] <= 7);
   if (!cands.length) cands = G.nodes.filter(n => distPx(n.id, S.pos) > VISION_R + 60);
   if (!cands.length) cands = G.nodes.filter(n => n.id !== S.pos);
-  cands.sort((a, b) => Math.abs(dist[a.id] - 6) - Math.abs(dist[b.id] - 6) || b.ring - a.ring || a.id - b.id);
+  cands.sort((a, b) => Math.abs(dist[a.id] - 6) - Math.abs(dist[b.id] - 6) || distPx(b.id, S.pos) - distPx(a.id, S.pos) || a.id - b.id);
   const pick = cands[0];
   S.boss.spawned = true; S.boss.node = pick.id; S.boss.spawnNode = pick.id; S.boss.trail = [pick.id];
 }
@@ -181,29 +209,42 @@ function moveTo(id, animate = true){
   return true;
 }
 function reset(){
-  S.turn = 0; S.pos = 0; S.path = [0]; S.visited = new Set([0]); S.revealed = new Set();
+  S.turn = 0; S.pos = START; S.path = [START]; S.visited = new Set([START]); S.revealed = new Set();
   S.boss = {spawned:false, node:-1, spawnNode:-1, spotted:false, everSpotted:false, trail:[]};
-  revealAround(0); checkBoss();
+  revealAround(START); checkBoss();
 }
 // scripted routes for the deterministic ?state= screenshots (node ids, one per turn)
-const SCRIPTED = [6, 9, 16, 28, 29, 17, 11, 18, 19, 31, 47];
-function playScript(n){ for (let i = 0; i < n; i++) moveTo(SCRIPTED[i], false); }
+const SCRIPTED_CENTRE = [6, 9, 16, 28, 29, 17, 11, 18, 19, 31, 47];
+function nextOutward(){
+  // deterministic step that heads away from the start, preferring unvisited nodes and avoiding the Boss
+  let opts = ADJ[S.pos].filter(v => !(S.boss.spawned && v === S.boss.node));
+  if (!opts.length) opts = ADJ[S.pos].slice();
+  const fresh = opts.filter(v => !S.visited.has(v));
+  if (fresh.length) opts = fresh;
+  return opts.slice().sort((a, b) => distPx(b, START) - distPx(a, START) || a - b)[0];
+}
+// fixed screenshot route for the default random start (node 39): hidden Boss at turn 8, Boss enters vision at turn 11
+const SCRIPTED_DEFAULT = [53, 52, 38, 25, 24, 37, 36, 23, 22, 14, 4];
+function playScript(n){
+  const fixed = START === 0 ? SCRIPTED_CENTRE : START === 39 ? SCRIPTED_DEFAULT : null;
+  for (let i = 0; i < n; i++) moveTo(fixed ? fixed[i] : nextOutward(), false);
+}
 
 const world = document.getElementById("world");
 const svg = document.getElementById("routes");
 const nodesEl = document.getElementById("nodes");
 const fog = document.getElementById("fog");
 const fctx = fog.getContext("2d");
-fog.width = VIEW_W; fog.height = VIEW_H;
+fog.width = WORLD + 2*PAD; fog.height = WORLD + 2*PAD;
 // dense unexplored fog: near-black blue-grey with soft cloudy mottling (deterministic)
 const fogTex = document.createElement("canvas");
-fogTex.width = VIEW_W; fogTex.height = VIEW_H;
+fogTex.width = WORLD + 2*PAD; fogTex.height = WORLD + 2*PAD;
 {
   const t = fogTex.getContext("2d");
-  t.fillStyle = "rgb(9,12,18)"; t.fillRect(0, 0, VIEW_W, VIEW_H);
-  const r = mulberry32(SEED ^ 0x9e3779b9);
-  for (let i = 0; i < 90; i++) {
-    const x = r() * VIEW_W, y = r() * VIEW_H, rad = 90 + r() * 220;
+  t.fillStyle = "rgb(11,15,21)"; t.fillRect(0, 0, WORLD + 2*PAD, WORLD + 2*PAD);
+  const r = mulberry32(LAYOUT_SEED ^ 0x9e3779b9);
+  for (let i = 0; i < 420; i++) {
+    const x = r() * (WORLD + 2*PAD), y = r() * (WORLD + 2*PAD), rad = 90 + r() * 260;
     const g = t.createRadialGradient(x, y, 0, x, y, rad);
     const light = r() < 0.6;
     g.addColorStop(0, light ? "rgba(70,84,104,0.16)" : "rgba(0,0,0,0.22)");
@@ -212,6 +253,7 @@ fogTex.width = VIEW_W; fogTex.height = VIEW_H;
   }
 }
 const ICON = t => "icons_badge/badge_" + t + ".png";
+const UNKNOWN_ICON = "icons_badge/badge_unknown.png";
 const nodeEls = [];
 
 function buildDom(){
@@ -239,6 +281,7 @@ function buildDom(){
   const legend = document.getElementById("legend");
   const items = [["start","起點・營地"],["battle","戰鬥"],["elite","精銳"],["chest","寶箱"],["shop","商店"],["rest","休息"],["event","事件"]];
   legend.innerHTML = items.map(([t, l]) => '<span class="lg"><img src="' + ICON(t) + '">' + l + '</span>').join("") +
+    '<span class="lg"><img class="unk" src="' + UNKNOWN_ICON + '">未知</span>' +
     '<span class="lg boss"><img src="' + ICON("boss") + '">BOSS</span>' +
     '<span class="lg"><i class="sw reach"></i>可前往</span><span class="lg"><i class="sw vis"></i>視野範圍</span>';
 }
@@ -248,28 +291,44 @@ function render(animate){
   const P = G.nodes[S.pos];
   world.classList.toggle("animate", !!animate);
   cam = {x: P.x, y: P.y};
-  world.style.transform = "translate(" + (VIEW_W/2 - P.x).toFixed(1) + "px, " + (VIEW_H/2 - P.y).toFixed(1) + "px)";
+  if (OVERVIEW) {
+    cam = {x: WORLD/2, y: WORLD/2};
+    world.style.transform = "translate(" + (VIEW_W/2 - WORLD/2*ZOOM).toFixed(1) + "px, " + (VIEW_H/2 - WORLD/2*ZOOM).toFixed(1) + "px) scale(" + ZOOM + ")";
+  } else {
+    world.style.transform = "translate(" + (VIEW_W/2 - P.x).toFixed(1) + "px, " + (VIEW_H/2 + CAM_DY - P.y).toFixed(1) + "px)";
+  }
 
   const reach = new Set(ADJ[S.pos]);
+  const inVision = i => distPx(i, S.pos) <= VISION_R;
   nodeEls.forEach((el, i) => {
-    const known = DEBUG || S.revealed.has(i);
-    el.classList.toggle("hidden", !known);
+    const seen = DEBUG || OVERVIEW || S.revealed.has(i);
+    // unseen nodes stay visible through the fog as neutral unknown "?" markers
+    el.classList.remove("hidden");
+    el.classList.toggle("unknown", !seen);
+    el.classList.toggle("memory", seen && !DEBUG && !OVERVIEW && !inVision(i));
     el.classList.toggle("cur", i === S.pos);
     el.classList.toggle("reach", reach.has(i) && i !== S.pos);
     el.classList.toggle("visited", S.visited.has(i));
+    const img = el.querySelector(".badge");
+    const want = seen ? ICON(G.nodes[i].type) : UNKNOWN_ICON;
+    if (img.getAttribute("src") !== want) img.setAttribute("src", want);
+    el.querySelector(".lbl").style.visibility = seen ? "" : "hidden";
     el.querySelector(".ring").className = "ring" + (i === S.pos ? " cur" : reach.has(i) ? " reach" : "");
   });
   svg.querySelectorAll(".route").forEach(pth => {
     const a = +pth.dataset.a, b = +pth.dataset.b;
-    const known = DEBUG || (S.revealed.has(a) && S.revealed.has(b));
-    pth.classList.toggle("hidden", !known);
+    const known = DEBUG || OVERVIEW || (S.revealed.has(a) && S.revealed.has(b));
+    pth.classList.remove("hidden");
+    // branches in the fog are drawn dimmed but readable
+    pth.classList.toggle("fog", !known);
+    pth.classList.toggle("memory", known && !DEBUG && !OVERVIEW && !(inVision(a) && inVision(b)));
     const walked = S.path.some((v, k) => k > 0 && ((S.path[k-1] === a && v === b) || (S.path[k-1] === b && v === a)));
     pth.classList.toggle("walked", walked);
     const avail = (a === S.pos && reach.has(b)) || (b === S.pos && reach.has(a));
     pth.classList.toggle("avail", avail);
   });
   const bm = document.getElementById("bossmark");
-  const showBoss = S.boss.spawned && (bossVisible() || DEBUG);
+  const showBoss = S.boss.spawned && bossVisible();   // never shown outside the vision radius
   if (S.boss.spawned) { const B = G.nodes[S.boss.node]; bm.style.left = B.x + "px"; bm.style.top = B.y + "px"; }
   bm.classList.toggle("hidden", !showBoss);
   bm.classList.toggle("onplayer", S.boss.spawned && S.boss.node === S.pos);
@@ -279,10 +338,10 @@ function render(animate){
 }
 
 function drawFog(){
-  const ox = VIEW_W/2 - cam.x, oy = VIEW_H/2 - cam.y;
+  const ox = PAD, oy = PAD;
   fctx.setTransform(1, 0, 0, 1, 0, 0);
   fctx.globalCompositeOperation = "source-over";
-  if (DEBUG) { fctx.clearRect(0, 0, VIEW_W, VIEW_H); return; }
+  if (DEBUG || OVERVIEW) { fctx.clearRect(0, 0, WORLD + 2*PAD, WORLD + 2*PAD); return; }
   fctx.drawImage(fogTex, 0, 0);
   fctx.globalCompositeOperation = "destination-out";
   const stamp = (wx, wy, r, alpha, soft) => {
@@ -294,7 +353,7 @@ function drawFog(){
     fctx.fillStyle = g;
     fctx.beginPath(); fctx.arc(x, y, r, 0, Math.PI * 2); fctx.fill();
   };
-  for (const id of S.path) { const n = G.nodes[id]; stamp(n.x, n.y, VISION_R * 1.02, 0.66, 0.55); }
+  for (const id of S.path) { const n = G.nodes[id]; stamp(n.x, n.y, VISION_R * 1.02, 0.74, 0.62); }
   const P = G.nodes[S.pos];
   stamp(P.x, P.y, VISION_R, 1.0, 0.80);
   fctx.globalCompositeOperation = "source-over";
@@ -328,10 +387,11 @@ else if (STATE === "boss_spotted") playScript(11);
 render(false);
 document.body.dataset.ready = "1";
 
-window.OPENMAP = {S, G, ADJ, moveTo, VISION_R, BOSS_TURN, bossVisible,
+window.OPENMAP = {S, G, ADJ, moveTo, VISION_R, BOSS_TURN, bossVisible, START, SEED,
   info(){ return {turn:S.turn, pos:S.pos, path:S.path.slice(), nodes:N, edges:G.edges.length,
     boss:{...S.boss, visible:bossVisible(), distPx:S.boss.spawned ? Math.round(distPx(S.boss.node, S.pos)) : null,
       hops:S.boss.spawned ? bfs(ADJ, S.pos).dist[S.boss.node] : null},
+    start:START, startCoastPx:COAST[START], startOnBeach:COAST[START] <= BEACH_D, startDegree:degree(START),
     playerFromCentre: Math.round(Math.hypot(G.nodes[S.pos].x - WORLD/2, G.nodes[S.pos].y - WORLD/2))}; }};
 })();
 
