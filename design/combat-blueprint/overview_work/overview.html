@@ -66,7 +66,7 @@ tr:nth-child(even) td { background:#faf4e6; }
     <div class="en">PATH OF THE NAMELESS</div>
     <div class="doc">整體設計</div>
     <div class="meta">2D 中世紀風格回合制遊戲 · 整體解說<br/>2026-12-24 整理 · 根據戰鬥玩法藍圖 v5、擲骰設計、開始流程同角色 v16、開放地圖預覽</div>
-    <div class="toc">目錄：一、遊戲概覽同世界觀　二、開始流程（v16）　三、角色（v16）　四、開放地圖　五、戰鬥畫面同裝備　六、擲骰　七、部位攻擊　八、仲未定</div>
+    <div class="toc">一、遊戲概覽同世界觀　二、開始流程　三、角色　四、開放地圖　五、戰鬥同裝備　六、擲骰　七、部位攻擊　八、待定事項　九、勇者與魔王　十、NPC 與信用值</div>
   </div>
 </section>
 
@@ -85,7 +85,7 @@ tr:nth-child(even) td { background:#faf4e6; }
         <li><b>成長：</b>冇升級系統。角色靠搵返武器同裝備變強，放入職業道具就進化成嗰種職業。</li>
       </ul>
       <h2>世界觀（原型寫低嘅設定）</h2>
-      <p>每個武者天生有「銘兵」。吞兵王吞晒所有銘兵，英雄由赤手空拳出發，喺野外搵返武器，最終挑戰吞兵王。</p>
+      <p>每個武者天生有「銘兵」。吞兵王吞晒所有銘兵，無名平民喺野外搵返武器。玩家唔係勇者，亦唔係魔王。吞兵王係咪魔王仍待定。</p>
       <div class="note">原型 README 寫「由赤手空拳出發」；而家嘅開始設計係差唔多冇裝備嘅平民，按出身地帶住木刀、木棍或者木杖。</div>
     </div>
     <div>
@@ -190,8 +190,8 @@ tr:nth-child(even) td { background:#faf4e6; }
 <section class="page">
   <div class="hdr"><h1>四、開放地圖</h1><div class="sec">《無銘之途》整體設計 · 由 Game Design 負責</div></div>
   <div class="row">
-    <figure><img src="/workspace/mumei-prototype/web-preview/options/screenshots/open_map_2_explore_pennantwhite_wide.png" alt=""/><figcaption><b>圖 8　開放地圖：探索中（第 4 回合）。</b>玩家位置用白色燕尾旗標示；未見過嘅節點喺迷霧入面顯示「?」；頂部顯示回合同 Boss 出沒倒數。</figcaption></figure>
-    <figure><img src="/workspace/mumei-prototype/web-preview/options/screenshots/open_map_4_boss_spotted_pennantwhite_wide.png" alt=""/><figcaption><b>圖 9　開放地圖：Boss 進入視野（第 11 回合）。</b>Boss 用龍盔徽章標示，帶紅色光；頂部顯示「BOSS 進入視野！」。</figcaption></figure>
+    <figure><img src="../../../web-preview/options/screenshots/open_map_2_explore_pennantwhite_wide.png" alt=""/><figcaption><b>圖 8　開放地圖：探索中（第 4 回合）。</b>玩家位置用白色燕尾旗標示；未見過嘅節點喺迷霧入面顯示「?」；頂部顯示回合同 Boss 出沒倒數。</figcaption></figure>
+    <figure><img src="../../../web-preview/options/screenshots/open_map_4_boss_spotted_pennantwhite_wide.png" alt=""/><figcaption><b>圖 9　開放地圖：Boss 進入視野（第 11 回合）。</b>Boss 用龍盔徽章標示，帶紅色光；頂部顯示「BOSS 進入視野！」。</figcaption></figure>
   </div>
   <div class="cols" style="margin-top:4mm; gap:7mm;">
     <div>
@@ -206,7 +206,7 @@ tr:nth-child(even) td { background:#faf4e6; }
     <div>
       <h2>Boss</h2>
       <ul>
-        <li>Boss 喺第 8 回合喺未知位置出現，出現喺玩家視野之外。</li>
+        <li>首個世界 Boss 喺第 8 回合於視野外出現，唔係魔王降臨（見第九章）。</li>
         <li>之後每回合向玩家行近一步。</li>
         <li>Boss 入到玩家視野先會見到。</li>
         <li>玩家位置用白色燕尾旗標示，旗中間有角色頭盔圖示。</li>
@@ -412,5 +412,43 @@ tr:nth-child(even) td { background:#faf4e6; }
   <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>10</span></div>
 </section>
 
+<section class="page">
+  <div class="hdr"><h1>九、勇者與魔王</h1><div class="sec">世界回合 · 已確認規則</div></div>
+  <p>玩家係無名平民。勇者同魔王都係獨立角色，唔係玩家可以選擇嘅身份或職業。即使玩家冇參戰，勇者亦可能改變世界局勢。</p>
+  <h2>勇者由遊歷到復活</h2>
+  <table>
+    <tr><th>世界狀態</th><th>勇者行動</th><th>結果</th></tr>
+    <tr><td>未有 Boss</td><td>四處遊歷，預設對玩家中立。</td><td>玩家可以同勇者相遇，唔會自動開戰。</td></tr>
+    <tr><td>世界 Boss 出現</td><td>追蹤 Boss 位置，前往討伐。</td><td>雙方相遇就交戰，唔需要玩家在場。</td></tr>
+    <tr><td>勇者勝出</td><td>可以獨力擊敗 Boss。</td><td>該 Boss 被討伐，唔需要玩家補最後一擊。</td></tr>
+    <tr><td>勇者落敗陣亡</td><td>暫停遊歷、追蹤同戰鬥。</td><td>經過多個世界回合後隨機復活，再次行動。</td></tr>
+    <tr><td>玩家信用過低</td><td>由中立轉為敵對，追殺玩家。</td><td>玩家可透過時間、事件或討伐回復信用（見第十章）。</td></tr>
+  </table>
+  <h2>魔王降臨條件</h2>
+  <p>要先擊敗多個世界 Boss，魔王先會出現。只係過咗指定回合、遇到 Boss 或者勇者戰敗，都唔等於完成討伐。</p>
+  <h2>例子：玩家冇參與嘅一場戰鬥</h2>
+  <p>玩家去咗商店，勇者就趕往山谷迎戰 Boss。勇者若勝出，玩家返到山谷時戰鬥已經結束；若勇者陣亡，玩家就要決定自己迎戰，定係先去其他地方探索。</p>
+  <div class="note">待定：魔王身份、Boss 數量及出現間隔、勇者戰果點樣計入降臨進度、復活地點、追殺同討伐嘅優先次序。復活等 8～15 回合、累計擊敗 5 個 Boss 均只係建議。</div>
+  <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>11</span></div>
+</section>
+<section class="page">
+  <div class="hdr"><h1>十、NPC 互動與信用值</h1><div class="sec">玩家選擇 · 已確認規則</div></div>
+  <h2>主動攻擊的代價</h2>
+  <p>玩家遇到 NPC，可以選擇攻擊，亦可以唔動手。主動攻擊會扣信用值，唔需要等到擊殺先有代價。負面行為累積令信用值跌至臨界點時，勇者會視玩家為敵人，主動追殺。</p>
+  <h2>信用值點樣回復？</h2>
+  <table>
+    <tr><th>途徑</th><th>已確認效果</th><th>待定細節</th></tr>
+    <tr><td>時間流逝</td><td>隨世界時間推進慢慢回復。</td><td>回復速度、自然回復上限。</td></tr>
+    <tr><td>觸發事件</td><td>特定事件可以回復信用。</td><td>邊個選項有效、回復幅度。</td></tr>
+    <tr><td>討伐盜賊團</td><td>擊敗盜賊團可以回復信用。</td><td>按敵人、隊伍定整個營地結算。</td></tr>
+    <tr><td>清剿魔物巢穴</td><td>消滅巢穴或同類威脅可以回復信用。</td><td>據點難度及重複討伐獎勵。</td></tr>
+  </table>
+  <h2>例子：由被追殺到重建信用</h2>
+  <p>玩家接連襲擊商人，信用跌至警戒線，勇者開始追殺。玩家可以先避開勇者，等時間慢慢修補信用；亦可以選擇冒險清剿附近嘅盜賊團，再透過事件幫助旅人。</p>
+  <h2>建議介面及測試數值（未定案）</h2>
+  <p>攻擊前提示「主動攻擊會降低信用值」。行動後顯示變化原因、信用值同勇者態度，方便玩家理解後果。</p>
+  <div class="note">測試例子：每個地圖回合回復 1 點，自然回復至中立為止；信用跌至 −60 開始追殺，回升到 −30 停止。實際分數、反擊豁免、解除追殺條件及復活後會否保留仇恨仍待定。</div>
+  <div class="ftr"><span>《無銘之途》整體設計 · 2026-12-24</span><span>12</span></div>
+</section>
 </body>
 </html>
