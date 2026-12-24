@@ -32,6 +32,8 @@ html,body{margin:0;padding:0;background:#000;overflow:hidden}
 /* theme pawn (charcoal + silver): 80px tall; bottom centre of the base at the badge centre (32px,32px) */
 /* flat king (棋子, ref_king_pawn): king itself 80px tall; bottom centre of the king base at the badge centre (32px,32px) */
 .onode .pflag{position:absolute;left:8.84px;top:-48.48px;height:80.95px;width:auto;display:block;pointer-events:none;z-index:3}
+/* flat yellow side-profile helmet per character (純色側面騎士頭盔): helmet 80px tall (image 81.92px incl. padding); bottom centre of the helmet (canvas centre x, bottom edge) at the badge centre (32px,32px) */
+.onode .pflag.helmet{left:-12px;top:-48.96px;height:81.92px}
 .ring{position:absolute;inset:-8px;border-radius:50%;pointer-events:none}
 /* reachable nodes: outer white ring removed; they glow inside the badge instead (see .iglow) */
 .ring.reach{inset:-6px;border:none;box-shadow:none}

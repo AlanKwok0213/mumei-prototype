@@ -254,7 +254,12 @@ fogTex.width = WORLD + 2*PAD; fogTex.height = WORLD + 2*PAD;
 }
 const ICON = t => "icons_emblem/badge_" + t + ".png";   // white flat emblems inside the charcoal shield badge with white border
 const UNKNOWN_ICON = "icons_emblem/badge_unknown.png";   // white ? inside the dashed charcoal shield
-const PLAYER_ICON = "icons_emblem/player_king_yellow.png";   // flat solid-colour yellow king (純黃色); charcoal + white king kept at icons_emblem/player_king_flat.png; earlier: flat solid-colour charcoal + white king with cross, sword and crown shield (棋子, ref_king_pawn); flat pawn kept at icons_emblem/player_pawn_flat.png; shaded theme pawn kept at icons_emblem/player_pawn_theme.png, blue-and-gold pawn at icons_emblem/player_pawn.png, banner at icons_emblem/player_banner.png, flag at icons_emblem/player_flag.png
+// player marker: flat solid-colour side-profile helmet (純色側面騎士頭盔), one variant per character (個icon取決於玩家用咩角色).
+// ?char=samurai (default, the HUD character 無名武士 / 無銘武士), ?char=knight, ?char=general. Flat yellow king kept at icons_emblem/player_king_yellow.png
+const CHARACTERS = {samurai: "icons_emblem/player_helmet_samurai.png", knight: "icons_emblem/player_helmet_knight.png", general: "icons_emblem/player_helmet_general.png"};
+const CHAR_Q = (Q.get("char") || "samurai").toLowerCase();
+const CHARACTER = CHARACTERS[CHAR_Q] ? CHAR_Q : "samurai";
+const PLAYER_ICON = CHARACTERS[CHARACTER];   // earlier: flat solid-colour yellow king kept at icons_emblem/player_king_yellow.png (純黃色); charcoal + white king kept at icons_emblem/player_king_flat.png; earlier still (純黃色); charcoal + white king kept at icons_emblem/player_king_flat.png; earlier: flat solid-colour charcoal + white king with cross, sword and crown shield (棋子, ref_king_pawn); flat pawn kept at icons_emblem/player_pawn_flat.png; shaded theme pawn kept at icons_emblem/player_pawn_theme.png, blue-and-gold pawn at icons_emblem/player_pawn.png, banner at icons_emblem/player_banner.png, flag at icons_emblem/player_flag.png
 const nodeEls = [];
 let pflag = null;
 
@@ -282,7 +287,7 @@ function buildDom(){
   nodesEl.appendChild(boss);
   // player marker: flat solid gold flag (no shield), layered outside/above the current node's own badge
   pflag = document.createElement("img");
-  pflag.className = "pflag"; pflag.src = PLAYER_ICON; pflag.alt = "";
+  pflag.className = "pflag helmet"; pflag.src = PLAYER_ICON; pflag.dataset.character = CHARACTER; pflag.alt = "";
   const legend = document.getElementById("legend");
   const items = [["start","起點・營地"],["battle","戰鬥"],["elite","精銳"],["chest","寶箱"],["shop","商店"],["rest","休息"],["event","事件"]];
   legend.innerHTML = items.map(([t, l]) => '<span class="lg"><img src="' + ICON(t) + '">' + l + '</span>').join("") +
