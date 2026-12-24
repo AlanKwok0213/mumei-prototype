@@ -29,7 +29,8 @@ html,body{margin:0;padding:0;background:#000;overflow:hidden}
 /* planted at the badge centre (位置要插在徽章中間): bottom tip of the pole at (32px,32px) of the 64px badge */
 /* blue hanging banner (ref_banner_blue): 82px tall; bottom point of the banner at the badge centre (32px,32px) */
 /* board-game pawn: 80px tall; bottom centre of the base at the badge centre (32px,32px) */
-.onode .pflag{position:absolute;left:11.4px;top:-46px;height:80px;width:auto;display:block;pointer-events:none;z-index:3}
+/* theme pawn (charcoal + silver): 80px tall; bottom centre of the base at the badge centre (32px,32px) */
+.onode .pflag{position:absolute;left:11.2px;top:-46.3px;height:80px;width:auto;display:block;pointer-events:none;z-index:3}
 .ring{position:absolute;inset:-8px;border-radius:50%;pointer-events:none}
 /* reachable nodes: outer white ring removed; they glow inside the badge instead (see .iglow) */
 .ring.reach{inset:-6px;border:none;box-shadow:none}
