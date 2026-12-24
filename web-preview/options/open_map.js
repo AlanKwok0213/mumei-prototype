@@ -254,7 +254,7 @@ fogTex.width = WORLD + 2*PAD; fogTex.height = WORLD + 2*PAD;
 }
 const ICON = t => "icons_emblem/badge_" + t + ".png";   // white flat emblems inside the charcoal shield badge with white border
 const UNKNOWN_ICON = "icons_emblem/badge_unknown.png";   // white ? inside the dashed charcoal shield
-const PLAYER_ICON = "icons_emblem/player_pawn_flat.png";   // flat solid-colour charcoal + white pawn (轉做純色); shaded theme pawn kept at icons_emblem/player_pawn_theme.png, blue-and-gold pawn at icons_emblem/player_pawn.png, banner at icons_emblem/player_banner.png, flag at icons_emblem/player_flag.png
+const PLAYER_ICON = "icons_emblem/player_king_flat.png";   // flat solid-colour charcoal + white king with cross, sword and crown shield (棋子, ref_king_pawn); flat pawn kept at icons_emblem/player_pawn_flat.png; shaded theme pawn kept at icons_emblem/player_pawn_theme.png, blue-and-gold pawn at icons_emblem/player_pawn.png, banner at icons_emblem/player_banner.png, flag at icons_emblem/player_flag.png
 const nodeEls = [];
 let pflag = null;
 

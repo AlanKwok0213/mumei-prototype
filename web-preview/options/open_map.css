@@ -30,7 +30,8 @@ html,body{margin:0;padding:0;background:#000;overflow:hidden}
 /* blue hanging banner (ref_banner_blue): 82px tall; bottom point of the banner at the badge centre (32px,32px) */
 /* board-game pawn: 80px tall; bottom centre of the base at the badge centre (32px,32px) */
 /* theme pawn (charcoal + silver): 80px tall; bottom centre of the base at the badge centre (32px,32px) */
-.onode .pflag{position:absolute;left:11.2px;top:-46.3px;height:80px;width:auto;display:block;pointer-events:none;z-index:3}
+/* flat king (棋子, ref_king_pawn): king itself 80px tall; bottom centre of the king base at the badge centre (32px,32px) */
+.onode .pflag{position:absolute;left:8.84px;top:-48.48px;height:80.95px;width:auto;display:block;pointer-events:none;z-index:3}
 .ring{position:absolute;inset:-8px;border-radius:50%;pointer-events:none}
 /* reachable nodes: outer white ring removed; they glow inside the badge instead (see .iglow) */
 .ring.reach{inset:-6px;border:none;box-shadow:none}
