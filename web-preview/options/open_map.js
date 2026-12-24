@@ -309,7 +309,7 @@ function buildDom(){
   nodesEl.appendChild(boss);
   // player marker: flat solid gold flag (no shield), layered outside/above the current node's own badge
   pflag = document.createElement("img");
-  pflag.className = "pflag helmet"; pflag.src = PLAYER_ICON; pflag.dataset.character = CHARACTER; pflag.dataset.design = PLAYER_DESIGN; pflag.alt = "";
+  pflag.className = "pflag helmet"; pflag.src = PLAYER_ICON; pflag.dataset.character = CHARACTER; pflag.dataset.design = PLAYER_DESIGN; pflag.classList.toggle("flow", PLAYER_DESIGN === "white"); pflag.alt = "";
   const legend = document.getElementById("legend");
   const items = [["start","起點・營地"],["battle","戰鬥"],["elite","精銳"],["chest","寶箱"],["shop","商店"],["rest","休息"],["event","事件"]];
   legend.innerHTML = items.map(([t, l]) => '<span class="lg"><img src="' + ICON(t) + '">' + l + '</span>').join("") +

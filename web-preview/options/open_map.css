@@ -99,3 +99,15 @@ html,body{margin:0;padding:0;background:#000;overflow:hidden}
 .onode.unknown{pointer-events:none;z-index:1}
 .onode.unknown .badge{opacity:.8;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 .lg img.unk{opacity:.9}
+
+/* flowing white swallow-tail pennant (用戶：「支旗我想漂揉些」): canvas 2200x1024, pole tip at canvas centre x and bottom edge, same 80px emblem height */
+.onode .pflag.helmet.flow{left:-56px}
+/* gentle wind flutter: pivot at the pole tip (badge centre), small sway and breathing skew; disabled for reduced motion */
+@media (prefers-reduced-motion: no-preference){
+  .onode .pflag.helmet.flow{transform-origin:50% 98.73%;animation:pflagFlutter 3.6s ease-in-out infinite}
+}
+@keyframes pflagFlutter{
+  0%,100%{transform:rotate(0deg) skewY(0deg)}
+  30%{transform:rotate(-1.4deg) skewY(1.2deg)}
+  65%{transform:rotate(1.1deg) skewY(-1deg)}
+}
