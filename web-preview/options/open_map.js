@@ -253,10 +253,16 @@ fogTex.width = WORLD + 2*PAD; fogTex.height = WORLD + 2*PAD;
   }
 }
 const ICON = t => "icons_emblem/badge_" + t + ".png";   // white flat emblems inside the charcoal shield badge with white border
-const UNKNOWN_ICON = "icons_emblem/badge_unknown.png";   // white ? inside the dashed charcoal shield
+const UNKNOWN_ICON = "icons_emblem/badge_unknown.png";
+// Boss emblem (ref_helmet_icons bottom-right two icons): ?boss=point (default, variant A: pointed hood with star) | ?boss=skull (variant B) | ?boss=current (old horned skull, file badge_boss.png unchanged)
+const BOSS_VARIANTS = {point: "icons_emblem/badge_boss_point.png", skull: "icons_emblem/badge_boss_skull.png", current: "icons_emblem/badge_boss.png"};
+const BOSS_Q = (Q.get("boss") || "point").toLowerCase();
+const BOSS_VARIANT = BOSS_VARIANTS[BOSS_Q] ? BOSS_Q : "point";
+const BOSS_ICON = BOSS_VARIANTS[BOSS_VARIANT];   // white ? inside the dashed charcoal shield
 // player marker: flat solid-colour side-profile helmet (純色側面騎士頭盔), one variant per character (個icon取決於玩家用咩角色).
 // ?char=samurai (default, the HUD character 無名武士 / 無銘武士), ?char=knight, ?char=general. Flat yellow king kept at icons_emblem/player_king_yellow.png
-const CHARACTERS = {samurai: "icons_emblem/player_helmet_samurai.png", knight: "icons_emblem/player_helmet_knight.png", general: "icons_emblem/player_helmet_general.png"};
+// front-facing solid helmet icons like ref_helmet_icons: flat yellow silhouette, details cut out as negative space. Side-profile helmets kept at icons_emblem/player_helmet_{samurai,knight,general}.png
+const CHARACTERS = {samurai: "icons_emblem/player_helmet_front_samurai.png", knight: "icons_emblem/player_helmet_front_knight.png", general: "icons_emblem/player_helmet_front_general.png"};
 const CHAR_Q = (Q.get("char") || "samurai").toLowerCase();
 const CHARACTER = CHARACTERS[CHAR_Q] ? CHAR_Q : "samurai";
 const PLAYER_ICON = CHARACTERS[CHARACTER];   // earlier: flat solid-colour yellow king kept at icons_emblem/player_king_yellow.png (純黃色); charcoal + white king kept at icons_emblem/player_king_flat.png; earlier still (純黃色); charcoal + white king kept at icons_emblem/player_king_flat.png; earlier: flat solid-colour charcoal + white king with cross, sword and crown shield (棋子, ref_king_pawn); flat pawn kept at icons_emblem/player_pawn_flat.png; shaded theme pawn kept at icons_emblem/player_pawn_theme.png, blue-and-gold pawn at icons_emblem/player_pawn.png, banner at icons_emblem/player_banner.png, flag at icons_emblem/player_flag.png
@@ -283,7 +289,7 @@ function buildDom(){
   });
   const boss = document.createElement("div");
   boss.className = "onode bossmark hidden"; boss.id = "bossmark";
-  boss.innerHTML = '<div class="omen"></div><img class="badge" src="' + ICON("boss") + '" alt=""><div class="iglow" style="-webkit-mask-image:url(&quot;' + ICON("boss") + '&quot;);mask-image:url(&quot;' + ICON("boss") + '&quot;)"></div><div class="lbl">BOSS</div>';
+  boss.innerHTML = '<div class="omen"></div><img class="badge" src="' + BOSS_ICON + '" alt=""><div class="iglow" style="-webkit-mask-image:url(&quot;' + BOSS_ICON + '&quot;);mask-image:url(&quot;' + BOSS_ICON + '&quot;)"></div><div class="lbl">BOSS</div>';
   nodesEl.appendChild(boss);
   // player marker: flat solid gold flag (no shield), layered outside/above the current node's own badge
   pflag = document.createElement("img");
@@ -292,7 +298,7 @@ function buildDom(){
   const items = [["start","起點・營地"],["battle","戰鬥"],["elite","精銳"],["chest","寶箱"],["shop","商店"],["rest","休息"],["event","事件"]];
   legend.innerHTML = items.map(([t, l]) => '<span class="lg"><img src="' + ICON(t) + '">' + l + '</span>').join("") +
     '<span class="lg"><img class="unk" src="' + UNKNOWN_ICON + '">未知</span>' +
-    '<span class="lg boss"><img src="' + ICON("boss") + '">BOSS</span>' +
+    '<span class="lg boss"><img src="' + BOSS_ICON + '">BOSS</span>' +
     '<span class="lg"><i class="sw reach"></i>可前往</span><span class="lg"><i class="sw vis"></i>視野範圍</span>';
 }
 
