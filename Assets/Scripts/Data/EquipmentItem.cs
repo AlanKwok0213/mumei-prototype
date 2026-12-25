@@ -20,6 +20,15 @@ namespace Mumei
         public bool IsWeapon;
         public bool IsShield;
         public bool IsJob;
+        public bool IsHelmet;
+        public bool IsArmor;
+
+        public static EquipmentItem Armor(bool helmet) => new EquipmentItem
+        {
+            Id = helmet ? "helm" : "mail", NameZh = helmet ? "銅脊鐵盔" : "暮鋼札甲",
+            IsHelmet = helmet, IsArmor = !helmet, DefenseBonus = helmet ? 1 : 2,
+            UpgradeFace = DieFace.Defense, DescriptionZh = helmet ? "格擋 +1" : "格擋 +2"
+        };
 
         public static EquipmentItem Trade(bool medic) => new EquipmentItem
         {
@@ -112,6 +121,8 @@ namespace Mumei
             EquipmentItem.WoodenBlade(),
             EquipmentItem.LongBlade(),
             EquipmentItem.RoundShield(),
+            EquipmentItem.Armor(true),
+            EquipmentItem.Armor(false),
             EquipmentItem.MeiBingKatana()
         };
 

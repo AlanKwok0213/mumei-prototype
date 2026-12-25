@@ -92,14 +92,26 @@ namespace Mumei.EditorTools
                         yield break;
                     }
                     if (buttons.Length == 0) continue;
-                    if (reloaded && Find("擲骰 × 5")) jobVerified = true;
+                    if (reloaded && Find("擲骰 × 5"))
+                    {
+                        if (!GameObject.Find("Player/worn_medic") || !GameObject.Find("Player/worn_medic").GetComponent<Image>().sprite)
+                            throw new System.Exception("Equipped profession missing from battle");
+                        jobVerified = true;
+                    }
+                    if (System.Environment.GetEnvironmentVariable("MUMEI_PREVIEW") == "1")
+                    {
+                        if (Find("擲骰 ×")) Capture("Battle" + islands);
+                        if (Find("返回地圖")) Capture("Wardrobe");
+                        if (Find("行囊")) Capture("Map" + islands);
+                        if (Find("兩劍連擊")) Capture("Dice");
+                    }
                     var menu = buttons.FirstOrDefault(b => b.name == "Btn_" && b.image.color.a == 0 &&
-                        Mathf.Approximately(b.image.rectTransform.anchoredPosition.y, equipped ? -21 : 56));
+                        Mathf.Approximately(b.image.rectTransform.anchoredPosition.y, equipped ? -22 : 56));
                     if (menu) { menu.onClick.Invoke(); continue; }
                     if (Find("返回地圖"))
                     {
                         var data = new PointerEventData(EventSystem.current);
-                        var src = GameObject.Find("Cell4");
+                        var src = GameObject.Find("Cell6");
                         ExecuteEvents.Execute(src,data,ExecuteEvents.beginDragHandler);
                         ExecuteEvents.Execute(GameObject.Find("Cell2"),data,ExecuteEvents.dropHandler);
                         ExecuteEvents.Execute(src,data,ExecuteEvents.endDragHandler);
@@ -117,7 +129,7 @@ namespace Mumei.EditorTools
                         var next = Find("魔王") ?? Find("世界頭目") ?? Find("殘跡") ?? Find("篝火") ?? Find("·") ?? nodes.FirstOrDefault();
                         if (next) { next.onClick.Invoke(); continue; }
                     }
-                    string[] actions = { "卷宗 1", "日本", "原色", "黑面白瞳", "離開", "擲行動骰", "繼續", "迎戰", "擲骰 ×", "兩劍連擊", "依序執行", "95%", "讀取戰前" };
+                    string[] actions = { "卷宗 1", "下一步", "出發", "離開", "擲行動骰", "繼續", "迎戰", "擲骰 ×", "兩劍連擊", "依序執行", "95%", "讀取戰前" };
                     var action = actions.Select(Find).FirstOrDefault(b => b != null);
                     if (action) { action.onClick.Invoke(); continue; }
                     Debug.LogError("Unexpected UI: " + string.Join(",",buttons.Select(b => b.name)));
@@ -125,6 +137,37 @@ namespace Mumei.EditorTools
                 }
                 Debug.LogError("Campaign failed at island " + islands);
                 EditorApplication.Exit(1);
+            }
+        }
+
+        static void Capture(string name)
+        {
+            string path = "Library/" + name + ".png";
+            if (System.IO.File.Exists(path)) return;
+            var camera = Camera.main;
+            var canvas = Object.FindObjectOfType<Canvas>();
+            var target = RenderTexture.GetTemporary(1920,1080,24);
+            var previous = RenderTexture.active;
+            var pixels = new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            try
+            {
+                camera.targetTexture = target;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0,0,1920,1080),0,0);
+                System.IO.File.WriteAllBytes(path,pixels.EncodeToPNG());
+            }
+            finally
+            {
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.worldCamera = null;
+                camera.targetTexture = null;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(pixels);
             }
         }
 

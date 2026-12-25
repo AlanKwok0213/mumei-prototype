@@ -19,6 +19,10 @@ namespace Mumei
         public PlayerProgress Progress;
         public bool IsElite;
         public bool IsBoss;
+        public bool SpecialReady => IsBoss && Round % 3 == 0 && !Enemy.Disarmed &&
+            Mathf.Abs(Enemy.Position - Player.Position) <= 1;
+        public string Intent => !SpecialReady ? "" : Progress.CurrentAct == 1 ? "獵首斬 · 右臂" :
+            Progress.CurrentAct == 2 ? "葬鐘 · 重擊雙腿" : "吞兵 · 重擊軀幹";
         public Action OnCombatEnded;
         public Func<string, Sprite> LoadSprite;
 
@@ -40,13 +44,13 @@ namespace Mumei
                 Position = 1,
                 Facing = Facing.Right,
                 AttackPower = 4,
-                DefensePower = 2,
+                DefensePower = 2 + progress.ArmorBlock,
                 IdleSprite = loadSprite(progress.Portrait),
                 AttackSprite = loadSprite("samurai_attack")
             };
 
             bool final = boss && progress.CurrentAct == 3;
-            int eHp = final ? 48 : boss ? 40 : elite ? 24 : 14;
+            int eHp = final ? 48 : boss ? 32 + progress.CurrentAct * 4 : (elite ? 24 : 14) + 2 * (progress.CurrentAct - 1);
             int eAtk = boss ? 7 : elite ? 5 : 3;
             Enemy = new FighterActor
             {
@@ -58,8 +62,7 @@ namespace Mumei
                 Facing = Facing.Left,
                 AttackPower = eAtk,
                 DefensePower = elite || boss ? 3 : 1,
-                IdleSprite = loadSprite(elite || boss ? "enemy_elite" : "enemy_bandit"),
-                AttackSprite = loadSprite(elite || boss ? "enemy_elite" : "enemy_bandit")
+                IdleSprite = loadSprite(boss ? "hunter_" + progress.CurrentAct : elite ? "ashen_european" : "ashen_chinese")
             };
 
             Dice.SetFaces(progress.BuildDieFaces());
@@ -130,6 +133,12 @@ namespace Mumei
             else if ((Player.Position - Enemy.Position) * (int)Enemy.Facing < 0)
             {
                 ResolveFace(Enemy, Player, DieFace.Turn, false);
+            }
+            else if (SpecialReady)
+            {
+                AppendLog(Intent);
+                var part = Progress.CurrentAct == 1 ? BodyPart.RightArm : Progress.CurrentAct == 2 ? BodyPart.Legs : BodyPart.Torso;
+                ResolveFace(Enemy, Player, DieFace.HeavyStrike, false, part);
             }
             else if (roll < 0.25f)
             {

@@ -6,8 +6,11 @@ namespace Mumei
     [System.Serializable]
     public class PlayerProgress
     {
-        public string Portrait = "char_v16_japanese";
+        public string Portrait = "ashen_japanese";
         public bool AshHood;
+        public int Birth, Youth, Motive;
+        public int Hood, Hair, Mask, Skin, Cloth;
+        public int FlagShape, FlagColor, Emblem, EmblemColor;
         public string Banner;
         public string HeroNameZh = "無銘武士";
         public int MaxHp = 30;
@@ -16,6 +19,8 @@ namespace Mumei
         public int Turns;
         public int Credit = 60;
         public EquipmentItem Job;
+        public EquipmentItem Helmet, Armor;
+        public int ArmorBlock => (Helmet?.DefenseBonus ?? 0) + (Armor?.DefenseBonus ?? 0);
         public int MissingLimbs;
         public bool HasWeapon => (MissingLimbs & (1 << (int)BodyPart.RightArm)) == 0 && Weapon != null && Weapon.Id != "fist";
         public bool HasShield => (MissingLimbs & (1 << (int)BodyPart.LeftArm)) == 0 && Shield != null && Shield.IsShield;
@@ -63,6 +68,8 @@ namespace Mumei
             if (item.IsWeapon) Weapon = item;
             else if (item.IsShield) Shield = item;
             else if (item.IsJob) Job = item;
+            else if (item.IsHelmet) Helmet = item;
+            else if (item.IsArmor) Armor = item;
             if (!Inventory.Exists(i => i.Id == item.Id))
                 Inventory.Add(item);
         }
