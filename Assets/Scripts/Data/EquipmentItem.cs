@@ -19,6 +19,15 @@ namespace Mumei
         public int DefenseBonus;
         public bool IsWeapon;
         public bool IsShield;
+        public bool IsJob;
+
+        public static EquipmentItem Trade(bool medic) => new EquipmentItem
+        {
+            Id = medic ? "medic" : "warden", IsJob = true,
+            NameZh = medic ? "藥師布囊" : "守衛銅印",
+            UpgradeFace = medic ? DieFace.Heal : DieFace.Defense,
+            DescriptionZh = medic ? "藥師：回復骰" : "守衛：防禦骰"
+        };
 
         public static EquipmentItem Fist()
         {

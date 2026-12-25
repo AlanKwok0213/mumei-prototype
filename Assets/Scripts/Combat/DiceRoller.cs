@@ -9,6 +9,17 @@ namespace Mumei
         public List<DieFace> CurrentRoll = new List<DieFace>();
         public bool RerollUsed;
         public readonly HashSet<int> Locked = new HashSet<int>();
+        public DieFace? TradeFace;
+        public DieFace? WeaponFace;
+
+        DieFace Sample(int index)
+        {
+            if (index == 3 && WeaponFace.HasValue)
+                return Random.value < .5f ? WeaponFace.Value : DieFace.Attack;
+            if (index == (WeaponFace.HasValue ? 4 : 3) && TradeFace.HasValue)
+                return Random.value < .75f ? TradeFace.Value : DieFace.Move;
+            return Faces[Random.Range(0, Faces.Count)];
+        }
 
         public void SetFaces(List<DieFace> faces)
         {
@@ -19,7 +30,7 @@ namespace Mumei
         {
             CurrentRoll = new List<DieFace>();
             for (int i = 0; i < count; i++)
-                CurrentRoll.Add(Faces[Random.Range(0, Faces.Count)]);
+                CurrentRoll.Add(Sample(i));
             RerollUsed = false;
             Locked.Clear();
             return CurrentRoll;
@@ -30,7 +41,7 @@ namespace Mumei
             if (RerollUsed || Locked.Count == CurrentRoll.Count) return false;
             for (int i = 0; i < CurrentRoll.Count; i++)
                 if (!Locked.Contains(i))
-                    CurrentRoll[i] = Faces[Random.Range(0, Faces.Count)];
+                    CurrentRoll[i] = Sample(i);
             RerollUsed = true;
             return true;
         }

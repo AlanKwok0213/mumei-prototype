@@ -2,6 +2,9 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using System.Linq;
 
 namespace Mumei.EditorTools
 {
@@ -39,12 +42,88 @@ namespace Mumei.EditorTools
                     throw new System.Exception("Injury checkpoint failed");
                 saved.MissingLimbs = 0;
                 if (saved.DiceCount != 4) throw new System.Exception("Weapon die not restored");
+                var island = new MapGenerator();
+                island.GenerateIsland();
+                var visitor = new PlayerProgress { Credit = 10 };
+                island.Hero = island.Nodes[island.StartId].NextIds[0];
+                island.Advance(visitor, island.StartId);
+                if (island.Hero != island.StartId) throw new System.Exception("Hero pursuit failed");
+                island.Revive = 3;
+                island.Advance(visitor, island.StartId);
+                island.Advance(visitor, island.StartId);
+                if (island.Revive != 1) throw new System.Exception("Premature revival");
+                island.Advance(visitor, island.StartId);
+                if (island.Revive != 0 || island.Hero != island.StartId) throw new System.Exception("Revival failed");
+                while (island.Day < 7) island.Advance(visitor, island.StartId);
+                if (island.Hunter >= 0) throw new System.Exception("Early boss");
+                island.Advance(visitor, island.StartId);
+                if (island.Hunter < 0) throw new System.Exception("Missing boss");
                 Debug.Log("Mumei Play Mode smoke passed");
-                EditorApplication.Exit(0);
+                GameBootstrap.Instance.StartCoroutine(RunCampaign());
             }
             catch (System.Exception error)
             {
                 Debug.LogException(error);
+                EditorApplication.Exit(1);
+            }
+
+            static System.Collections.IEnumerator RunCampaign()
+            {
+                Random.InitState(2412);
+                Time.timeScale = 12;
+                PlayerPrefs.DeleteKey("mumei.test.1");
+                bool failed = false;
+                Application.logMessageReceived += (_, trace, type) =>
+                {
+                    if (type == LogType.Exception || type == LogType.Error) failed = true;
+                };
+                bool equipped = false, reloaded = false, jobVerified = false;
+                int islands = 0;
+                for (int step = 0; step < 1800 && !failed; step++)
+                {
+                    yield return null;
+                    var buttons = Object.FindObjectsOfType<Button>().Where(b => b.interactable).ToArray();
+                    Button Find(string prefix) => buttons.FirstOrDefault(b => b.name.StartsWith("Btn_" + prefix));
+                    if (GameObject.FindObjectsOfType<Text>().Any(t => t.text == "銘兵歸還") && islands == 3 && jobVerified)
+                    {
+                        Debug.Log("Campaign passed: title, creation, job drag, reload, three islands, victory");
+                        PlayerPrefs.DeleteKey("mumei.test.1");
+                        EditorApplication.Exit(0);
+                        yield break;
+                    }
+                    if (buttons.Length == 0) continue;
+                    if (reloaded && Find("擲骰 × 5")) jobVerified = true;
+                    var menu = buttons.FirstOrDefault(b => b.name == "Btn_" && b.image.color.a == 0 &&
+                        Mathf.Approximately(b.image.rectTransform.anchoredPosition.y, equipped ? -21 : 56));
+                    if (menu) { menu.onClick.Invoke(); continue; }
+                    if (Find("返回地圖"))
+                    {
+                        var data = new PointerEventData(EventSystem.current);
+                        var src = GameObject.Find("Cell4");
+                        ExecuteEvents.Execute(src,data,ExecuteEvents.beginDragHandler);
+                        ExecuteEvents.Execute(GameObject.Find("Cell2"),data,ExecuteEvents.dropHandler);
+                        ExecuteEvents.Execute(src,data,ExecuteEvents.endDragHandler);
+                        equipped = true;
+                        yield return null;
+                        GameObject.Find("Btn_返回地圖").GetComponent<Button>().onClick.Invoke();
+                        continue;
+                    }
+                    if (Find("行囊"))
+                    {
+                        if (!equipped) { Find("行囊").onClick.Invoke(); continue; }
+                        if (!reloaded) { reloaded = true; Find("第 ").onClick.Invoke(); continue; }
+                        if (Find($"第 {islands+1} 區")) islands++;
+                        var nodes = buttons.Where(b => b.name != "Btn_行囊" && !b.name.StartsWith("Btn_第 ")).ToList();
+                        var next = Find("魔王") ?? Find("世界頭目") ?? Find("殘跡") ?? Find("篝火") ?? Find("·") ?? nodes.FirstOrDefault();
+                        if (next) { next.onClick.Invoke(); continue; }
+                    }
+                    string[] actions = { "卷宗 1", "日本", "原色", "黑面白瞳", "離開", "擲行動骰", "繼續", "迎戰", "擲骰 ×", "兩劍連擊", "依序執行", "95%", "讀取戰前" };
+                    var action = actions.Select(Find).FirstOrDefault(b => b != null);
+                    if (action) { action.onClick.Invoke(); continue; }
+                    Debug.LogError("Unexpected UI: " + string.Join(",",buttons.Select(b => b.name)));
+                    break;
+                }
+                Debug.LogError("Campaign failed at island " + islands);
                 EditorApplication.Exit(1);
             }
         }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
 namespace Mumei
@@ -19,6 +20,9 @@ namespace Mumei
         ExploreEventDef _currentEvent;
         GamePhase _phase = GamePhase.Title;
         int _currentNodeId = -1;
+        bool fightingHero;
+        bool fightingMerchant;
+        bool animating;
         bool _eventRolled;
         DieFace _eventRoll;
         string _toast = "";
@@ -55,6 +59,12 @@ namespace Mumei
 
         void Update()
         {
+            if (_phase == GamePhase.Combat && !animating)
+            {
+                float breath = Mathf.Sin(Time.time * 3f) * 3f;
+                _playerImg.rectTransform.anchoredPosition = new Vector2(-320 + _combat.Player.Position * 160, 40 + breath);
+                _enemyImg.rectTransform.anchoredPosition = new Vector2(-320 + _combat.Enemy.Position * 160, 40 - breath);
+            }
             if (_toastTimer > 0f)
             {
                 _toastTimer -= Time.deltaTime;
@@ -245,7 +255,7 @@ namespace Mumei
         }
 
         int slot;
-        static string Key(int index) => "mumei.run.v1." + index;
+        static string Key(int index) => (Application.isBatchMode ? "mumei.test." : "mumei.run.v1.") + index;
 
         void Panel(string heading)
         {
@@ -330,9 +340,14 @@ namespace Mumei
             var item = EquipmentItem.WoodenBlade();
             item.Id = "starter_" + origin;
             item.NameZh = weapon;
+            if (origin == "european") item.UpgradeFace = DieFace.Defense;
+            if (origin == "chinese") item.UpgradeFace = DieFace.Move;
             item.DescriptionZh = "故鄉帶來的" + weapon;
             _progress.Equip(item);
-            Panel("二　樣貌・黑面具白眼");
+            _progress.Inventory.Add(EquipmentItem.Trade(true));
+            _progress.Inventory.Add(EquipmentItem.Trade(false));
+            string trade = origin == "japanese" ? "樵夫・木刀強攻" : origin == "european" ? "牧人・木棍格擋" : "挑夫・木杖移步";
+            Panel("二　樣貌・" + trade);
             var portrait = CreateImage(_mapRoot, "Portrait", new Vector2(-320,0), new Vector2(250,380));
             portrait.sprite = LoadSprite(_progress.Portrait);
             portrait.preserveAspect = true;
@@ -357,17 +372,99 @@ namespace Mumei
             NextRegion();
         }
 
-        void NextRegion()
+        void NextRegion(string news = "")
         {
-            _map = new MapGenerator();
-            _map.Generate(6);
-            _map.Nodes[_map.BossId].TitleZh = _progress.CurrentAct == 3 ? "吞兵王" : "吞兵餘影";
+            _map = new MapGenerator { News = news, Revive = _progress.CurrentAct > 1 ? _map.Revive : 0 };
+            _map.GenerateIsland();
             _currentNodeId = _map.StartId;
             ShowMap();
         }
 
+        void ShowBag()
+        {
+            ClearTemp(_mapRoot);
+            CreateImage(_mapRoot,"BagPanel",Vector2.zero,new Vector2(1100,590)).color = new Color(.07f,.06f,.05f,.97f);
+            var items = _progress.Inventory;
+            var equipped = new[] { _progress.Weapon, _progress.Shield, _progress.Job };
+            string[] labels = { "主手", "副手", "職業" };
+            CreateText(_mapRoot,"BagTitle",23,TextAnchor.MiddleCenter,new Vector2(0,235),new Vector2(1020,55),
+                "裝備　　　　　　　　　行囊　·　拖到裝備格穿戴，拖回行囊卸下");
+            var hint = CreateText(_mapRoot,"Hint",19,TextAnchor.MiddleCenter,new Vector2(0,-155),new Vector2(1040,50),
+                "藥師布囊：回復骰　／　守衛銅印：防禦骰");
+            int source = -1;
+            Text ghost = null;
+            for (int i = 0; i < 15; i++)
+            {
+                int index = i;
+                int k = i - 3;
+                var item = i < 3 ? equipped[i] : k < items.Count ? items[k] : null;
+                var pos = i < 3 ? new Vector2(-400,130-i*93) : new Vector2(-155+k%4*168,130-k/4*93);
+                string name = item?.NameZh ?? "";
+                bool worn = i >= 3 && item != null && System.Array.Exists(equipped,e => e != null && e.Id == item.Id);
+                var cell = CreateImage(_mapRoot,"Cell"+i,pos,new Vector2(155,80));
+                cell.color = i < 3 ? new Color(.35f,.21f,.14f) : new Color(.17f,.18f,.18f);
+                if (!string.IsNullOrEmpty(name))
+                {
+                    var icon = CreateImage(cell.transform,"Insignia",new Vector2(-54,0),new Vector2(40,40));
+                    icon.sprite = LoadSprite("die_" + DieIcons[(int)item.UpgradeFace]);
+                    icon.raycastTarget = false;
+                }
+                CreateText(cell.transform,"Name",17,TextAnchor.MiddleCenter,new Vector2(19,0),new Vector2(115,77),
+                    i < 3 ? labels[i]+"\n"+name : worn ? "已裝備\n"+name : name).raycastTarget = false;
+                var trigger = cell.gameObject.AddComponent<EventTrigger>();
+                void Bind(EventTriggerType type, UnityEngine.Events.UnityAction<BaseEventData> callback)
+                {
+                    var entry = new EventTrigger.Entry { eventID = type };
+                    entry.callback.AddListener(callback);
+                    trigger.triggers.Add(entry);
+                }
+                Bind(EventTriggerType.BeginDrag, data =>
+                {
+                    if (string.IsNullOrEmpty(name)) return;
+                    source = index;
+                    ghost = CreateText(_mapRoot,"Drag",20,TextAnchor.MiddleCenter,pos,new Vector2(180,45),name);
+                    ghost.raycastTarget = false;
+                });
+                Bind(EventTriggerType.Drag, data =>
+                {
+                    if (ghost != null) ghost.transform.position = ((PointerEventData)data).position;
+                });
+                Bind(EventTriggerType.EndDrag, data =>
+                {
+                    if (ghost != null) Destroy(ghost.gameObject);
+                    source = -1;
+                });
+                Bind(EventTriggerType.Drop, data =>
+                {
+                    if (source < 0 || source == index) return;
+                    if (source < 3)
+                    {
+                        if (index < 3) return;
+                        if (source == 0) _progress.Weapon = EquipmentItem.Fist();
+                        if (source == 1) _progress.Shield = null;
+                        if (source == 2) _progress.Job = null;
+                    }
+                    else
+                    {
+                        var moved = items[source-3];
+                        if (index >= 3)
+                        {
+                            items.RemoveAt(source-3);
+                            items.Insert(Mathf.Min(k,items.Count),moved);
+                        }
+                        else if (index == 0 && moved.IsWeapon || index == 1 && moved.IsShield || index == 2 && moved.IsJob)
+                            _progress.Equip(moved);
+                        else { hint.text = "物品唔適合呢個裝備格"; return; }
+                    }
+                    ShowBag();
+                });
+            }
+            CreateButton(_mapRoot,"返回地圖",new Vector2(0,-230),new Vector2(210,52),ShowMap);
+        }
+
         void ShowMap()
         {
+            fightingHero = fightingMerchant = false;
             _phase = GamePhase.Map;
             ClearTemp(_mapRoot);
             ClearTemp(_combatRoot);
@@ -380,7 +477,7 @@ namespace Mumei
             foreach (var n in _map.Nodes)
             {
                 n.Available = false;
-                n.Reachable = n.Cleared || n.Id == _currentNodeId;
+                n.Reachable = (_map.Island && n.Reachable) || n.Cleared || n.Id == _currentNodeId;
             }
             var cur = GetNode(_currentNodeId);
             if (cur != null)
@@ -388,19 +485,69 @@ namespace Mumei
                 foreach (var nid in cur.NextIds)
                 {
                     var next = GetNode(nid);
-                    if (cur.Cleared && next != null && !next.Cleared) next.Available = true;
+                    if (cur.Cleared && next != null && (_map.Island || !next.Cleared))
+                        next.Available = next.Reachable = true;
                 }
                 // if current not cleared, it is the one to enter
                 if (!cur.Cleared) cur.Available = true;
             }
 
             // painted map scene (v2): medallions, dotted routes, samurai, parchment scroll
-            PaintedMapView.Build(_mapRoot, _map.Nodes, _currentNodeId, _progress, LoadSprite, OnClickNode);
+            if (_map.Island) DrawIsland();
+            else PaintedMapView.Build(_mapRoot, _map.Nodes, _currentNodeId, _progress, LoadSprite, OnClickNode);
             PlayerPrefs.SetString(Key(slot), JsonUtility.ToJson(new Checkpoint
                 { player = _progress, map = _map, node = _currentNodeId }));
-            PlayerPrefs.SetInt("lastSlot", slot);
+            if (!Application.isBatchMode) PlayerPrefs.SetInt("lastSlot", slot);
             PlayerPrefs.Save();
             CreateButton(_mapRoot, $"第 {_progress.CurrentAct} 區・存檔離開", new Vector2(485,-305), new Vector2(240,48), ShowTitle);
+        }
+
+        void DrawIsland()
+        {
+            Vector2 At(MapNode n) => new Vector2((n.Column - 2) * 180, (2 - n.Row) * 104);
+            CreateImage(_mapRoot, "Mist", Vector2.zero, new Vector2(1280,720)).color = new Color(.03f,.04f,.06f,.48f);
+            foreach (var n in _map.Nodes)
+            foreach (int id in n.NextIds)
+            {
+                if (id < n.Id) continue;
+                var other = GetNode(id);
+                var size = n.Row == other.Row ? new Vector2(180,3) : new Vector2(3,104);
+                CreateImage(_mapRoot, "Trail", (At(n)+At(other))/2, size).color = new Color(.83f,.72f,.47f,.65f);
+            }
+            foreach (var n in _map.Nodes)
+            {
+                string label = n.Id == _currentNodeId ? "所在" : n.Cleared ? "·" : n.Reachable ? n.TitleZh : "？";
+                if (n.Id == _map.Hero && _map.Revive == 0) label += "\n勇者";
+                if (n.Id == _map.Hunter) label = _progress.CurrentAct == 3 ? "魔王" : "世界頭目";
+                var b = CreateButton(_mapRoot, label, At(n), new Vector2(146,70), () => OnClickNode(n.Id));
+                b.interactable = n.Available;
+                b.image.color = n.Available ? new Color(.49f,.31f,.14f) : new Color(.12f,.14f,.16f);
+                if (n.Id == _currentNodeId)
+                {
+                    b.transition = Selectable.Transition.None;
+                    b.image.color = new Color(.12f,.1f,.08f);
+                    var flag = new GameObject("Swallowtail").AddComponent<Swallowtail>();
+                    flag.transform.SetParent(b.transform,false);
+                    flag.rectTransform.anchoredPosition = new Vector2(-48,0);
+                    flag.raycastTarget = false;
+                }
+                else if (n.Reachable && !n.Cleared && n.Id != _map.Hunter)
+                {
+                    var icon = CreateImage(b.transform,"Site",new Vector2(-54,0),new Vector2(38,38));
+                    icon.sprite = LoadSprite(PaintedMapView.NodeSpriteName(n.Type));
+                    icon.raycastTarget = false;
+                    var text = b.GetComponentInChildren<Text>();
+                    text.rectTransform.anchoredPosition = new Vector2(16,0);
+                    text.rectTransform.sizeDelta = new Vector2(112,70);
+                    text.fontSize = 17;
+                }
+            }
+            string hero = _map.Revive > 0 ? $"復活倒數 {_map.Revive}" : _progress.Credit < 30 ? "追殺" : _map.Hunter < 0 ? "探索" : _progress.CurrentAct == 3 ? "守望" : "狩獵";
+            CreateText(_mapRoot,"Journey",21,TextAnchor.MiddleCenter,new Vector2(0,305),new Vector2(1240,65),
+                $"{_progress.Banner}　HP {_progress.Hp}/{_progress.MaxHp}　金 {_progress.Gold}　信用 {_progress.Credit}　勇者：{hero}　島上第 {_map.Day} 回合　總步數 {_progress.Turns}");
+            CreateText(_mapRoot,"News",19,TextAnchor.MiddleCenter,new Vector2(0,-305),new Vector2(680,58),
+                !string.IsNullOrEmpty(_map.News) ? _map.News : _map.Day < 8 ? $"距離頭目降臨：{8-_map.Day} 步" : "沿相連路線迎擊頭目");
+            CreateButton(_mapRoot,"行囊",new Vector2(-490,-305),new Vector2(180,48),ShowBag);
         }
 
         /// <summary>The default title/status/hint/log texts are hidden on the painted map, which draws its own.</summary>
@@ -452,7 +599,27 @@ namespace Mumei
         {
             var n = GetNode(id);
             if (n == null || !n.Available) return;
-            if (id != _currentNodeId) _progress.Turns++;
+            if (_map.Island && id != _currentNodeId)
+            {
+                _map.Advance(_progress, id);
+                _currentNodeId = id;
+                if (_map.Day >= 8 && _map.Hunter < 0)
+                {
+                    _progress.CurrentAct++;
+                    _progress.Heal(_progress.MaxHp);
+                    NextRegion("勇者擊敗世界頭目，已渡海至下一島");
+                    return;
+                }
+                if (_map.Hunter == id) { StartCombat(false, true, "bg_mountain"); return; }
+                if (_map.Hero == id && _map.Revive == 0 && _progress.Credit < 30)
+                {
+                    fightingHero = true;
+                    StartCombat(true, false, "bg_ruins");
+                    return;
+                }
+                if (n.Cleared) { ShowMap(); return; }
+            }
+            else if (id != _currentNodeId) _progress.Turns++;
             _currentNodeId = id;
             EnterNode(n);
         }
@@ -490,7 +657,7 @@ namespace Mumei
         void CompleteNode(MapNode n)
         {
             n.Cleared = true;
-            if (n.Type == NodeType.Boss)
+            if (n.Type == NodeType.Boss || (_map.Island && _map.Hunter == n.Id))
             {
                 if (_progress.CurrentAct < 3)
                 {
@@ -536,6 +703,12 @@ namespace Mumei
             _phase = GamePhase.Map;
             _titleText.text = "流浪商人";
             _hintText.text = "金幣：" + _progress.Gold;
+            CreateButton(_mapRoot, "襲擊商人（信用 −45）", new Vector2(0,-162), new Vector2(320,50), () =>
+            {
+                _progress.Credit = Mathf.Max(0, _progress.Credit - 45);
+                fightingMerchant = true;
+                StartCombat(false, false, "bg_ruins");
+            });
             if (_progress.MissingLimbs != 0)
                 CreateButton(_mapRoot, "再生藥（6金）", new Vector2(0, 85), new Vector2(240, 56), () =>
                 {
@@ -591,6 +764,7 @@ namespace Mumei
 
             if (ok)
             {
+                _progress.Credit = Mathf.Min(100, _progress.Credit + 5);
                 if (_currentEvent.SuccessGivesLoot)
                 {
                     var loot = _currentEvent.TitleZh.Contains("旅人")
@@ -656,8 +830,27 @@ namespace Mumei
             _playerHpText = CreateText(_combatRoot, "PHP", 20, TextAnchor.MiddleCenter, new Vector2(-400, 290), new Vector2(440, 50), "");
             _enemyHpText = CreateText(_combatRoot, "EHP", 20, TextAnchor.MiddleCenter, new Vector2(400, 290), new Vector2(440, 50), "");
 
-            _combat.OnCombatEnded = OnCombatEnded;
+            _combat.OnCombatEnded = null;
             _combat.StartCombat(_progress, elite, boss, LoadSprite);
+            if (fightingHero)
+            {
+                _combat.Enemy.NameZh = "誓劍勇者";
+                _combat.Enemy.IdleSprite = LoadSprite("knight_portrait");
+                _combat.Enemy.AttackPower = 6;
+            }
+            else if (fightingMerchant)
+            {
+                _combat.Enemy.NameZh = "流浪商人";
+                _combat.Enemy.IdleSprite = LoadSprite("char_v16_european");
+            }
+            else if (boss)
+            {
+                bool final = _progress.CurrentAct == 3;
+                _combat.Enemy.NameZh = final ? "魔王・吞兵王" : _progress.CurrentAct == 2 ? "葬鐘守將" : "灰林獵首";
+                _combat.Enemy.IdleSprite = LoadSprite(final ? "general_portrait" : _progress.CurrentAct == 2 ? "knight_portrait" : "enemy_elite");
+                _enemyImg.rectTransform.sizeDelta = new Vector2(225,275);
+                _enemyImg.color = final ? new Color(1,.53f,.42f) : new Color(.76f,.82f,.95f);
+            }
             _playerImg.preserveAspect = true;
             if (_progress.AshHood) _playerImg.color = new Color(.72f,.77f,.84f);
             if (_combat.Player.IdleSprite != null) _playerImg.sprite = _combat.Player.IdleSprite;
@@ -724,8 +917,43 @@ namespace Mumei
 
         void ResolveRound(BodyPart target, bool combo)
         {
+            if (!animating) StartCoroutine(PlayRound(target, combo));
+        }
+
+        System.Collections.IEnumerator PlayRound(BodyPart target, bool combo)
+        {
+            animating = true;
+            ClearTemp(_diceRoot);
+            var a = _playerImg.rectTransform.anchoredPosition;
+            var b = _enemyImg.rectTransform.anchoredPosition;
+            int hp = _combat.Player.Hp, enemyHp = _combat.Enemy.Hp;
+            bool strike = _combat.NeedsTarget;
+            bool guard = _combat.PendingActions.Contains(DieFace.Defense);
             _combat.ResolvePlayerActionsInOrder(target, combo);
-            if (_phase != GamePhase.Combat) return;
+            bool hit = enemyHp > _combat.Enemy.Hp;
+            bool hurt = hp > _combat.Player.Hp;
+            var slash = hit ? CreateImage(_combatRoot,"Slash",b,new Vector2(190,190)) : null;
+            var tint = _playerImg.color;
+            var enemyTint = _enemyImg.color;
+            for (int i = 1; i <= 7; i++)
+            {
+                float t = i / 7f;
+                float pulse = Mathf.Sin(t * Mathf.PI);
+                Vector2 direction = (b-a).normalized;
+                _playerImg.rectTransform.anchoredPosition = Vector2.Lerp(a,new Vector2(-320+160*_combat.Player.Position,40),t)
+                    + direction * pulse * (strike ? 55 : hurt ? -15 : 0);
+                _enemyImg.rectTransform.anchoredPosition = Vector2.Lerp(b,new Vector2(-320+160*_combat.Enemy.Position,40),t)
+                    + direction * pulse * (hit ? 22 : hurt ? -40 : 0);
+                _playerImg.color = Color.Lerp(tint,hurt ? Color.red : guard ? Color.cyan : tint,pulse);
+                _enemyImg.color = Color.Lerp(enemyTint,Color.red,hit ? pulse : 0);
+                if (slash) slash.sprite = LoadSprite($"Slash/frame_{i:00}");
+                if (!_combat.Enemy.IsAlive) _enemyImg.rectTransform.localRotation = Quaternion.Euler(0,0,-85*t);
+                if (!_combat.Player.IsAlive) _playerImg.rectTransform.localRotation = Quaternion.Euler(0,0,85*t);
+                yield return new WaitForSeconds(.045f);
+            }
+            if (slash) Destroy(slash.gameObject);
+            animating = false;
+            if (_combat.Phase == CombatPhase.CheckEnd) { OnCombatEnded(); yield break; }
             RefreshCombatView();
             BuildDiceButtons();
         }
@@ -761,7 +989,8 @@ namespace Mumei
                 BuildDiceButtons(true);
                 CreateImage(_diceRoot, "Gear", Vector2.zero, new Vector2(580,320)).color = new Color(.1f,.1f,.13f,.98f);
                 CreateText(_diceRoot, "Items", 22, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(530,240),
-                    "武器：" + _progress.Weapon.NameZh + "　盾：" + (_progress.Shield?.NameZh ?? "無") +
+                    "武器：" + _progress.Weapon.NameZh + "　盾：" + (_progress.HasShield ? _progress.Shield.NameZh : "無") +
+                    "\n職業：" + (_progress.HasJob ? _progress.Job.NameZh : "平民") +
                     "\n\n背包：" + string.Join("、", _progress.Inventory.ConvertAll(item => item.NameZh)));
                 CreateButton(_diceRoot, "收起", new Vector2(0,-210), new Vector2(140,52), () => BuildDiceButtons());
             });
@@ -824,6 +1053,16 @@ namespace Mumei
                 return;
             }
 
+            if (fightingHero)
+            {
+                _map.Revive = Random.Range(4,9);
+                fightingHero = false;
+                if (n.Cleared) ShowMap();
+                else EnterNode(n);
+                return;
+            }
+            if (!fightingMerchant && !_combat.IsBoss)
+                _progress.Credit = Mathf.Min(100, _progress.Credit + (_combat.IsElite ? 12 : 6));
             // loot chance
             if (_combat.IsElite || _combat.IsBoss || Random.value < 0.55f)
             {

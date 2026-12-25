@@ -14,10 +14,13 @@ namespace Mumei
         public int Hp = 30;
         public int Gold = 0;
         public int Turns;
+        public int Credit = 60;
+        public EquipmentItem Job;
         public int MissingLimbs;
         public bool HasWeapon => (MissingLimbs & (1 << (int)BodyPart.RightArm)) == 0 && Weapon != null && Weapon.Id != "fist";
-        public bool HasShield => (MissingLimbs & (1 << (int)BodyPart.LeftArm)) == 0 && Shield != null;
-        public int DiceCount => HasWeapon ? 4 : 3;
+        public bool HasShield => (MissingLimbs & (1 << (int)BodyPart.LeftArm)) == 0 && Shield != null && Shield.IsShield;
+        public bool HasJob => Job != null && !string.IsNullOrEmpty(Job.Id);
+        public int DiceCount => 3 + (HasWeapon ? 1 : 0) + (HasJob ? 1 : 0);
         public EquipmentItem Weapon = EquipmentItem.WoodenBlade();
         public EquipmentItem Shield;
         public List<EquipmentItem> Inventory = new List<EquipmentItem>();
@@ -59,6 +62,7 @@ namespace Mumei
             if (item == null) return;
             if (item.IsWeapon) Weapon = item;
             else if (item.IsShield) Shield = item;
+            else if (item.IsJob) Job = item;
             if (!Inventory.Exists(i => i.Id == item.Id))
                 Inventory.Add(item);
         }

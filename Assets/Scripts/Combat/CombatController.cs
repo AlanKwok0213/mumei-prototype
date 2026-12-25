@@ -73,6 +73,8 @@ namespace Mumei
         {
             if (Phase != CombatPhase.PlayerRoll) return;
             Player.ResetBlock();
+            Dice.WeaponFace = Progress.HasWeapon ? Progress.Weapon.UpgradeFace : (DieFace?)null;
+            Dice.TradeFace = Progress.HasJob ? Progress.Job.UpgradeFace : (DieFace?)null;
             var roll = Dice.Roll(Progress.DiceCount);
             Phase = CombatPhase.PlayerAssign;
             AppendLog("擲骰：" + DescribeRoll(roll) + "（可重擲一次）");

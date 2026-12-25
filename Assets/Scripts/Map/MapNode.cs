@@ -23,6 +23,84 @@ namespace Mumei
         public List<MapNode> Nodes = new List<MapNode>();
         public int StartId;
         public int BossId;
+        public bool Island;
+        public int Day;
+        public int Hero;
+        public int Revive;
+        public int Hunter = -1;
+        public string News;
+
+        public void GenerateIsland()
+        {
+            Island = true;
+            Nodes.Clear();
+            for (int y = 0; y < 5; y++)
+            for (int x = 0; x < 5; x++)
+            {
+                if ((x == 0 || x == 4) && (y == 0 || y == 4) && RandomRange(0, 2) == 0) continue;
+                var type = PickType(1, 6);
+                var node = new MapNode { Id = Nodes.Count, Column = x, Row = y, Type = type };
+                if (x == 2 && y == 2) StartId = node.Id;
+                if (x == 2 && y == 0) Hero = node.Id;
+                foreach (var other in Nodes)
+                    if (System.Math.Abs(other.Column - x) + System.Math.Abs(other.Row - y) == 1)
+                    {
+                        node.NextIds.Add(other.Id);
+                        other.NextIds.Add(node.Id);
+                    }
+                Nodes.Add(node);
+            }
+            Nodes[StartId].Cleared = true;
+            var sites = Nodes.FindAll(n => n.Id != StartId);
+            Shuffle(sites);
+            var required = new[] { NodeType.Rest, NodeType.Shop, NodeType.Chest, NodeType.Event, NodeType.Elite, NodeType.Battle };
+            for (int i = 0; i < required.Length; i++) sites[i].Type = required[i];
+            foreach (var n in Nodes) n.TitleZh = TitleFor(n.Type);
+        }
+
+        int Distance(int a, int b) => System.Math.Abs(Nodes[a].Column - Nodes[b].Column)
+            + System.Math.Abs(Nodes[a].Row - Nodes[b].Row);
+
+        int Approach(int from, int to)
+        {
+            foreach (int id in Nodes[from].NextIds)
+                if (Distance(id, to) < Distance(from, to)) return id;
+            return from;
+        }
+
+        public void Advance(PlayerProgress player, int destination)
+        {
+            Day++;
+            player.Turns++;
+            News = "";
+            if (player.Turns % 4 == 0 && player.Credit < 100) player.Credit++;
+            if (Day == 8)
+            {
+                Hunter = StartId;
+                foreach (var n in Nodes)
+                    if (Distance(n.Id, destination) > Distance(Hunter, destination)) Hunter = n.Id;
+                News = player.CurrentAct == 3 ? "魔王降臨" : "世界頭目現身";
+            }
+            else if (Hunter >= 0 && Day % 2 == 0) Hunter = Approach(Hunter, destination);
+            if (Revive > 0)
+            {
+                if (--Revive == 0) { Hero = StartId; News = "勇者復活"; }
+                return;
+            }
+            if (player.Credit < 30) Hero = Approach(Hero, destination);
+            else if (Hunter < 0)
+            {
+                var exits = Nodes[Hero].NextIds;
+                Hero = exits[RandomRange(0, exits.Count)];
+            }
+            else if (player.CurrentAct < 3 && Hunter != destination)
+            {
+                Hero = Approach(Hero, Hunter);
+                if (Hero != Hunter) return;
+                if (RandomRange(0, 100) < 45) { Hunter = -1; News = "勇者擊敗世界頭目"; }
+                else { Revive = RandomRange(4, 9); News = "勇者戰死"; }
+            }
+        }
 
         public void Generate(int columns = 6)
         {
