@@ -12,7 +12,7 @@
 
 ## 點樣開
 
-1. 安裝 [Unity Hub](https://unity.com/download)，再裝 **[Unity 2022.3.62f2 LTS](https://unity.com/releases/editor/whats-new/2022.3.62f2)**。
+1. 使用 **Unity 2022.3.62f2c1 LTS（中國版）** 開啟專案。若 Hub 未列出已安裝的版本，請手動定位該版本的 `Editor\Unity.exe`。套件鎖定檔使用 `https://packages.unity.cn`。
 2. 用 Hub **Add** 呢個資料夾：`mumei-prototype`。
 3. 第一次開啟可能會要升級／匯入 2D 套件，等佢完成。
 4. 開場景 `Assets/Scenes/Bootstrap.unity`，撳 **Play**。
