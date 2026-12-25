@@ -491,7 +491,8 @@ namespace Mumei
             ClearTemp(_combatRoot);
             ClearTemp(_eventRoot);
             ClearTemp(_diceRoot);
-            SetBg(_map.Island ? "atlas_" + _progress.CurrentAct : "bg_map");
+            if (!_map.PaintedIsland) SetBg(_map.Island ? "atlas_" + _progress.CurrentAct : "bg_map");
+            else { _bgImage.sprite = null; _bgImage.color = new Color(.04f,.07f,.1f); }
             SetDefaultHudVisible(false);
 
             // mark availability
@@ -514,13 +515,111 @@ namespace Mumei
             }
 
             // painted map scene (v2): medallions, dotted routes, samurai, parchment scroll
-            if (_map.Island) DrawIsland();
+            if (_map.PaintedIsland) DrawWorld();
+            else if (_map.Island) DrawIsland();
             else PaintedMapView.Build(_mapRoot, _map.Nodes, _currentNodeId, _progress, LoadSprite, OnClickNode);
             PlayerPrefs.SetString(Key(slot), JsonUtility.ToJson(new Checkpoint
                 { player = _progress, map = _map, node = _currentNodeId }));
             if (!Application.isBatchMode) PlayerPrefs.SetInt("lastSlot", slot);
             PlayerPrefs.Save();
             CreateButton(_mapRoot, $"第 {_progress.CurrentAct} 區・存檔離開", new Vector2(485,-305), new Vector2(240,48), ShowTitle);
+        }
+
+        void DrawWorld()
+        {
+            const float zoom = .56f;
+            var here = _map.Nodes[_currentNodeId];
+            Vector2 Point(MapNode n) => new Vector2(n.Column,n.Row)*zoom;
+            Vector2 At(MapNode n) => Point(n)-Point(here);
+            var terrain = CreateImage(_mapRoot,"Island",-Point(here),Vector2.one*3440*zoom);
+            terrain.sprite = LoadSprite("world_island");
+            terrain.color = _progress.CurrentAct == 1 ? Color.white : _progress.CurrentAct == 2
+                ? new Color(.72f,.83f,1) : new Color(1,.69f,.54f);
+            var fog = CreateImage(_mapRoot,"Fog",Vector2.zero,new Vector2(1280,720));
+            fog.sprite = LoadSprite("world_fog");
+            bool spotted = _map.Hunter >= 0 && _map.InSight(here.Id,_map.Hunter);
+            var trails = new GameObject("Routes",typeof(RectTransform),typeof(CanvasRenderer)).AddComponent<WorldTrails>();
+            trails.transform.SetParent(_mapRoot,false);
+            trails.rectTransform.anchoredPosition = Vector2.zero;
+            trails.rectTransform.sizeDelta = new Vector2(1280,720);
+            trails.raycastTarget = false;
+            foreach (var n in _map.Nodes)
+            {
+                if (_map.InSight(here.Id,n.Id)) n.Reachable = true;
+                foreach (int id in n.NextIds)
+                {
+                    if (id < n.Id) continue;
+                    var start = At(n);
+                    var end = At(_map.Nodes[id]);
+                    if (Mathf.Min(start.x,end.x)>640 || Mathf.Max(start.x,end.x)<-640 ||
+                        Mathf.Min(start.y,end.y)>360 || Mathf.Max(start.y,end.y)<-360) continue;
+                    bool active = n == here || id == here.Id;
+                    if (!active)
+                    {
+                        trails.AddRoute(start,end);
+                        continue;
+                    }
+                    float length = Vector2.Distance(start,end);
+                    for (float distance=20;distance<length-18;distance+=9)
+                    {
+                        var dot = CreateImage(_mapRoot,"Trail",Vector2.Lerp(start,end,distance/length),Vector2.one*5);
+                        dot.color = new Color(1,.92f,.61f);
+                        dot.raycastTarget = false;
+                    }
+                }
+            }
+            foreach (var n in _map.Nodes)
+            {
+                var pos = At(n);
+                if (Mathf.Abs(pos.x)>607 || Mathf.Abs(pos.y)>258) continue;
+                bool boss = spotted && n.Id == _map.Hunter;
+                bool hero = _map.Revive == 0 && n.Id == _map.Hero && _map.InSight(here.Id,n.Id);
+                string label = boss ? (_progress.CurrentAct==3 ? "魔王" : "世界頭目") :
+                    n==here ? "目前位置" : !n.Reachable ? "" : n.Cleared ? "· 已探索" : n.TitleZh;
+                if (hero) label += " 勇者";
+                if (boss || n.Available || n==here)
+                {
+                    var glow = CreateImage(_mapRoot,"Beacon",pos,Vector2.one*(boss ? 105 : 81));
+                    glow.sprite = LoadSprite("world_halo");
+                    glow.color = boss ? new Color(1,.12f,.04f) : n==here ? Color.cyan : new Color(1,.84f,.43f);
+                    glow.raycastTarget = false;
+                }
+                string icon = boss ? "boss_dragon_close" : !n.Reachable ? "unknown" :
+                    n.Id==_map.StartId ? "start" : n.Type.ToString().ToLowerInvariant();
+                var button = CreateButton(_mapRoot,label,pos,Vector2.one*(boss ? 61 : n.Available ? 53 : 42),()=>OnClickNode(n.Id));
+                button.image.type = Image.Type.Simple;
+                button.image.sprite = LoadSprite("world_badge_"+icon);
+                button.image.preserveAspect = true;
+                button.interactable = n.Available;
+                if (!n.Available) button.transition = Selectable.Transition.None;
+                button.image.color = n.Reachable ? Color.white : new Color(.75f,.78f,.84f,.7f);
+                var text = button.GetComponentInChildren<Text>();
+                text.rectTransform.sizeDelta = new Vector2(136,24);
+                text.rectTransform.anchoredPosition = new Vector2(0,-35);
+                text.fontSize = 15;
+                text.fontStyle = FontStyle.Bold;
+                if (boss) text.color = new Color(1,.54f,.35f);
+                if (n != here) continue;
+                string role = _progress.Portrait.EndsWith("japanese") ? "samurai" :
+                    _progress.Portrait.EndsWith("european") ? "knight" : "general";
+                var flag = CreateImage(button.transform,"Pennant",new Vector2(23,34),new Vector2(100,100));
+                flag.sprite = LoadSprite("world_player_pennant_white_"+role);
+                flag.preserveAspect = true;
+                flag.raycastTarget = false;
+            }
+            Frame(CreateImage(_mapRoot,"Ribbon",new Vector2(0,321),new Vector2(1250,59)),"slate");
+            string warning = spotted ? "頭目進入視野！" : _map.Day<8 ? $"頭目倒數　{8-_map.Day}" : "頭目正在追蹤";
+            CreateText(_mapRoot,"Region",22,TextAnchor.MiddleLeft,new Vector2(-445,321),new Vector2(285,44),RegionName);
+            var status = CreateText(_mapRoot,"Turns",20,TextAnchor.MiddleCenter,new Vector2(0,321),new Vector2(430,45),$"第 {_map.Day} 回合　｜　{warning}");
+            if (spotted) status.color = new Color(1,.49f,.34f);
+            CreateText(_mapRoot,"Vitals",18,TextAnchor.MiddleRight,new Vector2(417,321),new Vector2(350,40),
+                $"生命 {_progress.Hp}/{_progress.MaxHp}　金 {_progress.Gold}　信用 {_progress.Credit}");
+            var heroState = _map.Revive>0 ? $"勇者復活：{_map.Revive}" : _progress.Credit<30 ? "勇者追殺中" :
+                _map.Hunter<0 ? "勇者探索中" : _progress.CurrentAct==3 ? "勇者守望中" : "勇者正追擊頭目";
+            Frame(CreateImage(_mapRoot,"MapHint",new Vector2(-30,-305),new Vector2(685,48)),"slate");
+            CreateText(_mapRoot,"News",17,TextAnchor.MiddleCenter,new Vector2(-30,-305),new Vector2(660,43),
+                heroState+"　｜　"+(!string.IsNullOrEmpty(_map.News) ? _map.News : "選擇金光盾徽移動，每步一回合"));
+            CreateButton(_mapRoot,"行囊",new Vector2(-490,-305),new Vector2(180,48),ShowBag);
         }
 
         void DrawIsland()
@@ -988,7 +1087,7 @@ namespace Mumei
                 image.color = wounds == 0 ? new Color(.18f,.55f,.42f) :
                     wounds == 1 ? new Color(.85f,.56f,.14f) : new Color(.73f,.18f,.14f);
             }
-            float scale = targeting ? 1f : .56f;
+            float scale = targeting ? 1f : .43f;
             float center = targeting ? 0 : 145;
             Part(BodyPart.Head, 0, center + 111*scale, 62*scale, 54*scale);
             Part(BodyPart.Torso, 0, center + 24*scale, 84*scale, 108*scale);
@@ -1077,11 +1176,15 @@ namespace Mumei
         void BuildDiceButtons(bool popup = false)
         {
             ClearTemp(_diceRoot);
+            foreach (int x in new[]{-546,546})
+                Frame(CreateImage(_diceRoot,"Condition",new Vector2(x,145),new Vector2(116,151)),"slate");
             DrawBody(_combat.Player, -546);
             DrawBody(_combat.Enemy, 546);
+            Frame(CreateImage(_diceRoot,"RoundFrame",new Vector2(0,290),new Vector2(260,64)),"brass");
             CreateText(_diceRoot, "Round", 26, TextAnchor.MiddleCenter, new Vector2(0,290),
                 new Vector2(250,55), "第 " + _combat.Round + " 回合");
-            var intent = CreateText(_diceRoot,"Intent",18,TextAnchor.MiddleCenter,new Vector2(0,242),new Vector2(480,38),
+            Frame(CreateImage(_diceRoot,"Forecast",new Vector2(0,232),new Vector2(_combat.SpecialReady ? 425 : 210,40)),_combat.SpecialReady ? "wine" : "slate");
+            var intent = CreateText(_diceRoot,"Intent",18,TextAnchor.MiddleCenter,new Vector2(0,232),new Vector2(480,38),
                 _combat.SpecialReady ? "危險　"+_combat.Intent+"　·　防禦或拉開距離" : RegionName);
             if (_combat.SpecialReady) intent.color = new Color(1,.58f,.37f);
             if (popup) return;
@@ -1112,11 +1215,25 @@ namespace Mumei
 
         void ShowRoll()
         {
-            if (_combat.Phase == CombatPhase.PlayerRoll) _combat.BeginPlayerRoll();
+            bool firstRoll = _combat.Phase == CombatPhase.PlayerRoll;
+            if (firstRoll) _combat.BeginPlayerRoll();
+            DrawRoll(firstRoll);
+        }
+
+        Sprite[] diceArt;
+        AudioClip diceClack;
+
+        void DrawRoll(bool animate)
+        {
+            if (diceArt == null)
+            {
+                diceArt = System.Array.ConvertAll(DieIcons, key => LoadSprite("rune_" + key));
+                diceClack = Resources.Load<AudioClip>("dice_clack");
+            }
             BuildDiceButtons(true);
-            Frame(CreateImage(_diceRoot, "DicePanel", new Vector2(0,-173), new Vector2(810,293)),"slate");
-            CreateText(_diceRoot, "LockHint", 19, TextAnchor.MiddleCenter, new Vector2(0,-60),
-                new Vector2(730,40), "點骰保留　·　相鄰先可攻擊　·　由左至右結算");
+            var panel = CreateImage(_diceRoot, "DicePanel", new Vector2(0,-188), new Vector2(690,260));
+            Frame(panel,"slate");
+            var rolling = new List<Image>();
 
             float startX = -(_combat.PendingActions.Count - 1) * 60f;
             for (int i = 0; i < _combat.PendingActions.Count; i++)
@@ -1124,27 +1241,78 @@ namespace Mumei
                 var face = _combat.PendingActions[i];
                 int index = i;
                 var locked = _combat.Dice.Locked;
-                var button = CreateButton(_diceRoot, "", new Vector2(startX+i*120,-139), new Vector2(92,92), () =>
+                var button = CreateButton(panel.transform, "", new Vector2(startX+i*120,46), new Vector2(96,96), () =>
                 {
                     if (!locked.Add(index)) locked.Remove(index);
                     ShowRoll();
                 });
-                button.image.color = locked.Contains(i) ? new Color(1,.77f,.27f) : Color.gray;
-                var icon = CreateImage(button.transform, "Face", Vector2.zero, new Vector2(76,76));
-                icon.sprite = LoadSprite("die_" + DieIcons[(int)face]);
-                icon.raycastTarget = false;
-                CreateText(button.transform, "FaceName", 16, TextAnchor.MiddleCenter, new Vector2(0,-60),
-                    new Vector2(110,25), DiceRoller.FaceNameZh(face));
+                button.name = "Die_" + i;
+                button.transition = Selectable.Transition.None;
+                button.image.sprite = diceArt[(int)face];
+                string source = i<3 ? "base" : i==3 && _combat.Dice.WeaponFace.HasValue ? "weapon" : "job";
+                Badge(source, new Vector2(0,-48));
+                if (locked.Contains(i)) Badge("lock", new Vector2(38,38));
+                else if (animate) rolling.Add(button.image);
+
+                void Badge(string key, Vector2 position)
+                {
+                    var badge = CreateImage(button.transform,key,position,Vector2.one*34);
+                    badge.sprite = LoadSprite("rune_"+key);
+                    badge.raycastTarget = false;
+                }
             }
 
-            CreateButton(_diceRoot, "重擲", new Vector2(-280,-266), new Vector2(150,48), () =>
+            Button Control(string label,string key,float x,UnityEngine.Events.UnityAction click)
             {
-                if (_combat.TryReroll()) ShowRoll();
+                var b = CreateButton(panel.transform,"",new Vector2(x,-71),Vector2.one*66,click);
+                b.name = "Btn_"+label;
+                b.image.sprite = LoadSprite("rune_"+key);
+                var colors = b.colors;
+                colors.fadeDuration = 0;
+                b.colors = colors;
+                return b;
+            }
+            Control("重擲","roll",-180, () =>
+            {
+                if (_combat.TryReroll()) DrawRoll(true);
             }).interactable = !_combat.Dice.RerollUsed && _combat.Dice.Locked.Count < _combat.PendingActions.Count;
-            CreateButton(_diceRoot, "依序執行", new Vector2(-95,-266), new Vector2(150,48), () => ChooseTarget(false));
-            CreateButton(_diceRoot, "兩劍連擊", new Vector2(95,-266), new Vector2(150,48), () => ChooseTarget(true))
+            Control("依序執行","play",-60, () => ChooseTarget(false));
+            Control("兩劍連擊","combo",60, () => ChooseTarget(true))
                 .interactable = _combat.SwordCount >= 2;
-            CreateButton(_diceRoot, "收起", new Vector2(280,-266), new Vector2(150,48), () => BuildDiceButtons());
+            Control("收起","close",180, () => BuildDiceButtons());
+            if (rolling.Count > 0) StartCoroutine(TossDice(panel.gameObject.AddComponent<CanvasGroup>(),rolling));
+        }
+
+        System.Collections.IEnumerator TossDice(CanvasGroup tray,List<Image> dice)
+        {
+            tray.interactable = false;
+            var results = dice.ConvertAll(d => d.sprite);
+            var slots = dice.ConvertAll(d => d.rectTransform.anchoredPosition);
+            int landed = 0;
+            for (float elapsed=0; tray; elapsed+=Time.unscaledDeltaTime)
+            {
+                for (int i=0;i<dice.Count;i++)
+                {
+                    float t = Mathf.Clamp01((elapsed-i*.055f)/.52f);
+                    var rect = dice[i].rectTransform;
+                    float bounce = Mathf.Abs(Mathf.Sin(t*Mathf.PI*2))*(1-t);
+                    rect.anchoredPosition = slots[i]+new Vector2(-30*(1-t),95*bounce);
+                    rect.localRotation = Quaternion.Euler(0,0,(i%2==0 ? 1 : -1)*270*(1-t)*(1-t));
+                    rect.localScale = new Vector3(1-.42f*Mathf.Abs(Mathf.Sin(4*Mathf.PI*t)),1+.12f*bounce,1);
+                    dice[i].sprite = t<.78f ? diceArt[(i+(int)(t*10))%diceArt.Length] : results[i];
+                    if (i==landed && t>=.5f)
+                    {
+                        effects.PlayOneShot(diceClack,.65f);
+                        landed++;
+                    }
+                }
+                if (elapsed>=.52f+(dice.Count-1)*.055f)
+                {
+                    tray.interactable = true;
+                    yield break;
+                }
+                yield return null;
+            }
         }
 
         void OnCombatEnded()

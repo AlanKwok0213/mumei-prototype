@@ -58,6 +58,12 @@ namespace Mumei.EditorTools
                 if (island.Hunter >= 0) throw new System.Exception("Early boss");
                 island.Advance(visitor, island.StartId);
                 if (island.Hunter < 0) throw new System.Exception("Missing boss");
+                if (island.InSight(island.StartId,island.Hunter)) throw new System.Exception("Boss spawned in sight");
+                var distances = island.StepsTo(island.StartId);
+                int before = distances[island.Hunter];
+                if (distances.Any(d=>d<0)) throw new System.Exception("Disconnected map");
+                island.Advance(visitor,island.StartId);
+                if (distances[island.Hunter] != before-1) throw new System.Exception("Boss pursuit failed");
                 Debug.Log("Mumei Play Mode smoke passed");
                 GameBootstrap.Instance.StartCoroutine(RunCampaign());
             }
@@ -79,10 +85,12 @@ namespace Mumei.EditorTools
                 };
                 bool equipped = false, reloaded = false, jobVerified = false;
                 int islands = 0;
+                Sprite heldFace = null;
+                bool rerolled = false;
                 for (int step = 0; step < 1800 && !failed; step++)
                 {
                     yield return null;
-                    var buttons = Object.FindObjectsOfType<Button>().Where(b => b.interactable).ToArray();
+                    var buttons = Object.FindObjectsOfType<Button>().Where(b => b.IsInteractable()).ToArray();
                     Button Find(string prefix) => buttons.FirstOrDefault(b => b.name.StartsWith("Btn_" + prefix));
                     if (GameObject.FindObjectsOfType<Text>().Any(t => t.text == "銘兵歸還") && islands == 3 && jobVerified)
                     {
@@ -97,6 +105,30 @@ namespace Mumei.EditorTools
                         if (!GameObject.Find("Player/worn_medic") || !GameObject.Find("Player/worn_medic").GetComponent<Image>().sprite)
                             throw new System.Exception("Equipped profession missing from battle");
                         jobVerified = true;
+                    }
+                    if (!rerolled && Find("重擲"))
+                    {
+                        var die = buttons.First(b => b.name == "Die_0");
+                        if (!heldFace)
+                        {
+                            heldFace = die.image.sprite;
+                            if (!heldFace) throw new System.Exception("Missing die face");
+                            die.onClick.Invoke();
+                        }
+                        else
+                        {
+                            if (!die.transform.Find("lock")) throw new System.Exception("Missing lock badge");
+                            Find("重擲").onClick.Invoke();
+                            rerolled = true;
+                        }
+                        continue;
+                    }
+                    if (rerolled && heldFace && Find("依序執行"))
+                    {
+                        var die = buttons.First(b => b.name == "Die_0");
+                        if (die.image.sprite != heldFace || !die.transform.Find("lock") || Find("重擲"))
+                            throw new System.Exception("Locked die or reroll limit changed after animation");
+                        heldFace = null;
                     }
                     if (System.Environment.GetEnvironmentVariable("MUMEI_PREVIEW") == "1")
                     {

@@ -24,6 +24,7 @@ namespace Mumei
         public int StartId;
         public int BossId;
         public bool Island;
+        public bool PaintedIsland;
         public int Day;
         public int Hero;
         public int Revive;
@@ -33,38 +34,55 @@ namespace Mumei
         public void GenerateIsland()
         {
             Island = true;
-            Nodes.Clear();
-            for (int y = 0; y < 5; y++)
-            for (int x = 0; x < 5; x++)
-            {
-                if ((x == 0 || x == 4) && (y == 0 || y == 4) && RandomRange(0, 2) == 0) continue;
-                var type = PickType(1, 6);
-                var node = new MapNode { Id = Nodes.Count, Column = x, Row = y, Type = type };
-                if (x == 2 && y == 2) StartId = node.Id;
-                if (x == 2 && y == 0) Hero = node.Id;
-                foreach (var other in Nodes)
-                    if (System.Math.Abs(other.Column - x) + System.Math.Abs(other.Row - y) == 1)
-                    {
-                        node.NextIds.Add(other.Id);
-                        other.NextIds.Add(node.Id);
-                    }
-                Nodes.Add(node);
-            }
+            PaintedIsland = true;
+            var layout = UnityEngine.Resources.Load<UnityEngine.TextAsset>("island");
+            Nodes = UnityEngine.JsonUtility.FromJson<MapGenerator>(layout.text).Nodes;
+            Day = 0;
+            Hunter = -1;
+            StartId = RandomRange(0,Nodes.Count);
+            Hero = (StartId + Nodes.Count / 2) % Nodes.Count;
+            foreach (var node in Nodes) node.Type = PickType(1,6);
             Nodes[StartId].Cleared = true;
             var sites = Nodes.FindAll(n => n.Id != StartId);
             Shuffle(sites);
             var required = new[] { NodeType.Rest, NodeType.Shop, NodeType.Chest, NodeType.Event, NodeType.Elite, NodeType.Battle };
             for (int i = 0; i < required.Length; i++) sites[i].Type = required[i];
             foreach (var n in Nodes) n.TitleZh = TitleFor(n.Type);
+            Nodes[StartId].TitleZh = "營地";
         }
 
-        int Distance(int a, int b) => System.Math.Abs(Nodes[a].Column - Nodes[b].Column)
-            + System.Math.Abs(Nodes[a].Row - Nodes[b].Row);
+        public bool InSight(int a, int b)
+        {
+            int x = Nodes[a].Column - Nodes[b].Column, y = Nodes[a].Row - Nodes[b].Row;
+            int radius = PaintedIsland ? 340 : 1;
+            return x*x + y*y <= radius*radius || Nodes[a].NextIds.Contains(b);
+        }
+
+        public int[] StepsTo(int goal)
+        {
+            var steps = new int[Nodes.Count];
+            for (int i=0;i<steps.Length;i++) steps[i]=-1;
+            var queue = new Queue<int>();
+            steps[goal]=0;
+            queue.Enqueue(goal);
+            while (queue.Count > 0)
+            {
+                int current = queue.Dequeue();
+                foreach (int next in Nodes[current].NextIds)
+                {
+                    if (steps[next] != -1) continue;
+                    steps[next] = steps[current]+1;
+                    queue.Enqueue(next);
+                }
+            }
+            return steps;
+        }
 
         int Approach(int from, int to)
         {
+            var steps = StepsTo(to);
             foreach (int id in Nodes[from].NextIds)
-                if (Distance(id, to) < Distance(from, to)) return id;
+                if (steps[id] < steps[from]) return id;
             return from;
         }
 
@@ -76,12 +94,15 @@ namespace Mumei
             if (player.Turns % 4 == 0 && player.Credit < 100) player.Credit++;
             if (Day == 8)
             {
-                Hunter = StartId;
+                var steps = StepsTo(destination);
+                var candidates = Nodes.FindAll(n => !InSight(destination,n.Id) && steps[n.Id] >= 5 && steps[n.Id] <= 7);
+                Hunter = destination;
                 foreach (var n in Nodes)
-                    if (Distance(n.Id, destination) > Distance(Hunter, destination)) Hunter = n.Id;
+                    if (!InSight(destination,n.Id) && steps[n.Id] > steps[Hunter]) Hunter = n.Id;
+                if (candidates.Count > 0) Hunter = candidates[RandomRange(0,candidates.Count)].Id;
                 News = player.CurrentAct == 3 ? "魔王降臨" : "世界頭目現身";
             }
-            else if (Hunter >= 0 && Day % 2 == 0) Hunter = Approach(Hunter, destination);
+            else if (Hunter >= 0) Hunter = Approach(Hunter, destination);
             if (Revive > 0)
             {
                 if (--Revive == 0) { Hero = StartId; News = "勇者復活"; }
