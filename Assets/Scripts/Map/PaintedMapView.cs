@@ -200,7 +200,7 @@ namespace Mumei
             var title = MakeText(root, "MapTitle", 40, TextAnchor.UpperLeft, ToCanvas(34f + 250f, 18f + 26f), new Vector2(500f, 56f), "野外路線");
             title.fontStyle = FontStyle.Bold;
             title.color = Ink;
-            var sub = MakeText(root, "MapSub", 15, TextAnchor.UpperLeft, ToCanvas(36f + 250f, 70f + 10f), new Vector2(500f, 24f), "無銘之途　・　第一區域");
+            var sub = MakeText(root, "MapSub", 15, TextAnchor.UpperLeft, ToCanvas(36f + 250f, 70f + 10f), new Vector2(500f, 24f), $"{progress.Banner}　・　第 {progress.CurrentAct} 區域");
             sub.color = new Color(0.804f, 0.749f, 0.604f);
 
             // ---- status banner ----
@@ -229,7 +229,7 @@ namespace Mumei
             var h = MakeText(root, "StripHead", 17, TextAnchor.MiddleCenter, ToCanvas(sx, sy - 11f), new Vector2(580f, 24f), "目前：" + curTitle);
             h.fontStyle = FontStyle.Bold;
             h.color = StripInk;
-            var d = MakeText(root, "StripDesc", 14, TextAnchor.MiddleCenter, ToCanvas(sx, sy + 12f), new Vector2(580f, 22f), "選擇下一站 — 黃色箭嘴指向可以去嘅地點");
+            var d = MakeText(root, "StripDesc", 14, TextAnchor.MiddleCenter, ToCanvas(sx, sy + 12f), new Vector2(580f, 22f), cur != null && !cur.Cleared ? "點擊目前位置，開始戰鬥" : "選擇下一站 — 黃色箭嘴指向可以去嘅地點");
             d.color = StripInkSoft;
         }
 

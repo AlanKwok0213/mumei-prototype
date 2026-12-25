@@ -40,15 +40,16 @@ namespace Mumei
                 Facing = Facing.Right,
                 AttackPower = 4,
                 DefensePower = 2 + (progress.Shield != null ? progress.Shield.DefenseBonus : 0),
-                IdleSprite = loadSprite("samurai_idle"),
+                IdleSprite = loadSprite(progress.Portrait),
                 AttackSprite = loadSprite("samurai_attack")
             };
 
-            int eHp = boss ? 40 : elite ? 24 : 14;
+            bool final = boss && progress.CurrentAct == 3;
+            int eHp = final ? 48 : boss ? 40 : elite ? 24 : 14;
             int eAtk = boss ? 7 : elite ? 5 : 3;
             Enemy = new FighterActor
             {
-                NameZh = boss ? "吞兵餘影" : elite ? "鐵面侍" : "野盜",
+                NameZh = final ? "吞兵王" : boss ? "吞兵餘影" : elite ? "鐵面侍" : "野盜",
                 IsPlayer = false,
                 MaxHp = eHp,
                 Hp = eHp,

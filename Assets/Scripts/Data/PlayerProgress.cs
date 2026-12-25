@@ -3,8 +3,12 @@ using UnityEngine;
 
 namespace Mumei
 {
+    [System.Serializable]
     public class PlayerProgress
     {
+        public string Portrait = "char_v16_japanese";
+        public bool AshHood;
+        public string Banner;
         public string HeroNameZh = "無銘武士";
         public int MaxHp = 30;
         public int Hp = 30;

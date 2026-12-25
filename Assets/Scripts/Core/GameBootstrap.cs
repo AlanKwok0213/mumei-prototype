@@ -80,6 +80,7 @@ namespace Mumei
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             canvasGo.AddComponent<GraphicRaycaster>();
 
             var es = new GameObject("EventSystem");
@@ -221,12 +222,88 @@ namespace Mumei
             ClearTemp(_combatRoot);
             ClearTemp(_eventRoot);
             ClearTemp(_diceRoot);
-            SetBg("bg_map");
-            _titleText.text = "無銘之途";
-            _hintText.text = "吞兵王吞盡天下銘兵。手持木刀，踏入野外。";
-            _logText.text = "原型 v0.1 — 地圖／行動骰戰鬥／探索事件／裝備";
-            CreateButton(_mapRoot, "開始旅途", new Vector2(0, -40), new Vector2(240, 64), StartRun);
-            CreateButton(_mapRoot, "說明", new Vector2(0, -120), new Vector2(240, 56), ShowHelp);
+            SetDefaultHudVisible(false);
+            var cover = CreateImage(_mapRoot, "Title", Vector2.zero, new Vector2(1280,720));
+            cover.sprite = LoadSprite("title_refined");
+            void Menu(int y, UnityEngine.Events.UnityAction action)
+            {
+                var button = CreateButton(_mapRoot, "", new Vector2(347,y), new Vector2(340,54), action);
+                button.image.color = Color.clear;
+            }
+            Menu(56, () => Slots(true));
+            Menu(-21, () => LoadRun(PlayerPrefs.GetInt("lastSlot", 1)));
+            Menu(-98, () => Slots(false));
+            Menu(-173, Settings);
+        }
+
+        [System.Serializable]
+        class Checkpoint
+        {
+            public PlayerProgress player;
+            public MapGenerator map;
+            public int node;
+        }
+
+        int slot;
+        static string Key(int index) => "mumei.run.v1." + index;
+
+        void Panel(string heading)
+        {
+            ClearTemp(_mapRoot);
+            SetBg("bg_forest");
+            CreateImage(_mapRoot, "Panel", Vector2.zero, new Vector2(940,610)).color = new Color(.06f,.05f,.04f,.94f);
+            CreateText(_mapRoot, "Heading", 30, TextAnchor.MiddleCenter, new Vector2(0,245), new Vector2(900,60), heading);
+            Option("回標題", -246, ShowTitle);
+        }
+
+        void Option(string label, float y, UnityEngine.Events.UnityAction action)
+        {
+            CreateButton(_mapRoot, label, new Vector2(0,y), new Vector2(410,56), action);
+        }
+
+        void Settings()
+        {
+            Panel("設定");
+            Option("全螢幕切換", 90, () => Screen.fullScreen = !Screen.fullScreen);
+            Option("音效：" + (AudioListener.volume > 0 ? "開" : "關"), 0, () =>
+            {
+                AudioListener.volume = AudioListener.volume > 0 ? 0 : 1;
+                Settings();
+            });
+        }
+
+        void Slots(bool create)
+        {
+            Panel(create ? "選擇新旅途存檔" : "載入遊戲");
+            for (int i = 1; i <= 4; i++)
+            {
+                int index = i;
+                bool used = PlayerPrefs.HasKey(Key(index));
+                Option($"卷宗 {index}　" + (used ? "已有旅途" : "空白"), 225 - i * 80, () =>
+                {
+                    if (!create) { LoadRun(index); return; }
+                    slot = index;
+                    if (!used) { StartRun(); return; }
+                    Panel("出發時會覆蓋原有旅途");
+                    Option("確認新旅途", 0, StartRun);
+                });
+            }
+        }
+
+        void LoadRun(int index)
+        {
+            if (!PlayerPrefs.HasKey(Key(index)))
+            {
+                Panel("未有存檔");
+                Option("選擇其他卷宗", 0, () => Slots(false));
+                return;
+            }
+            var save = JsonUtility.FromJson<Checkpoint>(PlayerPrefs.GetString(Key(index)));
+            slot = index;
+            _progress = save.player;
+            _map = save.map;
+            _currentNodeId = save.node;
+            ShowMap();
         }
 
         void ShowHelp()
@@ -241,8 +318,50 @@ namespace Mumei
         void StartRun()
         {
             _progress = new PlayerProgress();
+            Panel("一　人物身份");
+            Option("日本　木刀", 110, () => Appearance("japanese", "木刀"));
+            Option("歐洲　木棍", 20, () => Appearance("european", "木棍"));
+            Option("中國　木杖", -70, () => Appearance("chinese", "木杖"));
+        }
+
+        void Appearance(string origin, string weapon)
+        {
+            _progress.Portrait = "char_v16_" + origin;
+            var item = EquipmentItem.WoodenBlade();
+            item.Id = "starter_" + origin;
+            item.NameZh = weapon;
+            item.DescriptionZh = "故鄉帶來的" + weapon;
+            _progress.Equip(item);
+            Panel("二　樣貌・黑面具白眼");
+            var portrait = CreateImage(_mapRoot, "Portrait", new Vector2(-320,0), new Vector2(250,380));
+            portrait.sprite = LoadSprite(_progress.Portrait);
+            portrait.preserveAspect = true;
+            Option("原色補丁布衣", 70, () => Banner(false));
+            Option("灰燼補丁布衣", -20, () => Banner(true));
+            Option("返回身份", -120, StartRun);
+        }
+
+        void Banner(bool ash)
+        {
+            _progress.AshHood = ash;
+            Panel("三　選擇旗號並出發");
+            Option("黑面白瞳", 60, () => Depart("黑面白瞳"));
+            Option("灰燼之翼", -30, () => Depart("灰燼之翼"));
+            Option("重新建立", -130, StartRun);
+        }
+
+        void Depart(string banner)
+        {
+            _progress.Banner = banner;
+            _progress.HeroNameZh = banner + "・無銘者";
+            NextRegion();
+        }
+
+        void NextRegion()
+        {
             _map = new MapGenerator();
             _map.Generate(6);
+            _map.Nodes[_map.BossId].TitleZh = _progress.CurrentAct == 3 ? "吞兵王" : "吞兵餘影";
             _currentNodeId = _map.StartId;
             ShowMap();
         }
@@ -269,7 +388,7 @@ namespace Mumei
                 foreach (var nid in cur.NextIds)
                 {
                     var next = GetNode(nid);
-                    if (next != null && !next.Cleared) next.Available = true;
+                    if (cur.Cleared && next != null && !next.Cleared) next.Available = true;
                 }
                 // if current not cleared, it is the one to enter
                 if (!cur.Cleared) cur.Available = true;
@@ -277,6 +396,11 @@ namespace Mumei
 
             // painted map scene (v2): medallions, dotted routes, samurai, parchment scroll
             PaintedMapView.Build(_mapRoot, _map.Nodes, _currentNodeId, _progress, LoadSprite, OnClickNode);
+            PlayerPrefs.SetString(Key(slot), JsonUtility.ToJson(new Checkpoint
+                { player = _progress, map = _map, node = _currentNodeId }));
+            PlayerPrefs.SetInt("lastSlot", slot);
+            PlayerPrefs.Save();
+            CreateButton(_mapRoot, $"第 {_progress.CurrentAct} 區・存檔離開", new Vector2(485,-305), new Vector2(240,48), ShowTitle);
         }
 
         /// <summary>The default title/status/hint/log texts are hidden on the painted map, which draws its own.</summary>
@@ -367,13 +491,19 @@ namespace Mumei
             n.Cleared = true;
             if (n.Type == NodeType.Boss)
             {
+                if (_progress.CurrentAct < 3)
+                {
+                    _progress.CurrentAct++;
+                    _progress.Heal(_progress.MaxHp);
+                    NextRegion();
+                    return;
+                }
                 _phase = GamePhase.Victory;
                 SetDefaultHudVisible(true);
                 ClearTemp(_mapRoot);
                 ClearTemp(_combatRoot);
-                _titleText.text = "區域勝利";
-                _hintText.text = "你擊敗了吞兵餘影。原型到此為止——銘兵之路仍長。";
-                CreateButton(_mapRoot, "再走一趟", new Vector2(0, -40), new Vector2(240, 64), StartRun);
+                _titleText.text = "銘兵歸還";
+                _hintText.text = $"吞兵王倒下，萬千銘兵重歸故主。世人只記得那面「{_progress.Banner}」旗。";
                 CreateButton(_mapRoot, "回標題", new Vector2(0, -120), new Vector2(240, 56), ShowTitle);
                 return;
             }
@@ -519,6 +649,8 @@ namespace Mumei
 
             _combat.OnCombatEnded = OnCombatEnded;
             _combat.StartCombat(_progress, elite, boss, LoadSprite);
+            _playerImg.preserveAspect = true;
+            if (_progress.AshHood) _playerImg.color = new Color(.72f,.77f,.84f);
             if (_combat.Player.IdleSprite != null) _playerImg.sprite = _combat.Player.IdleSprite;
             if (_combat.Enemy.IdleSprite != null) _enemyImg.sprite = _combat.Enemy.IdleSprite;
             _playerImg.preserveAspect = true;
@@ -699,7 +831,7 @@ namespace Mumei
             ClearTemp(_diceRoot);
             _titleText.text = "旅途中斷";
             _hintText.text = "銘兵未歸……再試一次？";
-            CreateButton(_mapRoot, "重新開始", new Vector2(0, -40), new Vector2(240, 64), StartRun);
+            CreateButton(_mapRoot, "讀取戰前存檔", new Vector2(0, -40), new Vector2(240, 64), () => LoadRun(slot));
             CreateButton(_mapRoot, "回標題", new Vector2(0, -120), new Vector2(240, 56), ShowTitle);
         }
         #endregion

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 
 namespace Mumei
 {
+    [System.Serializable]
     public class MapNode
     {
         public int Id;
@@ -16,6 +17,7 @@ namespace Mumei
         public string DescZh;
     }
 
+    [System.Serializable]
     public class MapGenerator
     {
         public List<MapNode> Nodes = new List<MapNode>();
@@ -34,7 +36,7 @@ namespace Mumei
                 Row = 1,
                 Type = NodeType.Battle,
                 TitleZh = "出發・林緣",
-                DescZh = "手持木刀踏入野外。",
+                DescZh = "踏入野外。",
                 Available = true,
                 Reachable = true
             };
