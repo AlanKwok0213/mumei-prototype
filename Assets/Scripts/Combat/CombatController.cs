@@ -33,13 +33,14 @@ namespace Mumei
             Player = new FighterActor
             {
                 NameZh = progress.HeroNameZh,
+                MissingLimbs = progress.MissingLimbs,
                 IsPlayer = true,
                 MaxHp = progress.Hp > 0 ? progress.MaxHp : 30,
                 Hp = progress.Hp,
                 Position = 1,
                 Facing = Facing.Right,
                 AttackPower = 4,
-                DefensePower = 2 + (progress.Shield != null ? progress.Shield.DefenseBonus : 0),
+                DefensePower = 2,
                 IdleSprite = loadSprite(progress.Portrait),
                 AttackSprite = loadSprite("samurai_attack")
             };
@@ -114,7 +115,12 @@ namespace Mumei
             Phase = CombatPhase.EnemyTurn;
             Enemy.ResetBlock();
             float roll = UnityEngine.Random.value;
-            if (Mathf.Abs(Enemy.Position - Player.Position) > 1)
+            if (Enemy.Disarmed && !Enemy.Missing(BodyPart.RightArm))
+            {
+                Enemy.Disarmed = false;
+                AppendLog(Enemy.NameZh + "拾回武器。");
+            }
+            else if (Mathf.Abs(Enemy.Position - Player.Position) > 1)
             {
                 Enemy.Facing = Enemy.Position > Player.Position ? Facing.Left : Facing.Right;
                 ResolveFace(Enemy, Player, DieFace.Move, false);
@@ -148,7 +154,7 @@ namespace Mumei
         void ResolveFace(FighterActor self, FighterActor other, DieFace face, bool isPlayer,
             BodyPart target = BodyPart.Torso, bool combo = false)
         {
-            int weaponBonus = isPlayer && Progress.Weapon != null ? Progress.Weapon.AttackBonus : 0;
+            int weaponBonus = isPlayer && Progress.HasWeapon ? Progress.Weapon.AttackBonus : 0;
             switch (face)
             {
                 case DieFace.Attack:
@@ -161,16 +167,36 @@ namespace Mumei
                         AppendLog(self.NameZh + "的攻擊打空了（距離太遠）。");
                         break;
                     }
+                    if (other.Missing(target)) target = BodyPart.Torso;
                     if (UnityEngine.Random.Range(0, 100) >= FighterActor.Accuracy(target))
                     {
                         AppendLog(self.NameZh + " 未命中");
                         break;
                     }
                     int dmg = ActionResolver.ComputeAttackDamage(self, other, heavy, weaponBonus);
+                    if (self.Disarmed || self.Missing(BodyPart.RightArm)) dmg = Mathf.Max(1, dmg / 2);
                     if (combo) dmg = dmg * 2 + 2;
                     string dir = ActionResolver.DirectionLabelZh(self, other);
                     int lost = other.ApplyDamage(dmg);
-                    if (lost > 0) other.Wounds[(int)target]++;
+                    if (lost > 0)
+                    {
+                        int wounds = ++other.Wounds[(int)target];
+                        if (!other.IsPlayer && target == BodyPart.RightArm && !other.Disarmed)
+                        {
+                            other.Disarmed = true;
+                            AppendLog(other.NameZh + "掉落武器。");
+                        }
+                        if ((int)target >= (int)BodyPart.RightArm && wounds >= 3)
+                        {
+                            other.MissingLimbs |= 1 << (int)target;
+                            AppendLog(other.NameZh + "斷肢！");
+                            if (other.IsPlayer)
+                            {
+                                Progress.MissingLimbs = other.MissingLimbs;
+                                Dice.SetFaces(Progress.BuildDieFaces());
+                            }
+                        }
+                    }
                     AppendLog(self.NameZh + "發動" + (combo ? "連擊" : heavy ? "重擊" : "攻擊") + "（" + dir + "）造成 " + lost + " 傷害" +
                               (lost < dmg ? "（擋去 " + (dmg - lost) + "）" : "") + "。");
                     break;
@@ -178,6 +204,8 @@ namespace Mumei
                 case DieFace.Defense:
                 {
                     int blk = self.DefensePower + 2;
+                    if (isPlayer && Progress.HasShield) blk += Progress.Shield.DefenseBonus;
+                    if (self.Missing(BodyPart.LeftArm)) blk /= 2;
                     self.GainBlock(blk);
                     AppendLog(self.NameZh + "進入防禦，獲得 " + blk + " 格擋。");
                     break;
@@ -192,6 +220,11 @@ namespace Mumei
                 }
                 case DieFace.Move:
                 {
+                    if (self.Missing(BodyPart.Legs) && Round % 2 == 0)
+                    {
+                        AppendLog(self.NameZh + "腿傷未癒，只能隔回合移動。");
+                        break;
+                    }
                     int dir = (int)self.Facing;
                     int next = Mathf.Clamp(self.Position + dir, 0, ActionResolver.LaneSize - 1);
                     if (next == self.Position)

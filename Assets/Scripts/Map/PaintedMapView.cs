@@ -97,7 +97,7 @@ namespace Mumei
                 case NodeType.Shop: return "流浪商人";
                 case NodeType.Rest: return "篝火";
                 case NodeType.Event: return "迷霧岔路";
-                case NodeType.Boss: return "吞兵餘影";
+                case NodeType.Boss: return n.TitleZh;
                 default: return n.TitleZh;
             }
         }
@@ -141,7 +141,8 @@ namespace Mumei
             {
                 if (!pos.ContainsKey(n.Id)) continue;
                 Vector2 p = pos[n.Id];
-                bool isCur = cur != null && n.Id == currentId && !n.Cleared;
+                bool isCur = cur != null && n.Id == currentId;
+                bool hidden = !isCur && !n.Available && !n.Cleared;
                 bool open = n.Available && !isCur;
                 float size = n.Type == NodeType.Boss ? BossSize : NodeSize;
 
@@ -161,7 +162,7 @@ namespace Mumei
                 img.preserveAspect = true;
                 img.color = tint;
 
-                var glyph = MakeImage(root, "Glyph" + n.Id, loadSprite(GlyphSpriteName(n.Type)), ToCanvas(p.x, p.y), new Vector2(size, size));
+                var glyph = MakeImage(root, "Glyph" + n.Id, loadSprite(hidden ? "glyph_event" : GlyphSpriteName(n.Type)), ToCanvas(p.x, p.y), new Vector2(size, size));
                 glyph.preserveAspect = true;
                 glyph.raycastTarget = false;
                 glyph.color = n.Type == NodeType.Boss ? new Color(tint.r, tint.g * 0.72f, tint.b * 0.62f, 1f) : tint;
@@ -175,7 +176,7 @@ namespace Mumei
 
                 // place-name label under the marker
                 float ly = p.y + MarkerRadius(n.Type) + 9f;
-                var lt = MakeText(root, "Lbl" + n.Id, 14, TextAnchor.MiddleCenter, ToCanvas(p.x, ly), new Vector2(120f, 20f), PlaceName(n));
+                var lt = MakeText(root, "Lbl" + n.Id, 14, TextAnchor.MiddleCenter, ToCanvas(p.x, ly), new Vector2(120f, 20f), hidden ? "？" : PlaceName(n));
                 lt.fontStyle = FontStyle.Bold;
                 float la = (n.Available || n.Cleared || isCur) ? 1f : 0.62f;
                 lt.color = new Color(LabelInk.r, LabelInk.g, LabelInk.b, la);
@@ -200,7 +201,7 @@ namespace Mumei
             var title = MakeText(root, "MapTitle", 40, TextAnchor.UpperLeft, ToCanvas(34f + 250f, 18f + 26f), new Vector2(500f, 56f), "野外路線");
             title.fontStyle = FontStyle.Bold;
             title.color = Ink;
-            var sub = MakeText(root, "MapSub", 15, TextAnchor.UpperLeft, ToCanvas(36f + 250f, 70f + 10f), new Vector2(500f, 24f), $"{progress.Banner}　・　第 {progress.CurrentAct} 區域");
+            var sub = MakeText(root, "MapSub", 15, TextAnchor.UpperLeft, ToCanvas(36f + 250f, 70f + 10f), new Vector2(500f, 24f), $"{progress.Banner}　・　第 {progress.CurrentAct} 區域　・　已走 {progress.Turns} 回合");
             sub.color = new Color(0.804f, 0.749f, 0.604f);
 
             // ---- status banner ----

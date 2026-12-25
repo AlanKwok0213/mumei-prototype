@@ -13,7 +13,11 @@ namespace Mumei
         public int MaxHp = 30;
         public int Hp = 30;
         public int Gold = 0;
-        public int DiceCount => Weapon != null && Weapon.Id != "fist" ? 4 : 3;
+        public int Turns;
+        public int MissingLimbs;
+        public bool HasWeapon => (MissingLimbs & (1 << (int)BodyPart.RightArm)) == 0 && Weapon != null && Weapon.Id != "fist";
+        public bool HasShield => (MissingLimbs & (1 << (int)BodyPart.LeftArm)) == 0 && Shield != null;
+        public int DiceCount => HasWeapon ? 4 : 3;
         public EquipmentItem Weapon = EquipmentItem.WoodenBlade();
         public EquipmentItem Shield;
         public List<EquipmentItem> Inventory = new List<EquipmentItem>();
@@ -28,8 +32,8 @@ namespace Mumei
                 DieFace.Move, DieFace.Turn, DieFace.Blank
             };
 
-            ApplyUpgrade(faces, Weapon);
-            ApplyUpgrade(faces, Shield);
+            if (HasWeapon) ApplyUpgrade(faces, Weapon);
+            if (HasShield) ApplyUpgrade(faces, Shield);
             return faces;
         }
 

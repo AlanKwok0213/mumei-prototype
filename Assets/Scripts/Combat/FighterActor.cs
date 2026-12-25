@@ -7,6 +7,9 @@ namespace Mumei
     public class FighterActor
     {
         public readonly int[] Wounds = new int[5];
+        public int MissingLimbs;
+        public bool Disarmed;
+        public bool Missing(BodyPart part) => (MissingLimbs & (1 << (int)part)) != 0;
         public static int Accuracy(BodyPart part)
         {
             switch (part)

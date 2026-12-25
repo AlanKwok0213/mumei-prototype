@@ -452,6 +452,7 @@ namespace Mumei
         {
             var n = GetNode(id);
             if (n == null || !n.Available) return;
+            if (id != _currentNodeId) _progress.Turns++;
             _currentNodeId = id;
             EnterNode(n);
         }
@@ -534,7 +535,15 @@ namespace Mumei
             ClearTemp(_mapRoot);
             _phase = GamePhase.Map;
             _titleText.text = "流浪商人";
-            _hintText.text = "金幣：" + _progress.Gold + "（原型：固定兩件貨）";
+            _hintText.text = "金幣：" + _progress.Gold;
+            if (_progress.MissingLimbs != 0)
+                CreateButton(_mapRoot, "再生藥（6金）", new Vector2(0, 85), new Vector2(240, 56), () =>
+                {
+                    if (_progress.Gold < 6) { Toast("金幣不足"); return; }
+                    _progress.Gold -= 6;
+                    _progress.MissingLimbs = 0;
+                    CompleteNode(n);
+                });
             var a = EquipmentItem.WoodenBlade();
             var b = EquipmentItem.RoundShield();
             CreateButton(_mapRoot, a.NameZh + " (8金)", new Vector2(-140, 0), new Vector2(240, 56), () =>
@@ -695,6 +704,12 @@ namespace Mumei
                         () => ResolveRound(part, combo)).image;
                 else
                     image = CreateImage(_diceRoot, part.ToString(), pos, size);
+                if (actor.Missing(part))
+                {
+                    image.color = Color.black;
+                    if (targeting) image.GetComponent<Button>().interactable = false;
+                    return;
+                }
                 image.color = wounds == 0 ? new Color(.18f,.55f,.42f) :
                     wounds == 1 ? new Color(.85f,.56f,.14f) : new Color(.73f,.18f,.14f);
             }
