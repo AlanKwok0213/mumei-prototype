@@ -8,15 +8,17 @@ namespace Mumei
         public List<DieFace> Faces = new List<DieFace>();
         public List<DieFace> CurrentRoll = new List<DieFace>();
         public bool RerollUsed;
+        public bool RerollGranted;
+        public bool CanReroll => RerollGranted && !RerollUsed && Locked.Count < CurrentRoll.Count;
         public readonly HashSet<int> Locked = new HashSet<int>();
         public DieFace? TradeFace;
-        public DieFace? WeaponFace;
+        public readonly List<DieFace> WeaponFaces = new List<DieFace>();
 
         DieFace Sample(int index)
         {
-            if (index == 3 && WeaponFace.HasValue)
-                return Random.value < .5f ? WeaponFace.Value : DieFace.Attack;
-            if (index == (WeaponFace.HasValue ? 4 : 3) && TradeFace.HasValue)
+            if (index >= 3 && index < 3 + WeaponFaces.Count)
+                return Random.value < .5f ? WeaponFaces[index - 3] : DieFace.Attack;
+            if (index == 3 + WeaponFaces.Count && TradeFace.HasValue)
                 return Random.value < .75f ? TradeFace.Value : DieFace.Move;
             return Faces[Random.Range(0, Faces.Count)];
         }
@@ -38,7 +40,7 @@ namespace Mumei
 
         public bool TryReroll()
         {
-            if (RerollUsed || Locked.Count == CurrentRoll.Count) return false;
+            if (!CanReroll) return false;
             for (int i = 0; i < CurrentRoll.Count; i++)
                 if (!Locked.Contains(i))
                     CurrentRoll[i] = Sample(i);

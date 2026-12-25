@@ -42,6 +42,24 @@ namespace Mumei.EditorTools
                     throw new System.Exception("Injury checkpoint failed");
                 saved.MissingLimbs = 0;
                 if (saved.DiceCount != 4) throw new System.Exception("Weapon die not restored");
+                saved.Equip(EquipmentItem.Trade(false));
+                saved.Inventory.Add(EquipmentItem.LongBlade());
+                saved.ArrangeInventory();
+                if (saved.MoveItem("long_blade",Storage.Gear,0,0) ||
+                    saved.MoveItem("long_blade",Storage.Gear,4,2) ||
+                    !saved.MoveItem("long_blade",Storage.Gear,2,3) ||
+                    saved.MoveItem("warden",Storage.Pack,2,2))
+                    throw new System.Exception("Inventory collision, bounds or role limit failed");
+                saved = JsonUtility.FromJson<PlayerProgress>(JsonUtility.ToJson(saved));
+                saved.ArrangeInventory();
+                combat.StartCombat(saved,false,false,_ => null);
+                combat.BeginPlayerRoll();
+                if (!saved.Positions.Exists(p => p.Id == "long_blade" && p.X == 2 && p.Y == 3) ||
+                    combat.PendingActions.Count != 6 || combat.Dice.WeaponFaces.Count != 2 ||
+                    !saved.MoveItem("long_blade",Storage.Pack,1,4) ||
+                    !saved.MoveItem("warden",Storage.Pack,2,2) ||
+                    saved.MoveItem("long_blade",Storage.Gear,2,3))
+                    throw new System.Exception("Inventory reload or dual weapon dice failed");
                 var island = new MapGenerator();
                 island.GenerateIsland();
                 var visitor = new PlayerProgress { Credit = 10 };
@@ -87,6 +105,8 @@ namespace Mumei.EditorTools
                 int islands = 0;
                 Sprite heldFace = null;
                 bool rerolled = false;
+                int routeGoal = -1;
+                bool travelled = false;
                 for (int step = 0; step < 1800 && !failed; step++)
                 {
                     yield return null;
@@ -132,6 +152,7 @@ namespace Mumei.EditorTools
                     }
                     if (System.Environment.GetEnvironmentVariable("MUMEI_PREVIEW") == "1")
                     {
+                        if (Find("卷宗 1")) Capture("Slots");
                         if (Find("擲骰 ×")) Capture("Battle" + islands);
                         if (Find("返回地圖")) Capture("Wardrobe");
                         if (Find("行囊")) Capture("Map" + islands);
@@ -143,9 +164,13 @@ namespace Mumei.EditorTools
                     if (Find("返回地圖"))
                     {
                         var data = new PointerEventData(EventSystem.current);
-                        var src = GameObject.Find("Cell6");
+                        var src = GameObject.Find("Item_medic");
+                        data.position = RectTransformUtility.WorldToScreenPoint(null,src.transform.position) + new Vector2(-5,5);
                         ExecuteEvents.Execute(src,data,ExecuteEvents.beginDragHandler);
-                        ExecuteEvents.Execute(GameObject.Find("Cell2"),data,ExecuteEvents.dropHandler);
+                        var dst = GameObject.Find("Gear_1_3");
+                        data.position = RectTransformUtility.WorldToScreenPoint(null,dst.transform.position);
+                        ExecuteEvents.Execute(src,data,ExecuteEvents.dragHandler);
+                        ExecuteEvents.Execute(dst,data,ExecuteEvents.dropHandler);
                         ExecuteEvents.Execute(src,data,ExecuteEvents.endDragHandler);
                         equipped = true;
                         yield return null;
@@ -155,9 +180,38 @@ namespace Mumei.EditorTools
                     if (Find("行囊"))
                     {
                         if (!equipped) { Find("行囊").onClick.Invoke(); continue; }
-                        if (!reloaded) { reloaded = true; Find("第 ").onClick.Invoke(); continue; }
+                        if (!reloaded)
+                        {
+                            reloaded = true;
+                            Find("第 ").onClick.Invoke();
+                            var fixture = JsonUtility.FromJson<GameBootstrap.Checkpoint>(PlayerPrefs.GetString("mumei.test.1"));
+                            var distances = fixture.map.StepsTo(fixture.node);
+                            routeGoal = fixture.map.Nodes.First(n => distances[n.Id] == 2).Id;
+                            foreach (int id in fixture.map.Nodes[fixture.node].NextIds)
+                                if (fixture.map.Nodes[id].NextIds.Contains(routeGoal)) fixture.map.Nodes[id].Cleared = true;
+                            fixture.map.Nodes[routeGoal].Cleared = true;
+                            PlayerPrefs.SetString("mumei.test.1",JsonUtility.ToJson(fixture));
+                            continue;
+                        }
                         if (Find($"第 {islands+1} 區")) islands++;
-                        var nodes = buttons.Where(b => b.name != "Btn_行囊" && !b.name.StartsWith("Btn_第 ")).ToList();
+                        if (!travelled)
+                        {
+                            var checkpoint = JsonUtility.FromJson<GameBootstrap.Checkpoint>(PlayerPrefs.GetString("mumei.test.1"));
+                            if (checkpoint.map.Day == 0)
+                            {
+                                GameObject.Find("MapScale").GetComponent<Button>().onClick.Invoke();
+                                yield return null;
+                                if (System.Environment.GetEnvironmentVariable("MUMEI_PREVIEW") == "1") Capture("Overview");
+                                GameObject.Find("Destination_"+routeGoal).GetComponent<Button>().onClick.Invoke();
+                                continue;
+                            }
+                            if (checkpoint.node != routeGoal || checkpoint.map.Day != 2 || checkpoint.player.Turns != 2)
+                                throw new System.Exception("Automatic route did not advance one turn per stop");
+                            travelled = true;
+                            GameObject.Find("MapScale").GetComponent<Button>().onClick.Invoke();
+                            continue;
+                        }
+                        var nodes = buttons.Where(b => b.name.StartsWith("Btn_") && b.name != "Btn_行囊" && !b.name.StartsWith("Btn_第 ")).ToList();
                         var next = Find("魔王") ?? Find("世界頭目") ?? Find("殘跡") ?? Find("篝火") ?? Find("·") ?? nodes.FirstOrDefault();
                         if (next) { next.onClick.Invoke(); continue; }
                     }

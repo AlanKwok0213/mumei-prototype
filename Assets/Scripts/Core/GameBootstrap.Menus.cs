@@ -103,19 +103,27 @@ namespace Mumei
                 part.raycastTarget = false;
                 return part;
             }
-            float chest = jp ? 133 : eu ? 142 : 137;
-            if (player.Armor?.IsArmor == true) Piece("worn_mail",chest,137,93,88);
-            if (player.Helmet?.IsHelmet == true) Piece("worn_helm",jp ? 145 : 151,43,75,76);
+            float chest = 138;
+            if (player.Armor?.IsArmor == true) Piece("worn_mail",chest,137,121,104);
+            if (player.Helmet?.IsHelmet == true) Piece("worn_helm",153,46,94,92);
             if (player.HasJob) Piece("worn_"+player.Job.Id,chest-21,197,35,35);
             if (player.HasWeapon)
             {
                 string id = player.Weapon.Id=="starter_japanese" ? "wooden_blade" : player.Weapon.Id;
                 float length = id=="starter_chinese" ? 225 : id=="starter_european" ? 139 : 183;
-                var weapon = Piece("held_"+id,jp ? 187 : eu ? 198 : 194,235,length*.2f,length);
+                var weapon = Piece("held_"+id,207,250,length*.2f,length);
                 weapon.rectTransform.pivot = new Vector2(.5f,.85f);
                 weapon.rectTransform.localRotation = Quaternion.Euler(0,0,jp ? 29 : eu ? 34 : 22);
             }
-            if (player.HasShield) Piece("worn_round_shield",jp ? 78 : eu ? 89 : 92,221,111,115);
+            if (player.HasShield) Piece("worn_round_shield",70,246,111,115);
+            else if (player.HasSecondWeapon)
+            {
+                var id = player.SecondWeapon.Id;
+                var offhand = Piece("offhand",70,250,32,160);
+                offhand.sprite = LoadSprite("held_"+(id=="starter_japanese" ? "wooden_blade" : id));
+                offhand.rectTransform.pivot = new Vector2(.5f,.85f);
+                offhand.rectTransform.localRotation = Quaternion.Euler(0,0,-24);
+            }
         }
 
         void Settings()

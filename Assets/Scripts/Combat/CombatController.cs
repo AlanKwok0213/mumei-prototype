@@ -76,11 +76,16 @@ namespace Mumei
         {
             if (Phase != CombatPhase.PlayerRoll) return;
             Player.ResetBlock();
-            Dice.WeaponFace = Progress.HasWeapon ? Progress.Weapon.UpgradeFace : (DieFace?)null;
+            Player.DefensePower = 2 + Progress.ArmorBlock;
+            Dice.SetFaces(Progress.BuildDieFaces());
+            Dice.WeaponFaces.Clear();
+            if (Progress.HasWeapon) Dice.WeaponFaces.Add(Progress.Weapon.UpgradeFace);
+            if (Progress.HasSecondWeapon) Dice.WeaponFaces.Add(Progress.SecondWeapon.UpgradeFace);
             Dice.TradeFace = Progress.HasJob ? Progress.Job.UpgradeFace : (DieFace?)null;
+            Dice.RerollGranted = Progress.HasWeapon || Progress.HasJob;
             var roll = Dice.Roll(Progress.DiceCount);
             Phase = CombatPhase.PlayerAssign;
-            AppendLog("擲骰：" + DescribeRoll(roll) + "（可重擲一次）");
+            AppendLog("擲骰：" + DescribeRoll(roll) + (Dice.RerollGranted ? "（可重擲一次）" : "（無重擲）"));
         }
 
         public bool TryReroll()
@@ -165,7 +170,7 @@ namespace Mumei
         void ResolveFace(FighterActor self, FighterActor other, DieFace face, bool isPlayer,
             BodyPart target = BodyPart.Torso, bool combo = false)
         {
-            int weaponBonus = isPlayer && Progress.HasWeapon ? Progress.Weapon.AttackBonus : 0;
+            int weaponBonus = isPlayer ? Progress.WeaponBonus : 0;
             switch (face)
             {
                 case DieFace.Attack:

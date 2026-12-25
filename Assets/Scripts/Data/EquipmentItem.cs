@@ -22,6 +22,8 @@ namespace Mumei
         public bool IsJob;
         public bool IsHelmet;
         public bool IsArmor;
+        public int Width => IsWeapon ? 3 : IsHelmet ? 1 : 2;
+        public int Height => IsWeapon || IsHelmet ? 1 : 2;
 
         public static EquipmentItem Armor(bool helmet) => new EquipmentItem
         {
