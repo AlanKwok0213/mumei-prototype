@@ -41,14 +41,25 @@ namespace Mumei
         Image _bgImage;
         readonly List<GameObject> _temp = new List<GameObject>();
 
-        // Combat view
-        readonly Dictionary<int, RectTransform> _laneSlots = new Dictionary<int, RectTransform>();
+        // Combat view (Unicorn Overlord direct left-vs-right foreground face-off — no 5-lane tiles)
         Image _playerImg;
         Image _enemyImg;
+        HumanoidPaperDollRig _playerRig;
+        HumanoidPaperDollRig _enemyRig;
+        Image _playerShadow;
+        Image _enemyShadow;
+        float _playerRigScale = 1.24f;
+        float _enemyRigScale = 1.24f;
         Image _heldWeapon;
         Image _heldShield;
         Text _playerHpText;
         Text _enemyHpText;
+        Text _playerBlockText;
+        Text _enemyBlockText;
+        Image _playerHpFill;
+        Image _enemyHpFill;
+        public PlayerProgress Progress => _progress;
+        public CombatController Combat => _combat;
 
         void Awake()
         {
@@ -70,11 +81,10 @@ namespace Mumei
 
         void Update()
         {
-            if (_phase == GamePhase.Combat && !animating)
+            if (_phase == GamePhase.Combat && !animating && _combat.Player != null && _combat.Enemy != null)
             {
-                float breath = Mathf.Sin(Time.time * 3f) * 3f;
-                _playerImg.rectTransform.anchoredPosition = FighterPoint(_combat.Player) + Vector2.up*breath*.35f;
-                _enemyImg.rectTransform.anchoredPosition = FighterPoint(_combat.Enemy) - Vector2.up*breath*.35f;
+                if (_playerRig != null) _playerRig.Root.anchoredPosition = FighterPoint(_combat.Player);
+                if (_enemyRig != null) _enemyRig.Root.anchoredPosition = FighterPoint(_combat.Enemy);
             }
             if (_toastTimer > 0f)
             {
@@ -355,25 +365,10 @@ namespace Mumei
         void StartRun()
         {
             _progress = new PlayerProgress();
-            _progress.HeroNameZh = "無銘";
-            originIndex = crest = 0;
+            _progress.HeroNameZh = "無銘監犯";
+            _progress.Weapon = EquipmentItem.Fist();
+            crest = 0;
             Identity();
-        }
-
-        void Appearance(string origin, string weapon)
-        {
-            _progress.Portrait = "ashen_" + origin;
-            var item = EquipmentItem.WoodenBlade();
-            item.Id = "starter_" + origin;
-            item.NameZh = weapon;
-            if (origin == "european") item.UpgradeFace = DieFace.Defense;
-            if (origin == "chinese") item.UpgradeFace = DieFace.Move;
-            item.DescriptionZh = "故鄉帶來的" + weapon;
-            _progress.Inventory.Clear();
-            _progress.Equip(item);
-            _progress.Inventory.Add(EquipmentItem.Trade(true));
-            _progress.Inventory.Add(EquipmentItem.Trade(false));
-            Look();
         }
 
         void Depart(string banner)
@@ -396,14 +391,22 @@ namespace Mumei
         void ShowBag()
         {
             ClearTemp(_mapRoot);
-            Frame(CreateImage(_mapRoot,"BagPanel",Vector2.zero,new Vector2(1230,640)),"slate");
-            Portrait(_progress,90,153,188);
-            CreateText(_mapRoot,"BagTitle",26,TextAnchor.MiddleCenter,new Vector2(-460,260),new Vector2(300,56),_progress.HeroNameZh);
+            var bagBg = CreateImage(_mapRoot, "BagPanel", Vector2.zero, new Vector2(1230, 640));
+            OrnatePanel(bagBg, "leather");
+            var bagShadow = CreateImage(_mapRoot, "BagShadow", new Vector2(-460, -118), new Vector2(186, 40));
+            bagShadow.sprite = LoadUiSprite("ui_contact_shadow");
+            bagShadow.raycastTarget = false;
+            var bagRig = HumanoidPaperDollRig.Create(_mapRoot, "BagRig", new Vector2(-460, -118), 1.04f);
+            bagRig.IsCombatStance = false;
+            bagRig.ApplyPlayer(_progress);
+            CreateText(_mapRoot, "BagTitle", 24, TextAnchor.MiddleCenter, new Vector2(-460, 266), new Vector2(300, 48), _progress.HeroNameZh).color = GoldText;
             int block = _progress.ArmorBlock + (_progress.HasShield ? _progress.Shield.DefenseBonus : 0);
-            CreateText(_mapRoot,"Stats",18,TextAnchor.MiddleCenter,new Vector2(-460,-168),new Vector2(300,48),
-                $"攻擊 +{_progress.WeaponBonus}　格擋 +{block}　骰 × {_progress.DiceCount}");
-            DrawInventory(_mapRoot,false);
-            CreateButton(_mapRoot,"返回地圖",new Vector2(-460,-247),new Vector2(210,52),ShowMap);
+            string style = _progress.IsUnarmed ? "空手拳擊" : _progress.Weapon.NameZh;
+            CreateText(_mapRoot, "Stats", 16, TextAnchor.MiddleCenter, new Vector2(-460, -168), new Vector2(320, 48),
+                $"{style} · 攻+{_progress.WeaponBonus} 擋+{block} 骰×{_progress.DiceCount}").color = CreamText;
+            DrawInventory(_mapRoot, false);
+            var backMap = CreateButton(_mapRoot, "返回地圖", new Vector2(-460, -247), new Vector2(210, 52), ShowMap);
+            OrnateButton(backMap.image, "iron");
         }
 
         void ShowMap()
@@ -797,8 +800,8 @@ namespace Mumei
 
         void DoChest(MapNode n)
         {
-            var loot = EquipmentCatalog.RandomLoot(_progress.NodesCleared > 3);
-            _progress.Equip(loot);
+            var loot = EquipmentCatalog.RandomChestLoot(_progress.NodesCleared > 3);
+            _progress.AddToPack(loot, !loot.IsConsumable);
             Toast("寶箱：" + loot.NameZh + " — " + loot.DescriptionZh);
             _logText.text = "打開寶箱，得到【" + loot.NameZh + "】\n" + loot.DescriptionZh;
             CompleteNode(n);
@@ -936,6 +939,36 @@ namespace Mumei
         #region Combat
         string RegionName => _progress.CurrentAct == 1 ? "壹 · 灰林渡口" : _progress.CurrentAct == 2 ? "貳 · 寒鐘城" : "叁 · 熔火王庭";
 
+        // Unicorn Overlord foreground left-vs-right face-off (NO ground circles, NO 5-lane tiles)
+        static readonly Vector2 PlayerSpot = new Vector2(-205f, -104f);
+        static readonly Vector2 EnemySpot = new Vector2(205f, -104f);
+
+        static readonly string[] StageNames =
+        {
+            "stage_01_ashwood_ferry", "stage_08_plains_road", "stage_06_ruined_chapel",
+            "stage_10_swamp_marsh", "stage_15_war_camp",
+            "stage_02_coldbell_keep", "stage_07_harbor_dock", "stage_04_city_street",
+            "stage_05_sewer", "stage_11_castle_ramparts",
+            "stage_03_molten_court", "stage_09_desert_canyon", "stage_14_cliff_bridge",
+            "stage_13_colosseum", "stage_12_throne_hall"
+        };
+
+        Sprite LoadBattleStageSprite(bool elite, bool boss)
+        {
+            int actBase = Mathf.Clamp(_progress.CurrentAct - 1, 0, 2) * 5;
+            int node = _currentNodeId < 0 ? 0 : _currentNodeId;
+            int offset = boss ? 4 : elite ? 2 : Mathf.Abs(node) % 3;
+            string stageKey = StageNames[Mathf.Clamp(actBase + offset, 0, StageNames.Length - 1)];
+            var sp = Resources.Load<Sprite>("Sprites/Stages/" + stageKey);
+            if (sp == null)
+            {
+                var tex = Resources.Load<Texture2D>("Sprites/Stages/" + stageKey);
+                if (tex != null) sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            }
+            if (sp != null) return sp;
+            return LoadSprite("stage_" + Mathf.Clamp(_progress.CurrentAct, 1, 3));
+        }
+
         void StartCombat(bool elite, bool boss, string bg)
         {
             SetDefaultHudVisible(false);
@@ -944,138 +977,319 @@ namespace Mumei
             ClearTemp(_eventRoot);
             ClearTemp(_combatRoot);
             ClearTemp(_diceRoot);
-            var stage = CreateImage(_combatRoot,"Stage",new Vector2(0,180),new Vector2(1280,360));
-            stage.sprite = LoadSprite("stage_"+_progress.CurrentAct);
-            Frame(CreateImage(_combatRoot,"WarTable",new Vector2(0,-180),new Vector2(1280,360)),"slate");
+
+            // 1. Full ~80% Painted Oil-Canvas Battle Stage (y: +360 down to -212, height 576)
+            var stage = CreateImage(_combatRoot, "Stage", new Vector2(0, 72), new Vector2(1280, 576));
+            stage.sprite = LoadBattleStageSprite(elite, boss);
+            // Subtle top sky & bottom road vignettes so slim gold filigree HP bars & foreground feet pop cleanly
+            var topShade = CreateImage(_combatRoot, "TopShade", new Vector2(0, 314), new Vector2(1280, 96));
+            topShade.color = new Color(.04f, .04f, .06f, .44f);
+            topShade.raycastTarget = false;
+            var groundShade = CreateImage(_combatRoot, "GroundShade", new Vector2(0, -172), new Vector2(1280, 92));
+            groundShade.color = new Color(.04f, .03f, .03f, .34f);
+            groundShade.raycastTarget = false;
+
+            // 2. Compact (~20% height) Ornate Dark-Stone & Double-Gold Bottom Command Dock (y: -210 down to -360)
+            var dock = CreateImage(_combatRoot, "WarTable", new Vector2(0, -284), new Vector2(1280, 154));
+            var dockSp = LoadUiSprite("ui_command_dock");
+            if (dockSp != null) { dock.sprite = dockSp; dock.color = Color.white; }
+            else { dock.color = new Color(.07f, .08f, .11f, .97f); }
+
             _titleText.text = boss ? "頭目戰" : elite ? "精銳戰" : "戰鬥";
 
-            // Lane slots visual
-            for (int i = 0; i < ActionResolver.LaneSize; i++)
-            {
-                var slot = CreateImage(_combatRoot, "Slot" + i, new Vector2(-320 + i * 160, 27), new Vector2(150, 25));
-                slot.sprite = LoadSprite("footshade");
-                _laneSlots[i] = slot.rectTransform;
-            }
+            // 3. Soft Grounded Contact Shadows under Foreground Fighters (NO ground circles!)
+            var shadowSp = LoadUiSprite("ui_contact_shadow");
+            _playerShadow = CreateImage(_combatRoot, "PlayerShadow", PlayerSpot + new Vector2(0, 4), new Vector2(224, 46));
+            if (shadowSp != null) _playerShadow.sprite = shadowSp;
+            else _playerShadow.color = new Color(0, 0, 0, .42f);
+            _playerShadow.raycastTarget = false;
 
-            _playerImg = CreateImage(_combatRoot, "Player", Vector2.zero, new Vector2(140, 218));
-            _enemyImg = CreateImage(_combatRoot, "Enemy", Vector2.zero, new Vector2(155, 218));
-            foreach (int x in new[]{-400,400})
-                Frame(CreateImage(_combatRoot,"Vitals",new Vector2(x,286),new Vector2(448,68)),"slate");
-            _playerHpText = CreateText(_combatRoot, "PHP", 20, TextAnchor.MiddleCenter, new Vector2(-400, 290), new Vector2(440, 50), "");
-            _enemyHpText = CreateText(_combatRoot, "EHP", 20, TextAnchor.MiddleCenter, new Vector2(400, 290), new Vector2(440, 50), "");
+            _enemyShadow = CreateImage(_combatRoot, "EnemyShadow", EnemySpot + new Vector2(0, 4), new Vector2(boss ? 248 : 224, 46));
+            if (shadowSp != null) _enemyShadow.sprite = shadowSp;
+            else _enemyShadow.color = new Color(0, 0, 0, .42f);
+            _enemyShadow.raycastTarget = false;
 
+            // 4. Shared Humanoid 2D Skeletal Paper-Doll Rigs (Large Foreground ~60% Stage Height, Combat Stance!)
             _combat.OnCombatEnded = null;
+            _combat.OnGearStripped = null;
             _combat.StartCombat(_progress, elite, boss, LoadSprite);
+
             if (fightingHero)
             {
                 _combat.Enemy.NameZh = "誓劍勇者";
-                _combat.Enemy.IdleSprite = LoadSprite("champion");
                 _combat.Enemy.AttackPower = 6;
+                _combat.SetupEnemyLoadout("hero");
             }
             else if (fightingMerchant)
             {
                 _combat.Enemy.NameZh = "流浪商人";
-                _combat.Enemy.IdleSprite = LoadSprite("trader");
+                _combat.SetupEnemyLoadout("merchant");
             }
             else if (boss)
             {
                 bool final = _progress.CurrentAct == 3;
                 _combat.Enemy.NameZh = final ? "魔王・吞兵王" : _progress.CurrentAct == 2 ? "葬鐘守將" : "灰林獵首";
-                _enemyImg.rectTransform.sizeDelta = new Vector2(182,240);
+                _combat.SetupEnemyLoadout("boss");
             }
             else
             {
-                _combat.Enemy.NameZh = elite ? (_progress.CurrentAct == 1 ? "林地鐵衛" : _progress.CurrentAct == 2 ? "守鐘騎士" : "王庭禁衛")
+                _combat.Enemy.NameZh = elite
+                    ? (_progress.CurrentAct == 1 ? "林地鐵衛" : _progress.CurrentAct == 2 ? "守鐘騎士" : "王庭禁衛")
                     : (_progress.CurrentAct == 1 ? "灰林野盜" : _progress.CurrentAct == 2 ? "霜港逃兵" : "燼土掠奪者");
-                _combat.Enemy.IdleSprite = LoadSprite(elite ? "sentinel" : "raider_"+_progress.CurrentAct);
+                _combat.SetupEnemyLoadout(elite ? "sentinel" : "bandit");
             }
-            _playerImg.preserveAspect = true;
-            if (_progress.AshHood) _playerImg.color = new Color(.72f,.77f,.84f);
-            _playerImg.sprite = LoadSprite(_progress.Portrait.Replace("char_v16_","ashen_"));
-            Dress(_playerImg,_progress);
+
+            _playerRigScale = 1.08f;
+            _enemyRigScale = boss ? 1.18f : 1.08f;
+            _playerRig = HumanoidPaperDollRig.Create(_combatRoot, "PlayerRig", PlayerSpot, _playerRigScale);
+            _playerRig.IsCombatStance = true;
+            _enemyRig = HumanoidPaperDollRig.Create(_combatRoot, "EnemyRig", EnemySpot, _enemyRigScale);
+            _enemyRig.IsCombatStance = true;
+            _playerImg = null;
+            _enemyImg = null;
             _heldWeapon = null;
             _heldShield = null;
-            foreach (Image piece in _playerImg.GetComponentsInChildren<Image>())
+
+            _combat.OnGearStripped = (actor, part, item) =>
             {
-                if (piece.name.StartsWith("held_")) _heldWeapon = piece;
-                if (piece.name == "worn_round_shield") _heldShield = piece;
-            }
-            if (_combat.Enemy.IdleSprite != null) _enemyImg.sprite = _combat.Enemy.IdleSprite;
-            _playerImg.preserveAspect = true;
-            _enemyImg.preserveAspect = true;
+                if (_enemyRig != null && !actor.IsPlayer)
+                {
+                    _enemyRig.ApplyEnemy(actor);
+                    _enemyRig.PlayAnim(RigAnimState.Sever_Disarm, 0.55f);
+                }
+                Toast("擊落裝備：【" + item.NameZh + "】已入戰利品池！");
+            };
+
+            // 5. Ultra-Slim Gothic Filigree Top HP Bars (NO heavy dark rectangular boxes!)
+            BuildTopHpBar(true, -326, 326);
+            BuildTopHpBar(false, 326, 326);
+
             RefreshCombatView();
             BuildDiceButtons();
         }
 
-        void RefreshCombatView()
+        void BuildTopHpBar(bool isPlayer, float x, float y)
         {
-            if (_combat.Player == null) return;
-            _playerImg.rectTransform.anchoredPosition = FighterPoint(_combat.Player);
-            _enemyImg.rectTransform.anchoredPosition = FighterPoint(_combat.Enemy);
-            if (_heldWeapon) _heldWeapon.enabled = _progress.HasWeapon;
-            if (_heldShield) _heldShield.enabled = _progress.HasShield;
-            void Health(Text label,FighterActor actor)
+            // Dark recessed track behind the ornate gothic frame
+            var root = CreateImage(_combatRoot, isPlayer ? "PlayerHpRoot" : "EnemyHpRoot", new Vector2(x, y), new Vector2(512, 42));
+            root.color = Color.clear;
+            root.raycastTarget = false;
+
+            var track = CreateImage(root.transform, "Track", new Vector2(isPlayer ? 20f : -20f, 0f), new Vector2(350, 30));
+            track.color = new Color(.06f, .07f, .09f, .95f);
+            track.raycastTarget = false;
+
+            var fill = CreateImage(track.transform, "Fill", new Vector2(isPlayer ? -173 : 173, 0), new Vector2(346, 26));
+            fill.rectTransform.pivot = new Vector2(isPlayer ? 0f : 1f, 0.5f);
+            var fillSp = LoadUiSprite(isPlayer ? "ui_hp_fill_player" : "ui_hp_fill_enemy");
+            if (fillSp != null) { fill.sprite = fillSp; fill.color = Color.white; }
+            else fill.color = isPlayer ? new Color(.34f, .74f, .42f, 1f) : new Color(.78f, .18f, .16f, 1f);
+            fill.raycastTarget = false;
+
+            // Slim gothic wrought-iron & antique-gold filigree bar frame overlaid cleanly on top
+            var frame = CreateImage(root.transform, "OrnateFrame", Vector2.zero, new Vector2(540, 152));
+            var frameSp = LoadUiSprite("ui_hp_frame_ornate");
+            if (frameSp != null)
             {
-                var bar = label.transform.Find("Health");
-                if (bar == null)
-                {
-                    var fill = CreateImage(label.transform,"Health",new Vector2(-204,-20),new Vector2(408,5));
-                    fill.color = actor.IsPlayer ? new Color(.91f,.72f,.38f) : new Color(.91f,.37f,.27f);
-                    fill.rectTransform.pivot = new Vector2(0,.5f);
-                    bar = fill.transform;
-                }
-                bar.localScale = new Vector3((float)actor.Hp/actor.MaxHp,1,1);
+                frame.sprite = frameSp;
+                frame.type = Image.Type.Simple;
+                frame.preserveAspect = true;
+                frame.color = Color.white;
+                if (!isPlayer) frame.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
             }
-            Health(_playerHpText,_combat.Player);
-            Health(_enemyHpText,_combat.Enemy);
-            _playerHpText.text = _combat.Player.NameZh + " HP " + _combat.Player.Hp + "/" + _combat.Player.MaxHp +
-                                 "  擋" + _combat.Player.Block + "  向" + (_combat.Player.Facing == Facing.Right ? "→" : "←");
-            _enemyHpText.text = _combat.Enemy.NameZh + " HP " + _combat.Enemy.Hp + "/" + _combat.Enemy.MaxHp +
-                                "  擋" + _combat.Enemy.Block + "  向" + (_combat.Enemy.Facing == Facing.Right ? "→" : "←");
-            _logText.text = _combat.LogZh;
-            // flip sprite by facing
-            _playerImg.rectTransform.localScale = new Vector3(_combat.Player.Facing == Facing.Right ? 1 : -1, 1, 1);
-            _enemyImg.rectTransform.localScale = new Vector3(_combat.Enemy.Facing == Facing.Right ? 1 : -1, 1, 1);
+            else frame.color = new Color(.74f, .58f, .28f, .9f);
+            frame.raycastTarget = false;
+
+            // Clean crisp nameplate & HP text directly underneath the slim bar
+            var txt = CreateText(root.transform, isPlayer ? "PHP" : "EHP", 17,
+                isPlayer ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight,
+                new Vector2(isPlayer ? -14 : 14, -88), new Vector2(400, 26), "");
+            txt.color = new Color(.97f, .92f, .80f);
+            txt.raycastTarget = false;
+
+            // 3D Metallic Heater Shield Block Badge (replacing plain "擋0" text!)
+            float shieldX = isPlayer ? 214f : -214f;
+            var shBadge = CreateImage(root.transform, "ShieldBadge", new Vector2(shieldX, -88), new Vector2(34, 38));
+            var shSp = LoadUiSprite("ui_icon_shield");
+            if (shSp != null) { shBadge.sprite = shSp; shBadge.preserveAspect = true; shBadge.color = Color.white; }
+            else shBadge.color = new Color(.45f, .50f, .58f, 1f);
+            shBadge.raycastTarget = false;
+            var shTxt = CreateText(shBadge.transform, "BlockVal", 15, TextAnchor.MiddleCenter, new Vector2(0, -1), new Vector2(30, 24), "0");
+            shTxt.color = Color.white;
+            shTxt.fontStyle = FontStyle.Bold;
+            shTxt.raycastTarget = false;
+
+            if (isPlayer)
+            {
+                _playerHpText = txt;
+                _playerHpFill = fill;
+                _playerBlockText = shTxt;
+            }
+            else
+            {
+                _enemyHpText = txt;
+                _enemyHpFill = fill;
+                _enemyBlockText = shTxt;
+            }
         }
 
-        Vector2 FighterPoint(FighterActor f)
+        void RefreshCombatView()
         {
-            var image = f.IsPlayer ? _playerImg : _enemyImg;
-            return new Vector2(-320 + f.Position * 160, 24 + image.rectTransform.sizeDelta.y*.5f);
+            if (_combat.Player == null || _combat.Enemy == null) return;
+            _combat.SyncPlayerEquipment();
+
+            if (_playerRig != null)
+            {
+                _playerRig.IsCombatStance = true;
+                _playerRig.ApplyPlayer(_progress);
+                _playerRig.Root.anchoredPosition = PlayerSpot;
+                _playerRig.SetFacing(Facing.Right, _playerRigScale);
+                bool sevArm = (_progress.MissingLimbs & (1 << (int)BodyPart.RightArm)) != 0;
+                bool sevLeg = (_progress.MissingLimbs & (1 << (int)BodyPart.Legs)) != 0;
+                bool pMissing = sevArm || sevLeg;
+                bool hasTunic = _progress.Underclothes != null;
+                bool hasArmor = _progress.Armor != null;
+                bool hasBoots = _progress.Boots != null && !sevLeg;
+                bool hasHelm = _progress.Helmet != null;
+                bool hasShield = _progress.HasShield;
+                bool hasWeapon = _progress.HasWeapon && !sevArm;
+                int gearBits = (hasTunic ? 1 : 0) + (hasArmor ? 1 : 0) + (hasBoots ? 1 : 0) + (hasHelm ? 1 : 0) + (hasShield ? 1 : 0) + (hasWeapon ? 1 : 0);
+                string pPaint = pMissing ? "paint_prisoner_severed_v2" : "paint_prisoner";
+                // Single-piece geared full paints keep Unicorn-Overlord pose consistency when overlays would double-body.
+                if (!pMissing && gearBits == 1)
+                {
+                    if (hasTunic) pPaint = "paint_prisoner_tunic";
+                    else if (hasWeapon) pPaint = "paint_prisoner_weapon";
+                    else if (hasShield) pPaint = "paint_prisoner_shield";
+                }
+                _playerRig.SetPaintedCombat(pPaint);
+                var layers = new System.Collections.Generic.List<string>();
+                if (_progress.ShadowMask) layers.Add("overlay_shadow_mask");
+                if (pPaint == "paint_prisoner" || pPaint == "paint_prisoner_severed_v2")
+                {
+                    if (hasTunic) layers.Add("outfit_tunic");
+                    if (hasArmor) layers.Add("outfit_armor");
+                    if (hasBoots) layers.Add("outfit_boots");
+                    if (hasHelm) layers.Add("outfit_helm");
+                    if (hasShield) layers.Add("outfit_shield");
+                    if (hasWeapon) layers.Add("outfit_weapon");
+                }
+                else if (hasArmor || hasBoots || hasHelm)
+                {
+                    if (hasArmor) layers.Add("outfit_armor");
+                    if (hasBoots) layers.Add("outfit_boots");
+                    if (hasHelm) layers.Add("outfit_helm");
+                }
+                _playerRig.SetPaintedOverlays(layers.ToArray());
+            }
+            if (_enemyRig != null)
+            {
+                _enemyRig.IsCombatStance = true;
+                _enemyRig.ApplyEnemy(_combat.Enemy);
+                _enemyRig.Root.anchoredPosition = EnemySpot;
+                _enemyRig.SetFacing(Facing.Left, _enemyRigScale);
+                string preset = string.IsNullOrEmpty(_combat.Enemy.RigPreset) ? "bandit" : _combat.Enemy.RigPreset;
+                if (preset == "bandit")
+                {
+                    bool stripped = !_combat.Enemy.HasActiveWeapon || _combat.Enemy.EquipHelmet == null;
+                    _enemyRig.SetPaintedCombat(stripped ? "paint_bandit_disarmed" : "paint_bandit");
+                }
+                else if (preset == "sentinel") _enemyRig.SetPaintedCombat("paint_sentinel");
+                else if (preset == "boss") _enemyRig.SetPaintedCombat("paint_boss");
+                else if (preset == "merchant") _enemyRig.SetPaintedCombat("paint_merchant");
+                else if (preset == "hero") _enemyRig.SetPaintedCombat("paint_enemy_hero");
+                else _enemyRig.SetPaintedCombat("paint_bandit");
+            }
+
+            if (_playerHpFill != null)
+                _playerHpFill.rectTransform.localScale = new Vector3(Mathf.Clamp01((float)_combat.Player.Hp / Mathf.Max(1, _combat.Player.MaxHp)), 1, 1);
+            if (_enemyHpFill != null)
+                _enemyHpFill.rectTransform.localScale = new Vector3(Mathf.Clamp01((float)_combat.Enemy.Hp / Mathf.Max(1, _combat.Enemy.MaxHp)), 1, 1);
+
+            string pStyle = _progress.IsUnarmed ? "拳" : _progress.Weapon.NameZh;
+            string eStyle = _combat.Enemy.HasActiveWeapon ? _combat.Enemy.EquipWeapon.NameZh : "空手拳";
+            string pFocus = _combat.Player.FocusBonus > 0 ? $" · 蓄+{_combat.Player.FocusBonus}" : "";
+            _playerHpText.text = $"{_combat.Player.NameZh} [{pStyle}]  HP {_combat.Player.Hp}/{_combat.Player.MaxHp}{pFocus}";
+            _enemyHpText.text = $"HP {_combat.Enemy.Hp}/{_combat.Enemy.MaxHp}  [{eStyle}] {_combat.Enemy.NameZh}";
+            if (_playerBlockText != null) _playerBlockText.text = _combat.Player.Block.ToString();
+            if (_enemyBlockText != null) _enemyBlockText.text = _combat.Enemy.Block.ToString();
+            _logText.text = _combat.LogZh;
         }
+
+        Vector2 FighterPoint(FighterActor f) => f.IsPlayer ? PlayerSpot : EnemySpot;
 
         static readonly string[] DieIcons = { "attack", "defense", "heal", "move", "turn", "blank", "heavy" };
 
         void DrawBody(FighterActor actor, float x, bool targeting = false, bool combo = false)
         {
-            void Part(BodyPart part, float dx, float y, float width, float height)
+            // Unified-canvas slender copperplate anatomical figure (140x240) from preview_04_limb_severing_v3:
+            // All parts share exact coordinates -> ZERO neck gap, ZERO shoulder/hip gap!
+            float figW = targeting ? 210f : 78f;
+            float figH = targeting ? 360f : 134f;
+            float centerY = targeting ? -2f : 66f;
+
+            void RenderPart(BodyPart part)
             {
                 int wounds = actor.Wounds[(int)part];
-                var pos = new Vector2(x + dx, y);
-                var size = new Vector2(width, height);
-                Image image;
-                if (targeting)
-                    image = CreateButton(_diceRoot, FighterActor.Accuracy(part) + "%", pos, size,
-                        () => ResolveRound(part, combo)).image;
-                else
-                    image = CreateImage(_diceRoot, part.ToString(), pos, size);
-                image.sprite = LoadSprite("injury_" + part);
-                if (actor.Missing(part))
+                bool severed = actor.Missing(part);
+                var pos = new Vector2(x, centerY);
+                var size = new Vector2(figW, figH);
+
+                // Single-side arm severing: omit ONLY that arm + show crisp diagonal crimson cut at shoulder
+                if (severed && (part == BodyPart.RightArm || part == BodyPart.LeftArm))
                 {
-                    image.color = Color.black;
-                    if (targeting) image.GetComponent<Button>().interactable = false;
+                    float sx = (part == BodyPart.RightArm ? -0.22f : 0.22f) * figW;
+                    float sy = 0.24f * figH;
+                    var slash = CreateImage(_diceRoot, "Sever_" + part, new Vector2(x + sx, centerY + sy),
+                        new Vector2(targeting ? 46f : 26f, targeting ? 22f : 13f));
+                    var sevSp = HumanoidPaperDollRig.LoadPartSprite("inj_sever_mark");
+                    if (sevSp != null) slash.sprite = sevSp;
+                    else slash.color = new Color(.90f, .16f, .14f, 1f);
+                    if (part == BodyPart.RightArm) slash.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+                    slash.raycastTarget = false;
                     return;
                 }
-                image.color = wounds == 0 ? new Color(.18f,.55f,.42f) :
-                    wounds == 1 ? new Color(.85f,.56f,.14f) : new Color(.73f,.18f,.14f);
+
+                // Single-side leg severing: keep intact right leg + left thigh above knee, omit ONLY left lower leg below knee!
+                string spriteKey = (severed && part == BodyPart.Legs) ? "inj_Legs_cut" : ("inj_" + part);
+                var image = CreateImage(_diceRoot, part.ToString(), pos, size);
+                var sp = HumanoidPaperDollRig.LoadPartSprite(spriteKey) ?? LoadSprite("injury_" + part);
+                image.sprite = sp;
+                image.preserveAspect = true;
+                image.raycastTarget = false;
+                // A severed leg keeps the remaining leg and thigh in bone tone; only the cut is crimson.
+                if (severed && part == BodyPart.Legs)
+                    image.color = new Color(.96f, .93f, .88f, 1f);
+                else
+                    image.color = wounds == 0 ? new Color(.96f, .93f, .88f, 1f) :
+                        wounds == 1 ? new Color(.96f, .64f, .20f, 1f) : new Color(.92f, .22f, .20f, 1f);
+
+                if (targeting)
+                {
+                    Vector2 hitOff = part == BodyPart.Head ? new Vector2(0, 0.38f * figH) :
+                        part == BodyPart.Torso ? new Vector2(0, 0.10f * figH) :
+                        part == BodyPart.RightArm ? new Vector2(-0.32f * figW, 0.12f * figH) :
+                        part == BodyPart.LeftArm ? new Vector2(0.32f * figW, 0.12f * figH) :
+                        new Vector2(0, -0.26f * figH);
+                    Vector2 hitSz = part == BodyPart.Head ? new Vector2(74, 62) :
+                        part == BodyPart.Torso ? new Vector2(82, 112) :
+                        part == BodyPart.Legs ? new Vector2(96, 128) : new Vector2(58, 120);
+                    var gear = actor.GearOnPart(part);
+                    string lbl = FighterActor.Accuracy(part) + "%" + (gear != null ? "\n" + gear.NameZh : "");
+                    var btn = CreateButton(_diceRoot, lbl, new Vector2(x, centerY) + hitOff, hitSz, () => ResolveRound(part, combo));
+                    btn.image.sprite = null;
+                    btn.image.color = new Color(0, 0, 0, 0.01f);
+                    var bt = btn.GetComponentInChildren<Text>();
+                    bt.fontSize = 13;
+                    bt.color = GoldText;
+                }
             }
-            float scale = targeting ? 1f : .43f;
-            float center = targeting ? 0 : 145;
-            Part(BodyPart.Head, 0, center + 111*scale, 62*scale, 54*scale);
-            Part(BodyPart.Torso, 0, center + 24*scale, 84*scale, 108*scale);
-            Part(BodyPart.RightArm, -78*scale, center + 17*scale, 62*scale, 106*scale);
-            Part(BodyPart.LeftArm, 78*scale, center + 17*scale, 62*scale, 106*scale);
-            Part(BodyPart.Legs, 0, center - 91*scale, 78*scale, 110*scale);
+
+            RenderPart(BodyPart.Legs);
+            RenderPart(BodyPart.Torso);
+            RenderPart(BodyPart.Head);
+            RenderPart(BodyPart.RightArm);
+            RenderPart(BodyPart.LeftArm);
         }
 
         void ResolveRound(BodyPart target, bool combo)
@@ -1087,55 +1301,90 @@ namespace Mumei
         {
             animating = true;
             ClearTemp(_diceRoot);
-            var a = _playerImg.rectTransform.anchoredPosition;
-            var b = _enemyImg.rectTransform.anchoredPosition;
+            var a = PlayerSpot;
+            var b = EnemySpot;
             int hp = _combat.Player.Hp, enemyHp = _combat.Enemy.Hp;
+            int enemyLimbsBefore = _combat.Enemy.MissingLimbs;
+            int playerLimbsBefore = _combat.Player.MissingLimbs;
             bool strike = _combat.NeedsTarget;
-            bool guard = _combat.PendingActions.Contains(DieFace.Defense);
+            bool heavy = _combat.PendingActions.Contains(DieFace.HeavyStrike);
+            bool guard = _combat.PendingActions.Contains(DieFace.Defense) || _combat.PendingActions.Contains(DieFace.Move);
+            bool playerUnarmed = _progress.IsUnarmed;
+
             _combat.ResolvePlayerActionsInOrder(target, combo);
+
             bool hit = enemyHp > _combat.Enemy.Hp;
             bool hurt = hp > _combat.Player.Hp;
+            bool enemySevered = _combat.Enemy.MissingLimbs != enemyLimbsBefore;
+            bool playerSevered = _combat.Player.MissingLimbs != playerLimbsBefore;
             if (hit || hurt) effects.PlayOneShot(impactSound);
-            var slash = hit ? CreateImage(_combatRoot,"Slash",b,new Vector2(190,190)) : null;
-            var tint = _playerImg.color;
-            var enemyTint = _enemyImg.color;
-            var rest = _heldWeapon ? _heldWeapon.rectTransform.localRotation : Quaternion.identity;
-            Text Damage(Vector2 pos,int loss)
+
+            // Trigger 2D skeletal combat animations (dash-in -> strike -> retreat-back)
+            if (_playerRig != null)
+            {
+                if (strike) _playerRig.PlayAnim(playerUnarmed ? RigAnimState.Punch : (heavy || combo ? RigAnimState.Heavy : RigAnimState.Attack), 0.50f);
+                else if (guard) _playerRig.PlayAnim(RigAnimState.Block, 0.48f);
+                else _playerRig.PlayAnim(RigAnimState.Move, 0.42f);
+            }
+            if (_enemyRig != null)
+            {
+                if (!_combat.Enemy.IsAlive) _enemyRig.PlayAnim(RigAnimState.Defeat, 0.6f);
+                else if (enemySevered) _enemyRig.PlayAnim(RigAnimState.Sever_Disarm, 0.52f);
+                else if (hit) _enemyRig.PlayAnim(RigAnimState.Hit, 0.44f);
+                else if (hurt) _enemyRig.PlayAnim(_combat.Enemy.HasActiveWeapon ? RigAnimState.Attack : RigAnimState.Punch, 0.45f);
+            }
+
+            var slash = hit ? CreateImage(_combatRoot, "Slash", b + new Vector2(0, 195), new Vector2(210, 210)) : null;
+            Text Damage(Vector2 pos, int loss)
             {
                 if (loss <= 0) return null;
-                var number = CreateText(_combatRoot,"Damage",36,TextAnchor.MiddleCenter,pos,new Vector2(150,64),"−"+loss);
-                number.color = new Color(1,.82f,.45f);
+                var number = CreateText(_combatRoot, "Damage", 40, TextAnchor.MiddleCenter, pos + new Vector2(0, 230), new Vector2(180, 68), "−" + loss);
+                number.color = new Color(1, .84f, .44f);
                 number.fontStyle = FontStyle.Bold;
                 return number;
             }
-            var dealt = Damage(b,enemyHp-_combat.Enemy.Hp);
-            var received = Damage(a,hp-_combat.Player.Hp);
-            for (int i = 1; i <= 7; i++)
+            var dealt = Damage(b, enemyHp - _combat.Enemy.Hp);
+            var taken = Damage(a, hp - _combat.Player.Hp);
+
+            for (float t = 0; t < .50f; t += Time.deltaTime)
             {
-                float t = i / 7f;
-                float pulse = Mathf.Sin(t * Mathf.PI);
-                if (strike && _heldWeapon) _heldWeapon.rectTransform.localRotation = rest * Quaternion.Euler(0,0,100*pulse);
-                if (guard && _heldShield) _heldShield.rectTransform.localScale = Vector3.one*(1+.17f*pulse);
-                if (dealt) dealt.rectTransform.anchoredPosition = b + Vector2.up*(90+65*t);
-                if (received) received.rectTransform.anchoredPosition = a + Vector2.up*(90+65*t);
-                Vector2 direction = (b-a).normalized;
-                _playerImg.rectTransform.anchoredPosition = Vector2.Lerp(a,FighterPoint(_combat.Player),t)
-                    + direction * pulse * (strike ? 55 : hurt ? -15 : 0);
-                _enemyImg.rectTransform.anchoredPosition = Vector2.Lerp(b,FighterPoint(_combat.Enemy),t)
-                    + direction * pulse * (hit ? 22 : hurt ? -40 : 0);
-                _playerImg.color = Color.Lerp(tint,hurt ? Color.red : guard ? Color.cyan : tint,pulse);
-                _enemyImg.color = Color.Lerp(enemyTint,Color.red,hit ? pulse : 0);
-                if (slash) slash.sprite = LoadSprite($"Slash/frame_{i:00}");
-                if (!_combat.Enemy.IsAlive) _enemyImg.rectTransform.localRotation = Quaternion.Euler(0,0,-85*t);
-                if (!_combat.Player.IsAlive) _playerImg.rectTransform.localRotation = Quaternion.Euler(0,0,85*t);
-                yield return new WaitForSeconds(.045f);
+                float k = Mathf.Sin(t / .50f * Mathf.PI);
+                if (strike && _playerRig != null)
+                {
+                    var p = a + new Vector2((b.x - a.x) * .36f * k, 0);
+                    _playerRig.Root.anchoredPosition = p;
+                    if (_playerShadow != null) _playerShadow.rectTransform.anchoredPosition = p + new Vector2(0, 4);
+                }
+                if (hit && _enemyRig != null)
+                {
+                    var q = b + new Vector2(22f * k, 0);
+                    _enemyRig.Root.anchoredPosition = q;
+                    if (_enemyShadow != null) _enemyShadow.rectTransform.anchoredPosition = q + new Vector2(0, 4);
+                }
+                if (slash != null)
+                {
+                    slash.sprite = LoadSprite("slash");
+                    slash.color = new Color(1, .92f, .76f, k);
+                    slash.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(-32, 32, t / .50f));
+                }
+                if (dealt != null) dealt.rectTransform.anchoredPosition = b + new Vector2(0, 230 + t * 115);
+                if (taken != null) taken.rectTransform.anchoredPosition = a + new Vector2(0, 230 + t * 115);
+                yield return null;
             }
-            if (slash) Destroy(slash.gameObject);
-            if (dealt) Destroy(dealt.gameObject);
-            if (received) Destroy(received.gameObject);
-            if (_heldWeapon) _heldWeapon.rectTransform.localRotation = rest;
+
+            if (_playerShadow != null) _playerShadow.rectTransform.anchoredPosition = PlayerSpot + new Vector2(0, 4);
+            if (_enemyShadow != null) _enemyShadow.rectTransform.anchoredPosition = EnemySpot + new Vector2(0, 4);
+            if (slash != null) Destroy(slash.gameObject);
+            if (dealt != null) Destroy(dealt.gameObject);
+            if (taken != null) Destroy(taken.gameObject);
+
+            if (playerSevered && _playerRig != null) _playerRig.PlayAnim(RigAnimState.Sever_Disarm, 0.5f);
             animating = false;
-            if (_combat.Phase == CombatPhase.CheckEnd) { OnCombatEnded(); yield break; }
+            if (_combat.Phase == CombatPhase.CheckEnd)
+            {
+                OnCombatEnded();
+                yield break;
+            }
             RefreshCombatView();
             BuildDiceButtons();
         }
@@ -1148,40 +1397,114 @@ namespace Mumei
                 return;
             }
             BuildDiceButtons(true);
-            Frame(CreateImage(_diceRoot, "Aim", Vector2.zero, new Vector2(310, 480)),"slate");
-            CreateText(_diceRoot, "AimTitle", 22, TextAnchor.MiddleCenter, new Vector2(0,183),
-                new Vector2(300,40), combo ? "連擊 · 命中率" : "瞄準 · 命中率");
+            var aim = CreateImage(_diceRoot, "Aim", new Vector2(0, 14), new Vector2(380, 490));
+            OrnatePanel(aim, "slate");
+            var title = CreateText(_diceRoot, "AimTitle", 20, TextAnchor.MiddleCenter, new Vector2(0, 214),
+                new Vector2(340, 38), combo ? "連擊瞄準 · 命中率與可擊落裝備" : "部位瞄準 · 擊中機率掉落裝備");
+            title.color = GoldText;
             DrawBody(_combat.Enemy, 0, true, combo);
-            CreateButton(_diceRoot, "返回骰盤", new Vector2(0,-193), new Vector2(155,44), ShowRoll);
+            var backDice = CreateButton(_diceRoot, "返回骰盤", new Vector2(0, -198), new Vector2(180, 46), ShowRoll);
+            OrnateButton(backDice.image, "iron");
+        }
+
+        void OpenBattleBagOverlay()
+        {
+            BuildDiceButtons(true);
+            var backdrop = CreateImage(_diceRoot, "BagOverlay", new Vector2(0, -148), new Vector2(1214, 396));
+            OrnatePanel(backdrop, "leather");
+            var header = CreateText(backdrop.transform, "H", 18, TextAnchor.MiddleLeft, new Vector2(-280, 162), new Vector2(580, 32),
+                "戰前換裝與行囊（擲骰前可自由調整裝備與使用消耗品）");
+            header.color = GoldText;
+            DrawBattleInventory(backdrop.transform);
+            var closeBtn = CreateButton(backdrop.transform, "收起行囊", new Vector2(492, 162), new Vector2(158, 42), () => BuildDiceButtons());
+            OrnateButton(closeBtn.image, "iron");
         }
 
         void BuildDiceButtons(bool popup = false)
         {
             ClearTemp(_diceRoot);
-            foreach (int x in new[]{-546,546})
-                Frame(CreateImage(_diceRoot,"Condition",new Vector2(x,145),new Vector2(116,151)),"slate");
-            DrawBody(_combat.Player, -546);
-            DrawBody(_combat.Enemy, 546);
-            Frame(CreateImage(_diceRoot,"RoundFrame",new Vector2(0,290),new Vector2(260,64)),"brass");
-            CreateText(_diceRoot, "Round", 26, TextAnchor.MiddleCenter, new Vector2(0,290),
-                new Vector2(250,55), "第 " + _combat.Round + " 回合");
-            Frame(CreateImage(_diceRoot,"Forecast",new Vector2(0,232),new Vector2(_combat.SpecialReady ? 425 : 210,40)),_combat.SpecialReady ? "wine" : "slate");
-            var intent = CreateText(_diceRoot,"Intent",18,TextAnchor.MiddleCenter,new Vector2(0,232),new Vector2(480,38),
-                _combat.SpecialReady ? "危險　"+_combat.Intent+"　·　防禦或拉開距離" : RegionName);
-            if (_combat.SpecialReady) intent.color = new Color(1,.58f,.37f);
-            if (popup) return;
-            var lines = _combat.LogZh.Split('\n');
-            DrawBattleInventory(_diceRoot);
-            CreateButton(_diceRoot, _combat.Phase == CombatPhase.PlayerRoll ? "擲骰 × " + _progress.DiceCount : "骰盤",
-                new Vector2(0,-307), new Vector2(210,58), ShowRoll);
-            CreateButton(_diceRoot, "戰報", new Vector2(210,-307), new Vector2(140,52), () =>
+
+            // 1. Warm Aged-Parchment Baroque Gold-Scrollwork Injury Plaques (Left = Player, Right = Enemy)
+            foreach (int x in new[] { -564, 564 })
             {
-                BuildDiceButtons(true);
-                CreateImage(_diceRoot, "History", Vector2.zero, new Vector2(810,420)).color = new Color(.09f,.08f,.1f,.98f);
-                CreateText(_diceRoot, "Log", 18, TextAnchor.UpperLeft, Vector2.zero, new Vector2(740,360),
-                    string.Join("\n", lines, 0, Mathf.Min(12, lines.Length)));
-                CreateButton(_diceRoot, "收起", new Vector2(0,-255), new Vector2(140,52), () => BuildDiceButtons());
-            });
+                var card = CreateImage(_diceRoot, "Condition", new Vector2(x, 82), new Vector2(150, 232));
+                var pFrame = LoadUiSprite("ui_injury_plaque") ?? HumanoidPaperDollRig.LoadPartSprite("ui_parchment_frame");
+                if (pFrame != null) { card.sprite = pFrame; card.preserveAspect = true; card.color = Color.white; }
+                else OrnatePanel(card, "slate");
+                card.raycastTarget = false;
+                var lbl = CreateText(card.transform, "Lbl", 14, TextAnchor.MiddleCenter, new Vector2(0, 96), new Vector2(126, 24),
+                    x < 0 ? "我方傷勢" : "敵方傷勢");
+                lbl.color = GoldText;
+                lbl.fontStyle = FontStyle.Bold;
+                lbl.raycastTarget = false;
+            }
+            DrawBody(_combat.Player, -564);
+            DrawBody(_combat.Enemy, 564);
+
+            // 2. Top Center Compact Embossed Antique-Gold Circular Turn Medallion
+            var emblem = CreateImage(_diceRoot, "RoundEmblem", new Vector2(0, 318), new Vector2(84, 84));
+            var embSp = LoadUiSprite("ui_turn_emblem") ?? HumanoidPaperDollRig.LoadPartSprite("ui_turn_emblem");
+            if (embSp != null) { emblem.sprite = embSp; emblem.preserveAspect = true; emblem.color = Color.white; }
+            else Frame(emblem, "brass");
+            emblem.raycastTarget = false;
+            var rNum = CreateText(emblem.transform, "Round", 17, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(72, 48),
+                "第 " + _combat.Round + "\n回合");
+            rNum.color = new Color(.99f, .92f, .66f);
+            rNum.fontStyle = FontStyle.Bold;
+            rNum.raycastTarget = false;
+
+            // 3. Slim Wrought-Iron & Antique-Gold Stage Nameplate Ribbon below Medallion
+            var ribbon = CreateImage(_diceRoot, "Forecast", new Vector2(0, 260), new Vector2(_combat.SpecialReady ? 430 : 254, 38));
+            var ribSp = LoadUiSprite("ui_stage_ribbon");
+            if (false && ribSp != null && !_combat.SpecialReady)
+            {
+                ribbon.sprite = ribSp;
+                ribbon.color = Color.white;
+            }
+            else OrnateButton(ribbon, _combat.SpecialReady ? "crimson" : "iron");
+            ribbon.raycastTarget = false;
+            var intent = CreateText(ribbon.transform, "Intent", 14, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(390, 28),
+                _combat.SpecialReady ? "危險　" + _combat.Intent + "　·　防禦或閃避！" : RegionName);
+            intent.color = _combat.SpecialReady ? new Color(1f, .76f, .44f) : GoldText;
+            intent.raycastTarget = false;
+
+            if (popup) return;
+
+            // 4. Compact Bottom Command Dock: 3D Carved Wood & Bronze Dice Tray Centered
+            var tray = CreateImage(_diceRoot, "DiceTrayBase", new Vector2(0, -286), new Vector2(548, 128));
+            var traySp = LoadUiSprite("ui_dice_tray");
+            if (traySp != null) { tray.sprite = traySp; tray.color = Color.white; }
+            else OrnatePanel(tray, "leather");
+
+            string modeHint = _progress.IsUnarmed
+                ? (_progress.CanUseFist ? "目前姿態：空手拳擊（無武器自動揮拳）" : "雙臂皆斷，無法攻擊！")
+                : $"主手：{_progress.Weapon.NameZh}" + (_progress.HasShield ? $" · 副手：{_progress.Shield.NameZh}" : "");
+            var hintLbl = CreateText(tray.transform, "ModeHint", 14, TextAnchor.MiddleCenter, new Vector2(0, 36), new Vector2(490, 24), modeHint);
+            hintLbl.color = GoldText;
+
+            // Embossed Crimson Roll Button with Ivory Bone Die Icon inside the Carved Dice Tray
+            CreateOrnateIconButton(tray.transform,
+                _combat.Phase == CombatPhase.PlayerRoll ? "擲骰 × " + _progress.DiceCount : "展開骰盤",
+                "crimson", "ui_ico_dice", new Vector2(0, -14), new Vector2(238, 52), ShowRoll);
+
+            // Left of tray: Wax-Seal Crimson Pre-Roll Inventory / Gear Swap Button with Leather Bag Icon
+            CreateOrnateIconButton(_diceRoot, "行囊 / 換裝",
+                _combat.Phase == CombatPhase.PlayerRoll ? "crimson" : "iron",
+                "ui_ico_bag", new Vector2(-468, -286), new Vector2(204, 56), OpenBattleBagOverlay);
+
+            // Right of tray: Forged Iron Battle Log Button with Wax-Seal Scroll Icon
+            var lines = _combat.LogZh.Split('\n');
+            CreateOrnateIconButton(_diceRoot, "戰報", "iron", "ui_ico_scroll",
+                new Vector2(468, -286), new Vector2(182, 56), () =>
+                {
+                    BuildDiceButtons(true);
+                    var hist = CreateImage(_diceRoot, "History", Vector2.zero, new Vector2(820, 430));
+                    OrnatePanel(hist, "slate");
+                    CreateText(hist.transform, "Log", 18, TextAnchor.UpperLeft, Vector2.zero, new Vector2(720, 340),
+                        string.Join("\n", lines, 0, Mathf.Min(12, lines.Length))).color = CreamText;
+                    var closeLog = CreateButton(_diceRoot, "收起", new Vector2(0, -252), new Vector2(158, 48), () => BuildDiceButtons());
+                    OrnateButton(closeLog.image, "iron");
+                });
         }
 
         void ShowRoll()
@@ -1202,17 +1525,19 @@ namespace Mumei
                 diceClack = Resources.Load<AudioClip>("dice_clack");
             }
             BuildDiceButtons(true);
-            var panel = CreateImage(_diceRoot, "DicePanel", new Vector2(0,-180), new Vector2(770,280));
-            Frame(panel,"slate");
+            var panel = CreateImage(_diceRoot, "DicePanel", new Vector2(0, -282), new Vector2(820, 146));
+            var traySp = LoadUiSprite("ui_dice_tray");
+            if (traySp != null) { panel.sprite = traySp; panel.color = Color.white; }
+            else OrnatePanel(panel, "leather");
             var rolling = new List<Image>();
 
-            float startX = -(_combat.PendingActions.Count - 1) * 60f;
+            float startX = -(_combat.PendingActions.Count - 1) * 52f;
             for (int i = 0; i < _combat.PendingActions.Count; i++)
             {
                 var face = _combat.PendingActions[i];
                 int index = i;
                 var locked = _combat.Dice.Locked;
-                var button = CreateButton(panel.transform, "", new Vector2(startX+i*120,46), new Vector2(96,96), () =>
+                var button = CreateButton(panel.transform, "", new Vector2(startX + i * 104, 24), new Vector2(74, 74), () =>
                 {
                     if (!locked.Add(index)) locked.Remove(index);
                     ShowRoll();
@@ -1220,70 +1545,73 @@ namespace Mumei
                 button.name = "Die_" + i;
                 button.transition = Selectable.Transition.None;
                 button.image.sprite = diceArt[(int)face];
-                string source = i<3 ? "base" : i < 3 + _combat.Dice.WeaponFaces.Count ? "weapon" : "job";
-                Badge(source, new Vector2(0,-48));
-                if (locked.Contains(i)) Badge("lock", new Vector2(38,38));
+                string source = i < 3 ? "base" : i < 3 + _combat.Dice.WeaponFaces.Count ? "weapon" : "job";
+                Badge(source, new Vector2(0, -34));
+                if (locked.Contains(i)) Badge("lock", new Vector2(28, 28));
                 else if (animate) rolling.Add(button.image);
 
                 void Badge(string key, Vector2 position)
                 {
-                    var badge = CreateImage(button.transform,key,position,Vector2.one*34);
-                    badge.sprite = LoadSprite("rune_"+key);
+                    var badge = CreateImage(button.transform, key, position, Vector2.one * 24);
+                    badge.sprite = LoadSprite("rune_" + key);
                     badge.raycastTarget = false;
                 }
             }
 
-            Button Control(string label,string key,float x,UnityEngine.Events.UnityAction click)
+            Button Control(string label, string key, float x, UnityEngine.Events.UnityAction click)
             {
-                var b = CreateButton(panel.transform,"",new Vector2(x,-71),Vector2.one*66,click);
-                b.name = "Btn_"+label;
-                b.image.sprite = LoadSprite("rune_"+key);
+                var b = CreateButton(panel.transform, "", new Vector2(x, -44), Vector2.one * 46, click);
+                b.name = "Btn_" + label;
+                b.image.sprite = LoadSprite("rune_" + key);
                 var colors = b.colors;
                 colors.fadeDuration = 0;
                 b.colors = colors;
                 return b;
             }
-            Control("重擲","roll",-180, () =>
+            Control("重擲", "roll", -150, () =>
             {
                 if (_combat.TryReroll()) DrawRoll(true);
             }).interactable = _combat.Dice.CanReroll;
-            Control("依序執行","play",-60, () => ChooseTarget(false));
-            Control("兩劍連擊","combo",60, () => ChooseTarget(true))
+            Control("依序執行", "play", -50, () => ChooseTarget(false));
+            Control("兩劍連擊", "combo", 50, () => ChooseTarget(true))
                 .interactable = _combat.SwordCount >= 2;
-            Control("收起","close",180, () => BuildDiceButtons());
-            if (rolling.Count > 0) StartCoroutine(TossDice(panel.gameObject.AddComponent<CanvasGroup>(),rolling));
+            Control("收起", "close", 150, () => BuildDiceButtons());
+            if (rolling.Count > 0) StartCoroutine(TossDice(panel.gameObject.AddComponent<CanvasGroup>(), rolling));
         }
 
-        System.Collections.IEnumerator TossDice(CanvasGroup tray,List<Image> dice)
+        System.Collections.IEnumerator TossDice(CanvasGroup tray, List<Image> dice)
         {
             tray.interactable = false;
             var results = dice.ConvertAll(d => d.sprite);
             var slots = dice.ConvertAll(d => d.rectTransform.anchoredPosition);
             int landed = 0;
-            for (float elapsed=0; tray; elapsed+=Time.unscaledDeltaTime)
+            for (float elapsed = 0; tray; elapsed += Time.unscaledDeltaTime)
             {
-                for (int i=0;i<dice.Count;i++)
+                for (int i = 0; i < dice.Count; i++)
                 {
-                    float t = Mathf.Clamp01((elapsed-i*.055f)/.52f);
+                    float t = Mathf.Clamp01((elapsed - i * .055f) / .52f);
                     var rect = dice[i].rectTransform;
-                    float bounce = Mathf.Abs(Mathf.Sin(t*Mathf.PI*2))*(1-t);
-                    rect.anchoredPosition = slots[i]+new Vector2(-30*(1-t),95*bounce);
-                    rect.localRotation = Quaternion.Euler(0,0,(i%2==0 ? 1 : -1)*270*(1-t)*(1-t));
-                    rect.localScale = new Vector3(1-.42f*Mathf.Abs(Mathf.Sin(4*Mathf.PI*t)),1+.12f*bounce,1);
-                    dice[i].sprite = t<.78f ? diceArt[(i+(int)(t*10))%diceArt.Length] : results[i];
-                    if (i==landed && t>=.5f)
+                    if (t < 1f)
                     {
-                        effects.PlayOneShot(diceClack,.65f);
-                        landed++;
+                        rect.anchoredPosition = slots[i] + new Vector2((1 - t) * -70, Mathf.Sin(t * Mathf.PI) * 58);
+                        rect.localRotation = Quaternion.Euler(0, 0, (1 - t) * 540);
+                        dice[i].sprite = diceArt[(int)(elapsed * 22 + i) % diceArt.Length];
+                    }
+                    else
+                    {
+                        rect.anchoredPosition = slots[i];
+                        rect.localRotation = Quaternion.identity;
+                        if (dice[i].sprite != results[i])
+                        {
+                            dice[i].sprite = results[i];
+                            if (++landed == 1 && diceClack) effects.PlayOneShot(diceClack, .7f);
+                        }
                     }
                 }
-                if (elapsed>=.52f+(dice.Count-1)*.055f)
-                {
-                    tray.interactable = true;
-                    yield break;
-                }
+                if (elapsed >= .52f + dice.Count * .055f) break;
                 yield return null;
             }
+            if (tray) tray.interactable = true;
         }
 
         void OnCombatEnded()
@@ -1296,21 +1624,35 @@ namespace Mumei
                 return;
             }
 
+            // Award all part-stripped enemy gear from the battle loot pool!
+            if (_combat.LootPool.Count > 0)
+            {
+                var names = new List<string>();
+                foreach (var item in _combat.LootPool)
+                {
+                    _progress.AddToPack(item, !item.IsConsumable);
+                    names.Add(item.NameZh);
+                }
+                Toast("拾取擊落裝備：" + string.Join("、", names));
+            }
+
             if (fightingHero)
             {
-                _map.Revive = Random.Range(4,9);
+                _map.Revive = Random.Range(4, 9);
                 fightingHero = false;
-                if (n.Cleared) ShowMap();
-                else EnterNode(n);
+                if (n != null && n.Cleared) ShowMap();
+                else if (n != null) EnterNode(n);
+                else ShowMap();
                 return;
             }
             if (!fightingMerchant && !_combat.IsBoss)
                 _progress.Credit = Mathf.Min(100, _progress.Credit + (_combat.IsElite ? 12 : 6));
-            // loot chance
-            if (_combat.IsElite || _combat.IsBoss || Random.value < 0.55f)
+
+            // Standard post-combat loot chance
+            if (_combat.LootPool.Count == 0 && (_combat.IsElite || _combat.IsBoss || Random.value < 0.55f))
             {
                 var loot = EquipmentCatalog.RandomLoot(_combat.IsBoss || _progress.NodesCleared > 2);
-                _progress.Equip(loot);
+                _progress.AddToPack(loot, !loot.IsConsumable);
                 Toast("戰利品：" + loot.NameZh);
             }
 
@@ -1330,6 +1672,144 @@ namespace Mumei
             _hintText.text = "銘兵未歸……再試一次？";
             CreateButton(_mapRoot, "讀取戰前存檔", new Vector2(0, -40), new Vector2(240, 64), () => LoadRun(slot));
             CreateButton(_mapRoot, "回標題", new Vector2(0, -120), new Vector2(240, 56), ShowTitle);
+        }
+
+        // Verification / SmokeTest helpers (Editor SmokeTest screenshot capture)
+        public void TestCreationLook(int hair, int beard, int skin, int scar)
+        {
+            ClearTemp(_combatRoot);
+            ClearTemp(_diceRoot);
+            ClearTemp(_eventRoot);
+            _progress = new PlayerProgress();
+            _progress.HeroNameZh = "無銘監犯";
+            _progress.Weapon = EquipmentItem.Fist();
+            _progress.ShadowMask = false;
+            _progress.Hair = hair;
+            _progress.Beard = beard;
+            _progress.Skin = skin;
+            _progress.Scar = scar;
+            crest = 1;
+            Identity();
+        }
+
+        public void TestOutfitPartial(string mode)
+        {
+            _progress = new PlayerProgress();
+            _progress.HeroNameZh = "無銘監犯";
+            _progress.Weapon = EquipmentItem.Fist();
+            _progress.ShadowMask = false;
+            _progress.MissingLimbs = 0;
+            StartCombat(false, false, "bg_forest");
+            if (mode == "tunic") _progress.Equip(EquipmentItem.PeasantTunic());
+            else if (mode == "weapon") _progress.Equip(EquipmentItem.WoodenBlade());
+            else if (mode == "shield") _progress.Equip(EquipmentItem.RoundShield());
+            else if (mode == "armor")
+            {
+                _progress.Equip(EquipmentItem.PeasantTunic());
+                _progress.Equip(EquipmentItem.Armor(false));
+            }
+            _combat.SyncPlayerEquipment();
+            RefreshCombatView();
+            BuildDiceButtons();
+        }
+
+        public void TestOpenCreation(int step)
+        {
+            _progress = new PlayerProgress();
+            _progress.HeroNameZh = "無銘監犯";
+            _progress.Weapon = EquipmentItem.Fist();
+            _progress.ShadowMask = false;
+            crest = 1;
+            if (step == 1) Identity();
+            else if (step == 2) BackstoryStep();
+            else BannerStep();
+        }
+
+        public void TestStartBattleBare()
+        {
+            _progress = new PlayerProgress();
+            _progress.HeroNameZh = "無銘監犯";
+            _progress.Weapon = EquipmentItem.Fist();
+            _progress.ShadowMask = false;
+            StartCombat(false, false, "bg_forest");
+        }
+
+        public void TestOpenBattleBagEquipped()
+        {
+            _progress.Equip(EquipmentItem.PeasantTunic());
+            _progress.Equip(EquipmentItem.Armor(true));
+            _progress.Equip(EquipmentItem.Armor(false));
+            _progress.Equip(EquipmentItem.WoodenBlade());
+            _progress.Equip(EquipmentItem.RoundShield());
+            _progress.Equip(EquipmentItem.TravelerBoots());
+            _progress.AddToPack(EquipmentItem.Bandage());
+            _progress.AddToPack(EquipmentItem.HealingPotion());
+            _progress.AddToPack(EquipmentItem.RegenPotion());
+            _combat.SyncPlayerEquipment();
+            RefreshCombatView();
+            OpenBattleBagOverlay();
+        }
+
+        public void TestShowStage(string stageKey, bool elite, bool boss, string preset)
+        {
+            // Stage showcase must show the normal fighter, not the severed/stripped demo state.
+            _progress = new PlayerProgress();
+            _progress.HeroNameZh = "無銘監犯";
+            _progress.Weapon = EquipmentItem.Fist();
+            _progress.ShadowMask = false;
+            _progress.MissingLimbs = 0;
+            StartCombat(elite, boss, "bg_forest");
+            if (!string.IsNullOrEmpty(preset)) _combat.SetupEnemyLoadout(preset);
+            Transform stage = null;
+            if (_combatRoot != null)
+            {
+                for (int i = _combatRoot.transform.childCount - 1; i >= 0; i--)
+                {
+                    var child = _combatRoot.transform.GetChild(i);
+                    if (child.name == "Stage" && child.gameObject.activeSelf) { stage = child; break; }
+                }
+            }
+            if (stage != null)
+            {
+                var img = stage.GetComponent<Image>();
+                var sp = Resources.Load<Sprite>("Sprites/Stages/" + stageKey);
+                if (sp == null)
+                {
+                    var tex = Resources.Load<Texture2D>("Sprites/Stages/" + stageKey);
+                    if (tex != null) sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+                }
+                if (img != null && sp != null) img.sprite = sp;
+            }
+            RefreshCombatView();
+        }
+
+        public void TestDemoSeverAndStrip()
+        {
+            // Bare convict severed demo: clear gear so limb loss is obvious on the UO base body.
+            _progress.Helmet = null;
+            _progress.Armor = null;
+            _progress.Underclothes = null;
+            _progress.Boots = null;
+            _progress.Shield = null;
+            _progress.Weapon = EquipmentItem.Fist();
+            _progress.SecondWeapon = null;
+            _combat.SyncPlayerEquipment();
+
+            // Player loses RightArm (falls back to left-hand fist!) and Legs
+            _progress.MissingLimbs = (1 << (int)BodyPart.RightArm) | (1 << (int)BodyPart.Legs);
+            _combat.Player.MissingLimbs = _progress.MissingLimbs;
+            _combat.Player.Wounds[(int)BodyPart.RightArm] = 3;
+            _combat.Player.Wounds[(int)BodyPart.Legs] = 3;
+            _combat.Player.Wounds[(int)BodyPart.Torso] = 1;
+
+            // Enemy gets RightArm weapon & Head helmet stripped!
+            _combat.TryStripEnemyGear(_combat.Enemy, BodyPart.RightArm, true);
+            _combat.TryStripEnemyGear(_combat.Enemy, BodyPart.Head, true);
+            _combat.Enemy.Wounds[(int)BodyPart.RightArm] = 2;
+            _combat.Enemy.Wounds[(int)BodyPart.Head] = 1;
+
+            RefreshCombatView();
+            BuildDiceButtons();
         }
         #endregion
     }

@@ -14,13 +14,16 @@ namespace Mumei
         public List<DieFace> PendingActions => Dice.CurrentRoll;
         public int Round { get; private set; }
         public int SwordCount => PendingActions.FindAll(f => f == DieFace.Attack).Count;
-        public bool NeedsTarget => SwordCount > 0 || PendingActions.Contains(DieFace.HeavyStrike);
+        public bool NeedsTarget => (SwordCount > 0 || PendingActions.Contains(DieFace.HeavyStrike)) && Player != null && Player.CanAttack;
         public string LogZh = "";
         public PlayerProgress Progress;
         public bool IsElite;
         public bool IsBoss;
-        public bool SpecialReady => IsBoss && Round % 3 == 0 && !Enemy.Disarmed &&
-            Mathf.Abs(Enemy.Position - Player.Position) <= 1;
+        public readonly List<EquipmentItem> LootPool = new List<EquipmentItem>();
+        public string LastStrippedZh = "";
+        public Action<FighterActor, BodyPart, EquipmentItem> OnGearStripped;
+
+        public bool SpecialReady => IsBoss && Round % 3 == 0 && !Enemy.Disarmed && Enemy.HasActiveWeapon;
         public string Intent => !SpecialReady ? "" : Progress.CurrentAct == 1 ? "獵首斬 · 右臂" :
             Progress.CurrentAct == 2 ? "葬鐘 · 重擊雙腿" : "吞兵 · 重擊軀幹";
         public Action OnCombatEnded;
@@ -33,18 +36,26 @@ namespace Mumei
             IsBoss = boss;
             LoadSprite = loadSprite;
             LogZh = "";
+            LootPool.Clear();
+            LastStrippedZh = "";
 
             Player = new FighterActor
             {
                 NameZh = progress.HeroNameZh,
                 MissingLimbs = progress.MissingLimbs,
                 IsPlayer = true,
+                RigPreset = "prisoner",
                 MaxHp = progress.Hp > 0 ? progress.MaxHp : 30,
                 Hp = progress.Hp,
-                Position = 1,
                 Facing = Facing.Right,
                 AttackPower = 4,
                 DefensePower = 2 + progress.ArmorBlock,
+                EquipHelmet = progress.Helmet,
+                EquipArmor = progress.Armor,
+                EquipUnderclothes = progress.Underclothes,
+                EquipWeapon = progress.Weapon,
+                EquipShield = progress.Shield,
+                EquipBoots = progress.Boots,
                 IdleSprite = loadSprite(progress.Portrait),
                 AttackSprite = loadSprite("samurai_attack")
             };
@@ -58,25 +69,84 @@ namespace Mumei
                 IsPlayer = false,
                 MaxHp = eHp,
                 Hp = eHp,
-                Position = 3,
                 Facing = Facing.Left,
                 AttackPower = eAtk,
                 DefensePower = elite || boss ? 3 : 1,
                 IdleSprite = loadSprite(boss ? "hunter_" + progress.CurrentAct : elite ? "ashen_european" : "ashen_chinese")
             };
 
+            SetupEnemyLoadout(boss ? "boss" : elite ? "sentinel" : "bandit");
+
             Dice.SetFaces(progress.BuildDieFaces());
             Phase = CombatPhase.PlayerRoll;
             PendingActions.Clear();
             Round = 1;
-            AppendLog(boss ? "頭目戰開始！" : elite ? "精銳出現！" : "戰鬥開始！");
+            AppendLog(boss ? "頭目戰開始！" : elite ? "精銳出現！" : "正面對決開始！");
+        }
+
+        public void SetupEnemyLoadout(string preset)
+        {
+            if (Enemy == null) return;
+            Enemy.RigPreset = preset;
+            switch (preset)
+            {
+                case "hero":
+                    Enemy.EquipHelmet = EquipmentItem.HeroHelm();
+                    Enemy.EquipArmor = EquipmentItem.HeroArmor();
+                    Enemy.EquipWeapon = EquipmentItem.HeroGreatsword();
+                    Enemy.EquipShield = EquipmentItem.RoundShield();
+                    Enemy.EquipBoots = EquipmentItem.TravelerBoots();
+                    break;
+                case "merchant":
+                    Enemy.EquipHelmet = EquipmentItem.PeasantHood();
+                    Enemy.EquipUnderclothes = EquipmentItem.PeasantTunic();
+                    Enemy.EquipWeapon = EquipmentItem.Starter("chinese");
+                    Enemy.EquipBoots = EquipmentItem.TravelerBoots();
+                    break;
+                case "boss":
+                    Enemy.EquipHelmet = EquipmentItem.HeroHelm();
+                    Enemy.EquipArmor = EquipmentItem.HeroArmor();
+                    Enemy.EquipWeapon = EquipmentItem.MeibingKatana();
+                    Enemy.EquipShield = null;
+                    Enemy.EquipBoots = EquipmentItem.TravelerBoots();
+                    break;
+                case "sentinel":
+                    Enemy.EquipHelmet = EquipmentItem.Armor(true);
+                    Enemy.EquipArmor = EquipmentItem.Armor(false);
+                    Enemy.EquipWeapon = EquipmentItem.LongBlade();
+                    Enemy.EquipShield = EquipmentItem.RoundShield();
+                    Enemy.EquipBoots = EquipmentItem.TravelerBoots();
+                    break;
+                default: // bandit
+                    Enemy.EquipHelmet = EquipmentItem.PeasantHood();
+                    Enemy.EquipUnderclothes = EquipmentItem.PeasantTunic();
+                    Enemy.EquipWeapon = EquipmentItem.BanditBlade();
+                    Enemy.EquipShield = null;
+                    Enemy.EquipBoots = EquipmentItem.TravelerBoots();
+                    break;
+            }
+            Enemy.DefensePower = 1 + Enemy.EquipDefenseBonus;
+        }
+
+        public void SyncPlayerEquipment()
+        {
+            if (Player == null || Progress == null) return;
+            Player.MissingLimbs = Progress.MissingLimbs;
+            Player.EquipHelmet = Progress.Helmet;
+            Player.EquipArmor = Progress.Armor;
+            Player.EquipUnderclothes = Progress.Underclothes;
+            Player.EquipWeapon = Progress.Weapon;
+            Player.EquipShield = Progress.Shield;
+            Player.EquipBoots = Progress.Boots;
+            Player.DefensePower = 2 + Progress.ArmorBlock;
         }
 
         public void BeginPlayerRoll()
         {
             if (Phase != CombatPhase.PlayerRoll) return;
             Player.ResetBlock();
-            Player.DefensePower = 2 + Progress.ArmorBlock;
+            Player.FocusBonus = 0;
+            SyncPlayerEquipment();
             Dice.SetFaces(Progress.BuildDieFaces());
             Dice.WeaponFaces.Clear();
             if (Progress.HasWeapon) Dice.WeaponFaces.Add(Progress.Weapon.UpgradeFace);
@@ -99,6 +169,7 @@ namespace Mumei
         {
             if (Phase != CombatPhase.PlayerAssign) return;
             Phase = CombatPhase.PlayerResolve;
+            LastStrippedZh = "";
             int paired = combo && SwordCount >= 2 ? 2 : 0;
             foreach (var face in PendingActions)
             {
@@ -124,20 +195,12 @@ namespace Mumei
         {
             Phase = CombatPhase.EnemyTurn;
             Enemy.ResetBlock();
+            Enemy.FocusBonus = 0;
             float roll = UnityEngine.Random.value;
-            if (Enemy.Disarmed && !Enemy.Missing(BodyPart.RightArm))
+            if (!Enemy.CanAttack)
             {
-                Enemy.Disarmed = false;
-                AppendLog(Enemy.NameZh + "拾回武器。");
-            }
-            else if (Mathf.Abs(Enemy.Position - Player.Position) > 1)
-            {
-                Enemy.Facing = Enemy.Position > Player.Position ? Facing.Left : Facing.Right;
-                ResolveFace(Enemy, Player, DieFace.Move, false);
-            }
-            else if ((Player.Position - Enemy.Position) * (int)Enemy.Facing < 0)
-            {
-                ResolveFace(Enemy, Player, DieFace.Turn, false);
+                AppendLog(Enemy.NameZh + "雙臂皆斷，只能勉強防禦。");
+                ResolveFace(Enemy, Player, DieFace.Defense, false);
             }
             else if (SpecialReady)
             {
@@ -167,53 +230,129 @@ namespace Mumei
             Round++;
         }
 
+        public EquipmentItem TryStripEnemyGear(FighterActor enemy, BodyPart target, bool guaranteed)
+        {
+            if (enemy == null || enemy.IsPlayer) return null;
+            EquipmentItem stripped = null;
+            switch (target)
+            {
+                case BodyPart.RightArm:
+                    if (enemy.HasActiveWeapon && (guaranteed || UnityEngine.Random.value < 0.48f))
+                    {
+                        stripped = enemy.EquipWeapon;
+                        enemy.EquipWeapon = EquipmentItem.Fist();
+                        enemy.Disarmed = true;
+                    }
+                    break;
+                case BodyPart.LeftArm:
+                    if (enemy.HasActiveShield && (guaranteed || UnityEngine.Random.value < 0.48f))
+                    {
+                        stripped = enemy.EquipShield;
+                        enemy.EquipShield = null;
+                    }
+                    break;
+                case BodyPart.Head:
+                    if (enemy.EquipHelmet != null && (guaranteed || UnityEngine.Random.value < 0.42f))
+                    {
+                        stripped = enemy.EquipHelmet;
+                        enemy.EquipHelmet = null;
+                    }
+                    break;
+                case BodyPart.Torso:
+                    if (enemy.EquipArmor != null && (guaranteed || UnityEngine.Random.value < 0.38f))
+                    {
+                        stripped = enemy.EquipArmor;
+                        enemy.EquipArmor = null;
+                    }
+                    else if (enemy.EquipUnderclothes != null && (guaranteed || UnityEngine.Random.value < 0.32f))
+                    {
+                        stripped = enemy.EquipUnderclothes;
+                        enemy.EquipUnderclothes = null;
+                    }
+                    break;
+                case BodyPart.Legs:
+                    if (enemy.EquipBoots != null && (guaranteed || UnityEngine.Random.value < 0.42f))
+                    {
+                        stripped = enemy.EquipBoots;
+                        enemy.EquipBoots = null;
+                    }
+                    break;
+            }
+
+            if (stripped != null)
+            {
+                enemy.DefensePower = 1 + enemy.EquipDefenseBonus;
+                LootPool.Add(stripped);
+                LastStrippedZh = stripped.NameZh;
+                string extra = target == BodyPart.RightArm ? " 敵人轉為空手拳擊！" : "";
+                AppendLog("擊落了" + enemy.NameZh + "的【" + stripped.NameZh + "】！" + extra);
+                OnGearStripped?.Invoke(enemy, target, stripped);
+            }
+            return stripped;
+        }
+
         void ResolveFace(FighterActor self, FighterActor other, DieFace face, bool isPlayer,
             BodyPart target = BodyPart.Torso, bool combo = false)
         {
-            int weaponBonus = isPlayer ? Progress.WeaponBonus : 0;
             switch (face)
             {
                 case DieFace.Attack:
                 case DieFace.HeavyStrike:
                 {
-                    bool heavy = face == DieFace.HeavyStrike;
-                    // Must be adjacent or same to attack
-                    if (Mathf.Abs(self.Position - other.Position) > 1)
+                    if (!self.CanAttack)
                     {
-                        AppendLog(self.NameZh + "的攻擊打空了（距離太遠）。");
+                        AppendLog(self.NameZh + "雙臂皆斷，無法揮拳或持武攻擊！");
                         break;
                     }
+                    bool heavy = face == DieFace.HeavyStrike;
                     if (other.Missing(target)) target = BodyPart.Torso;
                     if (UnityEngine.Random.Range(0, 100) >= FighterActor.Accuracy(target))
                     {
                         AppendLog(self.NameZh + " 未命中");
                         break;
                     }
-                    int dmg = ActionResolver.ComputeAttackDamage(self, other, heavy, weaponBonus);
-                    if (self.Disarmed || self.Missing(BodyPart.RightArm)) dmg = Mathf.Max(1, dmg / 2);
+
+                    bool unarmed = isPlayer ? Progress.IsUnarmed : !self.HasActiveWeapon;
+                    int weaponBonus = isPlayer ? Progress.WeaponBonus : self.EquipAttackBonus;
+                    int dmg;
+                    if (unarmed)
+                    {
+                        int fistBase = Mathf.Max(2, self.AttackPower - 1 + self.FocusBonus + (isPlayer ? Progress.FistBonus : 0) + (heavy ? 2 : 0));
+                        bool oneArmOnly = self.Missing(BodyPart.RightArm) || self.Missing(BodyPart.LeftArm);
+                        if (oneArmOnly) fistBase = Mathf.Max(1, fistBase - 1);
+                        dmg = Mathf.Max(1, fistBase);
+                    }
+                    else
+                    {
+                        dmg = ActionResolver.ComputeAttackDamage(self, other, heavy, weaponBonus);
+                    }
+                    self.FocusBonus = 0;
                     if (combo) dmg = dmg * 2 + 2;
-                    string dir = ActionResolver.DirectionLabelZh(self, other);
+
                     int lost = other.ApplyDamage(dmg);
                     if (lost > 0)
                     {
                         int wounds = ++other.Wounds[(int)target];
-                        if (!other.IsPlayer && target == BodyPart.RightArm && !other.Disarmed)
-                        {
-                            other.Disarmed = true;
-                            AppendLog(other.NameZh + "掉落武器。");
-                        }
-                        if ((int)target >= (int)BodyPart.RightArm && wounds >= 3)
+                        bool severedNow = false;
+                        if ((int)target >= (int)BodyPart.RightArm && wounds >= 3 && !other.Missing(target))
                         {
                             other.MissingLimbs |= 1 << (int)target;
+                            severedNow = true;
                             AppendLog(other.NameZh + "斷肢！");
                             if (other.IsPlayer)
                             {
                                 Progress.MissingLimbs = other.MissingLimbs;
+                                SyncPlayerEquipment();
                                 Dice.SetFaces(Progress.BuildDieFaces());
                             }
                         }
+                        if (!other.IsPlayer)
+                        {
+                            TryStripEnemyGear(other, target, severedNow);
+                        }
                     }
-                    AppendLog(self.NameZh + "發動" + (combo ? "連擊" : heavy ? "重擊" : "攻擊") + "（" + dir + "）造成 " + lost + " 傷害" +
+                    string style = unarmed ? "空手拳擊" : (combo ? "連擊" : heavy ? "重擊" : "斬擊");
+                    AppendLog(self.NameZh + "衝刺發動" + style + "，造成 " + lost + " 傷害" +
                               (lost < dmg ? "（擋去 " + (dmg - lost) + "）" : "") + "。");
                     break;
                 }
@@ -221,9 +360,10 @@ namespace Mumei
                 {
                     int blk = self.DefensePower + 2;
                     if (isPlayer && Progress.HasShield) blk += Progress.Shield.DefenseBonus;
+                    if (!isPlayer && self.HasActiveShield) blk += self.EquipShield.DefenseBonus;
                     if (self.Missing(BodyPart.LeftArm)) blk /= 2;
                     self.GainBlock(blk);
-                    AppendLog(self.NameZh + "進入防禦，獲得 " + blk + " 格擋。");
+                    AppendLog(self.NameZh + "舉架防禦，獲得 " + blk + " 格擋。");
                     break;
                 }
                 case DieFace.Heal:
@@ -234,28 +374,17 @@ namespace Mumei
                     AppendLog(self.NameZh + "回復 " + amt + " 生命。");
                     break;
                 }
-                case DieFace.Move:
+                case DieFace.Move: // 閃避 (Agile Evade Guard — no tile movement!)
                 {
-                    if (self.Missing(BodyPart.Legs) && Round % 2 == 0)
-                    {
-                        AppendLog(self.NameZh + "腿傷未癒，只能隔回合移動。");
-                        break;
-                    }
-                    int dir = (int)self.Facing;
-                    int next = Mathf.Clamp(self.Position + dir, 0, ActionResolver.LaneSize - 1);
-                    if (next == self.Position)
-                        AppendLog(self.NameZh + "無法再向該方向移動。");
-                    else
-                    {
-                        self.Position = next;
-                        AppendLog(self.NameZh + "移動到位置 " + (self.Position + 1) + "。");
-                    }
+                    int evadeBlk = self.Missing(BodyPart.Legs) ? 2 : 3;
+                    self.GainBlock(evadeBlk);
+                    AppendLog(self.NameZh + "側身閃避，獲得 " + evadeBlk + " 靈巧格擋。");
                     break;
                 }
-                case DieFace.Turn:
+                case DieFace.Turn: // 蓄勢 (Focus Stance — +2 next strike damage!)
                 {
-                    self.Facing = self.Facing == Facing.Right ? Facing.Left : Facing.Right;
-                    AppendLog(self.NameZh + "轉身，改為面向" + (self.Facing == Facing.Right ? "右" : "左") + "。");
+                    self.FocusBonus += 2;
+                    AppendLog(self.NameZh + "沉肩蓄勢，下次攻擊傷害 +2。");
                     break;
                 }
                 case DieFace.Blank:

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -6,32 +7,132 @@ namespace Mumei
 {
     public partial class GameBootstrap
     {
-        static readonly Color Ink = new Color(.18f,.11f,.07f);
-        static readonly string[] Origins = { "japanese", "european", "chinese" };
-        static readonly string[] Countries = { "日本", "歐洲", "中國" };
-        static readonly string[] Weapons = { "木刀", "木棍", "木杖" };
-        static readonly string[] Crests = { "黑面白瞳", "灰燼之翼", "殘月", "曙光", "孤星", "稜石", "金花" };
-        int originIndex, crest;
+        static readonly Color Ink = new Color(.18f, .11f, .07f);
+        static readonly Color GoldText = new Color(.96f, .84f, .54f);
+        static readonly Color CreamText = new Color(.93f, .89f, .82f);
+        static readonly Dictionary<string, Sprite> _uiSpriteCache = new Dictionary<string, Sprite>();
+
+        static readonly string[] Crests = { "黑面白瞳", "斷鐐之印", "殘月", "灰燼之翼", "孤星", "稜石", "金花" };
+        static readonly string[] HairNames = { "剃光", "亂髮", "粗髻", "長鬃" };
+        static readonly string[] BeardNames = { "無鬚", "胡碴", "絡腮", "編鬚" };
+        static readonly string[] SkinNames = { "蒼白", "常色", "古銅", "深褐" };
+        static readonly string[] ScarNames = { "無疤", "頰斬", "貫眼", "烙印" };
+
+        static readonly string[] Q1Options =
+        {
+            "鐵匠學徒（生命 +4 · 攻擊堅韌）",
+            "邊境斥候（信用 +10 · 攜帶繃帶）",
+            "江湖郎中（藥師布囊 · 信用 +5）",
+            "逃亡死士（拳擊 +1 · 信用 -10）"
+        };
+        static readonly string[] Q2Options =
+        {
+            "私藏銘兵（初始金幣 +6 · 信用 -5）",
+            "頂撞領主（生命 +4 · 信用 +5）",
+            "劫糧救災（信用 +15 · 金幣 +2）",
+            "冤獄頂罪（生命 +6 · 初始金幣 +4）"
+        };
+        static readonly string[] Q3Options =
+        {
+            "赤手擊倒獄卒（空手拳擊傷害 +1）",
+            "偷走鑰匙潛逃（初始金幣 +8）",
+            "扯斷鐵鐐衝出火海（生命 +4 · 信用 +5）"
+        };
+
+        int crest;
         AudioSource music, effects;
         AudioClip clickSound, impactSound;
-        static readonly Color[] Dyes = { new Color(.65f,.09f,.13f),new Color(.1f,.34f,.55f),new Color(.16f,.44f,.32f),new Color(.34f,.22f,.47f) };
-        static readonly Color[] Metals = { new Color(.08f,.09f,.14f),new Color(1,.8f,.39f),Color.white };
+        static readonly Color[] Dyes = { new Color(.58f, .11f, .14f), new Color(.12f, .30f, .52f), new Color(.16f, .40f, .28f), new Color(.32f, .20f, .44f) };
+        static readonly Color[] Metals = { new Color(.10f, .11f, .16f), new Color(.96f, .78f, .38f), new Color(.94f, .94f, .96f) };
 
-        // V16 coordinates use a 640 x 360 frame with its origin at the top left.
+        public static Sprite LoadUiSprite(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            if (_uiSpriteCache.TryGetValue(key, out var cached) && cached != null) return cached;
+            var sp = Resources.Load<Sprite>("Sprites/UI/" + key);
+            if (sp == null)
+            {
+                var tex = Resources.Load<Texture2D>("Sprites/UI/" + key);
+                if (tex != null)
+                {
+                    Vector4 border = Vector4.zero;
+                    if (key == "ui_panel_slate") border = new Vector4(36, 36, 36, 36);
+                    else if (key == "ui_panel_leather") border = new Vector4(36, 36, 36, 36);
+                    else if (key.StartsWith("ui_btn_")) border = new Vector4(28, 16, 28, 16);
+                    else if (key == "ui_hp_frame_ornate") border = new Vector4(44, 12, 44, 12);
+                    sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
+                    sp.name = key;
+                }
+            }
+            if (sp != null) _uiSpriteCache[key] = sp;
+            return sp;
+        }
+
+        void OrnatePanel(Image image, string kind = "slate")
+        {
+            string key = kind == "leather" ? "ui_panel_leather" : "ui_panel_slate";
+            var sp = LoadUiSprite(key);
+            if (sp != null)
+            {
+                image.sprite = sp;
+                image.type = Image.Type.Simple;
+                image.preserveAspect = false;
+                image.color = Color.white;
+            }
+            else Frame(image, "slate");
+        }
+
+        void OrnateButton(Image image, string kind = "iron")
+        {
+            string key = kind == "crimson" ? "ui_btn_crimson" : kind == "parchment" ? "ui_btn_parchment" : "ui_btn_iron";
+            var sp = LoadUiSprite(key);
+            if (sp != null)
+            {
+                image.sprite = sp;
+                image.type = Image.Type.Simple;
+                image.preserveAspect = false;
+                image.color = Color.white;
+            }
+            else Frame(image, kind == "crimson" ? "wine" : kind == "parchment" ? "vellum" : "slate");
+        }
+
+        Button CreateOrnateIconButton(Transform parent, string label, string btnStyle, string iconKey, Vector2 pos, Vector2 size, UnityAction click)
+        {
+            var b = CreateButton(parent, label, pos, size, click);
+            OrnateButton(b.image, btnStyle);
+            var t = b.GetComponentInChildren<Text>();
+            t.fontSize = 18;
+            t.color = btnStyle == "crimson" ? GoldText : CreamText;
+            if (!string.IsNullOrEmpty(iconKey))
+            {
+                var sp = LoadUiSprite(iconKey);
+                if (sp != null)
+                {
+                    float icoH = Mathf.Min(size.y - 16f, 36f);
+                    var ico = CreateImage(b.transform, "Icon", new Vector2(-size.x * 0.5f + 30f, 0), new Vector2(icoH, icoH));
+                    ico.sprite = sp;
+                    ico.preserveAspect = true;
+                    ico.raycastTarget = false;
+                    t.rectTransform.anchoredPosition = new Vector2(14f, 0);
+                }
+            }
+            return b;
+        }
+
         static Vector2 AtPage(float x, float y) => new Vector2(x * 2 - 640, 360 - y * 2);
 
         void Page(int number, UnityAction back, UnityAction next = null)
         {
             ClearTemp(_mapRoot);
-            var page = CreateImage(_mapRoot,"V16_"+number,Vector2.zero,new Vector2(1280,720));
-            page.sprite = LoadSprite("v16_"+number);
-            Hotspot("返回",67,328,82,30,back);
-            if (next != null) Hotspot(number == 6 ? "出發" : "下一步",573,330,82,30,next);
+            var page = CreateImage(_mapRoot, "V16_" + number, Vector2.zero, new Vector2(1280, 720));
+            page.sprite = LoadSprite("v16_" + number);
+            Hotspot("返回", 67, 328, 82, 30, back);
+            if (next != null) Hotspot(number == 6 ? "出發" : "下一步", 573, 330, 82, 30, next);
         }
 
-        Button Hotspot(string name,int x,int y,int w,int h,UnityAction click)
+        Button Hotspot(string name, int x, int y, int w, int h, UnityAction click)
         {
-            var button = CreateButton(_mapRoot,name,AtPage(x,y),new Vector2(2*w,2*h),click);
+            var button = CreateButton(_mapRoot, name, AtPage(x, y), new Vector2(2 * w, 2 * h), click);
             button.image.sprite = null;
             button.image.type = Image.Type.Simple;
             button.image.color = Color.clear;
@@ -39,12 +140,12 @@ namespace Mumei
             return button;
         }
 
-        Button Tab(string label,int x,int y,int w,int h,bool selected,UnityAction click)
+        Button Tab(string label, int x, int y, int w, int h, bool selected, UnityAction click)
         {
-            var b = CreateButton(_mapRoot,label,AtPage(x,y),new Vector2(2*w,2*h),click);
-            Frame(b.image,selected ? "wine" : "vellum");
+            var b = CreateButton(_mapRoot, label, AtPage(x, y), new Vector2(2 * w, 2 * h), click);
+            OrnateButton(b.image, selected ? "crimson" : "parchment");
             var text = b.GetComponentInChildren<Text>();
-            text.fontSize = 21;
+            text.fontSize = 20;
             if (!selected)
             {
                 text.color = Ink;
@@ -53,9 +154,9 @@ namespace Mumei
             return b;
         }
 
-        Text Caption(string value,int x,int y,int width,bool light = false)
+        Text Caption(string value, int x, int y, int width, bool light = false)
         {
-            var t = CreateText(_mapRoot,"Caption",19,TextAnchor.MiddleCenter,AtPage(x,y),new Vector2(2*width,38),value);
+            var t = CreateText(_mapRoot, "Caption", 19, TextAnchor.MiddleCenter, AtPage(x, y), new Vector2(2 * width, 38), value);
             t.supportRichText = false;
             t.raycastTarget = false;
             t.GetComponent<Outline>().enabled = light;
@@ -63,98 +164,56 @@ namespace Mumei
             return t;
         }
 
-        void Portrait(PlayerProgress player,int x,int y,int height)
+        void Portrait(PlayerProgress player, int x, int y, int height)
         {
-            var image = CreateImage(_mapRoot,"Portrait",AtPage(x,y),new Vector2(height*1.2f,2*height));
-            image.sprite = LoadSprite(player.Portrait.Replace("char_v16_","ashen_"));
-            image.preserveAspect = true;
-            image.raycastTarget = false;
-            if (player.AshHood) image.color = new Color(.72f,.77f,.84f);
-            Dress(image,player);
+            float scale = (2f * height) / 360f;
+            var rig = HumanoidPaperDollRig.Create(_mapRoot, "SlotRig", AtPage(x, y) - new Vector2(0, height * 0.9f), scale);
+            rig.ApplyPlayer(player);
         }
 
-        void Dress(Image image,PlayerProgress player)
+        void DrawStandard(Transform parent, Vector2 pos, float width)
         {
-            string origin = player.Portrait.Replace("char_v16_","").Replace("ashen_","");
-            void Layer(string part,int choice,Color first,Color second)
-            {
-                if (choice == 0) return;
-                var overlay = CreateImage(image.transform,part,Vector2.zero,image.rectTransform.sizeDelta);
-                overlay.sprite = LoadSprite(origin+"_"+part);
-                overlay.color = choice == 1 ? first : second;
-                overlay.preserveAspect = true;
-                overlay.raycastTarget = false;
-            }
-            Layer("cloth",player.Cloth,Dyes[2],Dyes[0]);
-            Layer("hood",player.Hood,new Color(.65f,.7f,.78f),Dyes[0]);
-            Layer("hair",player.Hair,new Color(.28f,.13f,.08f),Color.white);
-            Layer("mask",player.Mask,Metals[1],new Color(.63f,.84f,.95f));
-            Layer("skin",player.Skin,new Color(.72f,.4f,.25f),new Color(1,.86f,.76f));
-            if (!image.sprite) return;
-            bool jp = origin=="japanese", eu = origin=="european";
-            var size = image.rectTransform.sizeDelta;
-            float aspect = image.sprite.rect.width / image.sprite.rect.height;
-            float scale = Mathf.Min(size.y,size.x/aspect)/460f;
-            float half = aspect*230;
-            Image Piece(string key,float x,float y,float w,float h)
-            {
-                var part = CreateImage(image.transform,key,new Vector2(x-half,230-y)*scale,new Vector2(w,h)*scale);
-                part.sprite = LoadSprite(key);
-                part.raycastTarget = false;
-                return part;
-            }
-            float chest = 138;
-            if (player.Armor?.IsArmor == true) Piece("worn_mail",chest,137,121,104);
-            if (player.Helmet?.IsHelmet == true) Piece("worn_helm",153,46,94,92);
-            if (player.HasJob) Piece("worn_"+player.Job.Id,chest-21,197,35,35);
-            if (player.HasWeapon)
-            {
-                string id = player.Weapon.Id=="starter_japanese" ? "wooden_blade" : player.Weapon.Id;
-                float length = id=="starter_chinese" ? 225 : id=="starter_european" ? 139 : 183;
-                var weapon = Piece("held_"+id,207,250,length*.2f,length);
-                weapon.rectTransform.pivot = new Vector2(.5f,.85f);
-                weapon.rectTransform.localRotation = Quaternion.Euler(0,0,jp ? 29 : eu ? 34 : 22);
-            }
-            if (player.HasShield) Piece("worn_round_shield",70,246,111,115);
-            else if (player.HasSecondWeapon)
-            {
-                var id = player.SecondWeapon.Id;
-                var offhand = Piece("offhand",70,250,32,160);
-                offhand.sprite = LoadSprite("held_"+(id=="starter_japanese" ? "wooden_blade" : id));
-                offhand.rectTransform.pivot = new Vector2(.5f,.85f);
-                offhand.rectTransform.localRotation = Quaternion.Euler(0,0,-24);
-            }
+            var cloth = CreateImage(parent, "Standard", pos, new Vector2(width, width * 1.5625f));
+            cloth.sprite = LoadSprite("standard_" + Mathf.Clamp(_progress.FlagShape, 0, 2));
+            cloth.color = Dyes[Mathf.Clamp(_progress.FlagColor, 0, Dyes.Length - 1)];
+            cloth.raycastTarget = false;
+            var mark = CreateImage(cloth.transform, "Crest", new Vector2(0, width * .12f), Vector2.one * width * .52f);
+            mark.sprite = LoadSprite("crest_" + Mathf.Clamp(_progress.Emblem, 0, Crests.Length - 1));
+            mark.color = Metals[Mathf.Clamp(_progress.EmblemColor, 0, Metals.Length - 1)];
+            mark.raycastTarget = false;
         }
+
+        void Dress(Image image, PlayerProgress player) { }
 
         void Settings()
         {
-            Page(3,() => { PlayerPrefs.Save(); ShowTitle(); });
-            void Volume(int y,string key,float initial)
+            Page(3, () => { PlayerPrefs.Save(); ShowTitle(); });
+            void Volume(int y, string key, float initial)
             {
-                var track = CreateImage(_mapRoot,key,AtPage(343,y),new Vector2(370,32));
+                var track = CreateImage(_mapRoot, key, AtPage(343, y), new Vector2(370, 32));
                 track.color = Color.clear;
-                var bar = CreateImage(track.transform,"Track",Vector2.zero,new Vector2(370,8));
+                var bar = CreateImage(track.transform, "Track", Vector2.zero, new Vector2(370, 8));
                 bar.color = Ink;
-                var knob = CreateImage(track.transform,"Handle",Vector2.zero,new Vector2(24,28));
-                knob.color = new Color(.54f,.11f,.12f);
+                var knob = CreateImage(track.transform, "Handle", Vector2.zero, new Vector2(24, 28));
+                knob.color = new Color(.54f, .11f, .12f);
                 var slider = track.gameObject.AddComponent<Slider>();
                 slider.handleRect = knob.rectTransform;
                 slider.targetGraphic = knob;
-                slider.value = PlayerPrefs.GetFloat(key,initial);
-                var value = Caption(Mathf.RoundToInt(slider.value*100).ToString(),470,y,34);
+                slider.value = PlayerPrefs.GetFloat(key, initial);
+                var value = Caption(Mathf.RoundToInt(slider.value * 100).ToString(), 470, y, 34);
                 slider.onValueChanged.AddListener(v =>
                 {
-                    value.text = Mathf.RoundToInt(v*100).ToString();
-                    PlayerPrefs.SetFloat(key,v);
+                    value.text = Mathf.RoundToInt(v * 100).ToString();
+                    PlayerPrefs.SetFloat(key, v);
                     if (key == "mumei.effects") effects.volume = v;
                     else music.volume = v;
                 });
             }
-            Volume(81,"mumei.music",.7f);
-            Volume(131,"mumei.effects",.8f);
-            Tab("全螢幕",296,181,84,24,Screen.fullScreen,() => { Screen.fullScreen = true; StartCoroutine(RefreshDisplay()); });
-            Tab("視窗",393,181,84,24,!Screen.fullScreen,() => { Screen.fullScreen = false; StartCoroutine(RefreshDisplay()); });
-            Caption("繁體中文",356,231,145);
+            Volume(81, "mumei.music", .7f);
+            Volume(131, "mumei.effects", .8f);
+            Tab("全螢幕", 296, 181, 84, 24, Screen.fullScreen, () => { Screen.fullScreen = true; StartCoroutine(RefreshDisplay()); });
+            Tab("視窗", 393, 181, 84, 24, !Screen.fullScreen, () => { Screen.fullScreen = false; StartCoroutine(RefreshDisplay()); });
+            Caption("繁體中文", 356, 231, 145);
         }
 
         System.Collections.IEnumerator RefreshDisplay()
@@ -163,109 +222,346 @@ namespace Mumei
             if (_mapRoot.Find("V16_3")) Settings();
         }
 
+        // =========================================================================
+        // UNICORN OVERLORD ORNATE 3-STEP NAMELESS PRISONER CHARACTER CREATION
+        // =========================================================================
+        void CreationFrame(int step, string title, string subtitle, UnityAction back, string nextLabel, UnityAction next)
+        {
+            SetDefaultHudVisible(false);
+            ClearTemp(_mapRoot);
+
+            // Atmospheric dark oil-painted backdrop
+            var bg = CreateImage(_mapRoot, "CreateBg", Vector2.zero, new Vector2(1280, 720));
+            var stSp = Resources.Load<Sprite>("Sprites/Stages/stage_02_coldbell_keep") ?? LoadSprite("stage_1");
+            bg.sprite = stSp;
+            bg.color = new Color(.30f, .27f, .26f, 1f);
+            var veil = CreateImage(_mapRoot, "CreateVeil", Vector2.zero, new Vector2(1280, 720));
+            veil.color = new Color(.05f, .05f, .07f, .76f);
+
+            // Ornate slate & antique-gold filigree header banner with generous padding!
+            var header = CreateImage(_mapRoot, "CreateHeader", new Vector2(0, 296), new Vector2(1210, 96));
+            OrnatePanel(header, "slate");
+            var hTitle = CreateText(header.transform, "Title", 25, TextAnchor.MiddleLeft, new Vector2(-235, 16), new Vector2(610, 36),
+                $"第 {step}/3 步　·　{title}");
+            hTitle.color = GoldText;
+            var hSub = CreateText(header.transform, "Sub", 15, TextAnchor.MiddleLeft, new Vector2(-235, -18), new Vector2(640, 28), subtitle);
+            hSub.color = CreamText;
+
+            // Ornate embossed Crimson / Iron step tabs on the right
+            string[] stepNames = { "① 監犯外貌", "② 入獄身世", "③ 戰旗徽章" };
+            for (int i = 0; i < 3; i++)
+            {
+                var pip = CreateImage(header.transform, "Pip" + i, new Vector2(215 + i * 150, 0), new Vector2(142, 46));
+                OrnateButton(pip, i + 1 == step ? "crimson" : "iron");
+                var pt = CreateText(pip.transform, "T", 15, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(130, 34), stepNames[i]);
+                pt.color = i + 1 == step ? GoldText : new Color(.78f, .74f, .68f);
+            }
+
+            // Bottom embossed navigation buttons
+            var backBtn = CreateButton(_mapRoot, "返回", new Vector2(-505, -312), new Vector2(178, 54), back);
+            OrnateButton(backBtn.image, "iron");
+            backBtn.GetComponentInChildren<Text>().color = CreamText;
+
+            var nextBtn = CreateButton(_mapRoot, nextLabel, new Vector2(492, -312), new Vector2(228, 56), next);
+            OrnateButton(nextBtn.image, "crimson");
+            nextBtn.GetComponentInChildren<Text>().color = GoldText;
+        }
+
+        // STEP 1: Independent Head Appearance Swapping inside Gothic Stone & Gold Arch
         void Identity()
         {
-            Page(4,() => Slots(true),() => Appearance(Origins[originIndex],Weapons[originIndex]));
-            _progress.Portrait = "ashen_" + Origins[originIndex];
-            var field = CreateImage(_mapRoot,"Name",AtPage(193,83),new Vector2(327,40));
-            field.color = Color.clear;
-            var name = field.gameObject.AddComponent<InputField>();
-            name.textComponent = CreateText(field.transform,"Value",21,TextAnchor.MiddleLeft,Vector2.zero,new Vector2(310,38),"");
-            name.textComponent.supportRichText = false;
-            name.characterLimit = 10;
-            name.text = _progress.HeroNameZh;
-            var summary = Caption(name.text,520,242,145);
-            name.onValueChanged.AddListener(v => summary.text = _progress.HeroNameZh = v);
-            for (int i=0;i<3;i++)
+            _progress.Portrait = "prisoner_base";
+            _progress.Weapon = EquipmentItem.Fist();
+            _progress.Helmet = null;
+            _progress.Armor = null;
+            _progress.Underclothes = null;
+            _progress.Shield = null;
+            _progress.Boots = null;
+            if (string.IsNullOrEmpty(_progress.HeroNameZh) || _progress.HeroNameZh == "無銘武士")
+                _progress.HeroNameZh = "無銘監犯";
+
+            CreationFrame(1, "無銘監犯 · 頭部外貌",
+                "赤身無裝、斷鐐逃亡。頭部外貌獨立換件，共用同一副人形 2D 骨骼。",
+                () => Slots(true), "下一步：入獄身世 →", BackstoryStep);
+
+            // Left: Medieval Gothic Stone & Gold Arch Portrait Frame + soft contact shadow (no board-game ring!)
+            var arch = CreateImage(_mapRoot, "GothicArch", new Vector2(-330, -14), new Vector2(420, 505));
+            var archSp = LoadUiSprite("ui_gothic_arch");
+            if (archSp != null) { arch.sprite = archSp; arch.preserveAspect = true; arch.color = Color.white; }
+            else OrnatePanel(arch, "slate");
+
+            var shadow = CreateImage(arch.transform, "FootShadow", new Vector2(0, -162), new Vector2(195, 42));
+            shadow.sprite = LoadUiSprite("ui_contact_shadow");
+            shadow.raycastTarget = false;
+
+            var rig = HumanoidPaperDollRig.Create(arch.transform, "PrisonerPreviewRig", new Vector2(0, -164), 1.04f);
+            rig.IsCombatStance = false; // Relaxed upright inspection stance in creation!
+            rig.ApplyPlayer(_progress);
+            rig.PlayAnim(RigAnimState.Idle);
+            int skin = Mathf.Clamp(_progress.Skin, 0, 3);
+            rig.SetPaintedCombat("paint_creation_skin_" + skin);
+            int hair = Mathf.Clamp(_progress.Hair, 0, 3);
+            int beard = Mathf.Clamp(_progress.Beard, 0, 3);
+            int scar = Mathf.Clamp(_progress.Scar, 0, 3);
+            if (_progress.ShadowMask)
             {
-                int choice = i;
-                Tab(Countries[i]+"\n"+Weapons[i],149+i*92,126,83,49,originIndex==i,() => { originIndex=choice; Identity(); });
+                // Optional classic black-face / white-eye mask; default is off so face stays visible.
+                rig.SetPaintedOverlays(new[] { "feat_shadow_mask" });
             }
-            Portrait(_progress,520,159,132);
-            Caption(Countries[originIndex]+"　"+Weapons[originIndex],520,258,145);
-            void Story(int y,string[] choices,int index,UnityAction<int> change)
+            else
             {
-                Caption(choices[index],250,y,232);
-                Caption(choices[index],520,273+(y-186)/3,146).fontSize = 16;
-                Hotspot("上一項",117,y,22,26,() => { change((index+choices.Length-1)%choices.Length); Identity(); });
-                Hotspot("下一項",382,y,22,26,() => { change((index+1)%choices.Length); Identity(); });
+                rig.SetPaintedOverlays(new[] {
+                    "feat_hair_" + hair,
+                    "feat_beard_" + beard,
+                    "feat_scar_" + scar
+                });
             }
-            Story(186,new[]{"農家子弟","山村樵夫","市集小販"},_progress.Birth,v=>_progress.Birth=v);
-            Story(225,new[]{"在村中習武","在林間採藥","隨船遠行"},_progress.Youth,v=>_progress.Youth=v);
-            Story(264,new[]{"家鄉遭戰火摧毀","追尋失散親人","尋找安身之所"},_progress.Motive,v=>_progress.Motive=v);
+
+            var caption = CreateText(arch.transform, "PreviewCap", 14, TextAnchor.MiddleCenter, new Vector2(0, -214), new Vector2(360, 28),
+                "初始狀態：赤身粗布纏腰 · 斷裂鐵鐐 · 空手拳擊");
+            caption.color = GoldText;
+
+            // Right: Ornate Dark-Slate Filigree Form Panel
+            var form = CreateImage(_mapRoot, "FormCard", new Vector2(215, -14), new Vector2(610, 500));
+            OrnatePanel(form, "slate");
+
+            CreateText(form.transform, "NameLbl", 18, TextAnchor.MiddleLeft, new Vector2(-180, 178), new Vector2(160, 34), "囚犯名號").color = GoldText;
+            var nameBox = CreateImage(form.transform, "NameBox", new Vector2(62, 178), new Vector2(340, 52));
+            OrnateButton(nameBox, "iron");
+            var nameField = nameBox.gameObject.AddComponent<InputField>();
+            var nameText = CreateText(nameBox.transform, "Val", 20, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(300, 38), "");
+            nameText.color = GoldText;
+            nameField.textComponent = nameText;
+            nameField.text = _progress.HeroNameZh;
+            nameField.onEndEdit.AddListener(v => { if (!string.IsNullOrWhiteSpace(v)) _progress.HeroNameZh = v.Trim(); });
+
+            CreateText(form.transform, "MaskLbl", 18, TextAnchor.MiddleLeft, new Vector2(-180, 114), new Vector2(160, 34), "暗影白瞳").color = GoldText;
+            var maskBtn = CreateButton(form.transform, _progress.ShadowMask ? "開啟（黑面白瞳）" : "關閉（顯示面容）",
+                new Vector2(62, 114), new Vector2(340, 48), () =>
+                {
+                    _progress.ShadowMask = !_progress.ShadowMask;
+                    Identity();
+                });
+            OrnateButton(maskBtn.image, _progress.ShadowMask ? "crimson" : "iron");
+            maskBtn.GetComponentInChildren<Text>().color = _progress.ShadowMask ? GoldText : CreamText;
+
+            void CycleRow(string label, float y, string[] options, int current, System.Action<int> set)
+            {
+                CreateText(form.transform, "L_" + label, 18, TextAnchor.MiddleLeft, new Vector2(-180, y), new Vector2(160, 34), label).color = GoldText;
+
+                // Forged Wrought-Iron Left Arrow Button
+                var bL = CreateButton(form.transform, "", new Vector2(-68, y), new Vector2(56, 44), () =>
+                {
+                    set((current + options.Length - 1) % options.Length);
+                    Identity();
+                });
+                var spL = LoadUiSprite("ui_ico_arrow_l");
+                if (spL != null) { bL.image.sprite = spL; bL.image.preserveAspect = true; bL.image.color = Color.white; }
+                else OrnateButton(bL.image, "iron");
+
+                var valBg = CreateImage(form.transform, "V_" + label, new Vector2(62, y), new Vector2(182, 46));
+                OrnateButton(valBg, "iron");
+                CreateText(valBg.transform, "T", 18, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(160, 34),
+                    options[Mathf.Clamp(current, 0, options.Length - 1)]).color = CreamText;
+
+                // Forged Wrought-Iron Right Arrow Button
+                var bR = CreateButton(form.transform, "", new Vector2(192, y), new Vector2(56, 44), () =>
+                {
+                    set((current + 1) % options.Length);
+                    Identity();
+                });
+                var spR = LoadUiSprite("ui_ico_arrow_r");
+                if (spR != null) { bR.image.sprite = spR; bR.image.preserveAspect = true; bR.image.color = Color.white; }
+                else OrnateButton(bR.image, "iron");
+            }
+
+            CycleRow("髮型樣式", 48, HairNames, _progress.Hair, v => { _progress.Hair = v; });
+            CycleRow("鬍鬚樣式", -14, BeardNames, _progress.Beard, v => { _progress.Beard = v; });
+            CycleRow("膚色基調", -76, SkinNames, _progress.Skin, v => _progress.Skin = v);
+            CycleRow("面部傷疤", -138, ScarNames, _progress.Scar, v => { _progress.Scar = v; });
+
+            var note = CreateText(form.transform, "Note", 14, TextAnchor.MiddleCenter, new Vector2(0, -198), new Vector2(520, 42),
+                "提示：預設顯示面容；「暗影白瞳」可選開啟。髮型／鬍鬚／傷疤疊喺可見面容之上。");
+            note.color = new Color(.80f, .76f, .68f);
         }
 
-        void Look()
+        // STEP 2: Mount & Blade-Style Pre-Prison Backstory Q&A (Ornate Slate + Parchment/Crimson Cards)
+        void BackstoryStep()
         {
-            Page(5,Identity,Banner);
-            Caption(_progress.HeroNameZh+"・"+Countries[originIndex],162,79,99,true).fontSize=16;
-            Portrait(_progress,161,187,198);
-            Choice("頭飾",89,new[]{"補丁頭套","霜灰頭套","酒紅頭套"},_progress.Hood,v=>_progress.Hood=v,Look);
-            Choice("髮色",131,new[]{"藏於頭套","栗色","銀白"},_progress.Hair,v=>_progress.Hair=v,Look);
-            Choice("面具",174,new[]{"黑面白瞳","鎏金護面","冷鐵護面"},_progress.Mask,v=>_progress.Mask=v,Look);
-            Choice("膚色",216,new[]{"自然","古銅","淺色"},_progress.Skin,v=>_progress.Skin=v,Look);
-            Choice("服裝",259,new[]{"原色補丁布衣","松林布衣","赤土布衣"},_progress.Cloth,v=>_progress.Cloth=v,Look);
-            Hotspot("隨機",559,284,71,22,() =>
+            CreationFrame(2, "入獄前身世問答",
+                "回答三道身世抉擇，決定逃犯初始數值、信用與特質（開局一律赤身無裝、空手起步）。",
+                Identity, "下一步：選擇戰旗 →", BannerStep);
+
+            void QuestionColumn(string header, float x, string[] options, int selected, System.Action<int> pick)
             {
-                _progress.Hood=Random.Range(0,3);
-                _progress.Hair=Random.Range(0,3);
-                _progress.Mask=Random.Range(0,3);
-                _progress.Skin=Random.Range(0,3);
-                _progress.Cloth=Random.Range(0,3);
-                Look();
+                var col = CreateImage(_mapRoot, "QCol_" + header, new Vector2(x, -14), new Vector2(388, 496));
+                OrnatePanel(col, "slate");
+                var t = CreateText(col.transform, "H", 20, TextAnchor.MiddleCenter, new Vector2(0, 186), new Vector2(330, 36), header);
+                t.color = GoldText;
+                for (int i = 0; i < options.Length; i++)
+                {
+                    int idx = i;
+                    var b = CreateButton(col.transform, options[i], new Vector2(0, 108 - i * 92), new Vector2(326, 76), () =>
+                    {
+                        pick(idx);
+                        BackstoryStep();
+                    });
+                    OrnateButton(b.image, selected == idx ? "crimson" : "parchment");
+                    var txt = b.GetComponentInChildren<Text>();
+                    txt.fontSize = 15;
+                    txt.color = selected == idx ? GoldText : CreamText;
+                    txt.GetComponent<Outline>().enabled = true;
+                }
+            }
+
+            QuestionColumn("一 · 入獄前身份", -404, Q1Options, _progress.Birth, v => _progress.Birth = v);
+            QuestionColumn("二 · 入罪緣由", 0, Q2Options, _progress.Youth, v => _progress.Youth = v);
+            QuestionColumn("三 · 越獄之夜", 404, Q3Options, _progress.Motive, v => _progress.Motive = v);
+        }
+
+        // STEP 3: War Banner Color & Emblem Selection (Ornate Gothic Arch + Slate Controls)
+        void BannerStep()
+        {
+            CreationFrame(3, "戰旗顏色與徽章",
+                "為這名無銘逃犯選定反旗色調與紋章，將顯示於地圖行軍與戰鬥介面。",
+                BackstoryStep, "赤身越獄 · 出發！", ConfirmPrisonerDeparture);
+
+            var preview = CreateImage(_mapRoot, "BannerCard", new Vector2(-325, -14), new Vector2(430, 496));
+            OrnatePanel(preview, "slate");
+            var cloth = CreateImage(preview.transform, "Cloth", new Vector2(0, 44), new Vector2(204, 282));
+            cloth.sprite = LoadSprite("standard_" + Mathf.Clamp(_progress.FlagShape, 0, 2));
+            cloth.color = Dyes[Mathf.Clamp(_progress.FlagColor, 0, Dyes.Length - 1)];
+            cloth.preserveAspect = true;
+            var sigil = CreateImage(preview.transform, "Sigil", new Vector2(0, 58), new Vector2(114, 114));
+            sigil.sprite = LoadSprite("crest_" + Mathf.Clamp(crest, 0, Crests.Length - 1));
+            sigil.color = Metals[Mathf.Clamp(_progress.EmblemColor, 0, Metals.Length - 1)];
+            sigil.preserveAspect = true;
+
+            var bName = CreateText(preview.transform, "BName", 22, TextAnchor.MiddleCenter, new Vector2(0, -142), new Vector2(360, 36),
+                $"「{Crests[Mathf.Clamp(crest, 0, Crests.Length - 1)]}」戰旗");
+            bName.color = GoldText;
+            var bSum = CreateText(preview.transform, "BSum", 15, TextAnchor.MiddleCenter, new Vector2(0, -184), new Vector2(370, 36),
+                $"{_progress.HeroNameZh} · 開局赤身無裝（空手拳擊）");
+            bSum.color = CreamText;
+
+            var panel = CreateImage(_mapRoot, "BannerControls", new Vector2(215, -14), new Vector2(610, 496));
+            OrnatePanel(panel, "slate");
+
+            CreateText(panel.transform, "LShape", 18, TextAnchor.MiddleLeft, new Vector2(-190, 178), new Vector2(140, 32), "旗幟形制").color = GoldText;
+            string[] shapes = { "燕尾旗", "方戰旗", "三角旗" };
+            for (int i = 0; i < 3; i++)
+            {
+                int idx = i;
+                var b = CreateButton(panel.transform, shapes[i], new Vector2(-50 + i * 132, 178), new Vector2(122, 46), () =>
+                {
+                    _progress.FlagShape = idx;
+                    BannerStep();
+                });
+                OrnateButton(b.image, _progress.FlagShape == idx ? "crimson" : "iron");
+                b.GetComponentInChildren<Text>().color = _progress.FlagShape == idx ? GoldText : CreamText;
+            }
+
+            CreateText(panel.transform, "LDye", 18, TextAnchor.MiddleLeft, new Vector2(-190, 108), new Vector2(140, 32), "戰旗底色").color = GoldText;
+            for (int i = 0; i < Dyes.Length; i++)
+            {
+                int idx = i;
+                var swFrame = CreateImage(panel.transform, "DyeF_" + i, new Vector2(-88 + i * 90, 108), new Vector2(74, 48));
+                OrnateButton(swFrame, _progress.FlagColor == idx ? "crimson" : "iron");
+                var sw = CreateButton(swFrame.transform, _progress.FlagColor == idx ? "✓" : "", Vector2.zero, new Vector2(56, 32), () =>
+                {
+                    _progress.FlagColor = idx;
+                    BannerStep();
+                });
+                sw.image.sprite = null;
+                sw.image.color = Dyes[idx];
+            }
+
+            CreateText(panel.transform, "LCrest", 18, TextAnchor.MiddleLeft, new Vector2(-190, 26), new Vector2(140, 32), "戰旗紋章").color = GoldText;
+            for (int i = 0; i < Crests.Length; i++)
+            {
+                int idx = i;
+                int row = i / 4, col = i % 4;
+                var b = CreateButton(panel.transform, Crests[i], new Vector2(-100 + col * 116, 26 - row * 54), new Vector2(110, 44), () =>
+                {
+                    crest = idx;
+                    _progress.Emblem = idx;
+                    BannerStep();
+                });
+                OrnateButton(b.image, crest == idx ? "crimson" : "iron");
+                var bt = b.GetComponentInChildren<Text>();
+                bt.fontSize = 14;
+                bt.color = crest == idx ? GoldText : CreamText;
+            }
+
+            CreateText(panel.transform, "LMetal", 18, TextAnchor.MiddleLeft, new Vector2(-190, -104), new Vector2(140, 32), "紋章金屬").color = GoldText;
+            string[] metalNames = { "黑鐵", "古金", "銀白" };
+            for (int i = 0; i < Metals.Length; i++)
+            {
+                int idx = i;
+                var b = CreateButton(panel.transform, metalNames[i], new Vector2(-50 + i * 132, -104), new Vector2(122, 46), () =>
+                {
+                    _progress.EmblemColor = idx;
+                    BannerStep();
+                });
+                OrnateButton(b.image, _progress.EmblemColor == idx ? "crimson" : "iron");
+                b.GetComponentInChildren<Text>().color = _progress.EmblemColor == idx ? GoldText : CreamText;
+            }
+
+            var rndBtn = CreateButton(panel.transform, "隨機戰旗", new Vector2(0, -182), new Vector2(188, 48), () =>
+            {
+                crest = Random.Range(0, Crests.Length);
+                _progress.Emblem = crest;
+                _progress.FlagShape = Random.Range(0, 3);
+                _progress.FlagColor = Random.Range(0, Dyes.Length);
+                _progress.EmblemColor = Random.Range(0, Metals.Length);
+                BannerStep();
             });
+            OrnateButton(rndBtn.image, "iron");
+            rndBtn.GetComponentInChildren<Text>().color = CreamText;
         }
 
-        void Choice(string key,int y,string[] names,int index,UnityAction<int> select,UnityAction refresh)
+        void ConfirmPrisonerDeparture()
         {
-            Caption(names[index],494,y,170);
-            void Shift(int delta)
+            _progress.MaxHp = 30;
+            _progress.Gold = 0;
+            _progress.Credit = 45;
+            _progress.FistBonus = 0;
+            _progress.Weapon = EquipmentItem.Fist();
+            _progress.SecondWeapon = null;
+            _progress.Helmet = null;
+            _progress.Armor = null;
+            _progress.Underclothes = null;
+            _progress.Shield = null;
+            _progress.Boots = null;
+            _progress.Job = null;
+            _progress.Inventory.Clear();
+            _progress.Positions.Clear();
+
+            switch (_progress.Birth)
             {
-                select((index+names.Length+delta)%names.Length);
-                refresh();
+                case 0: _progress.MaxHp += 4; _progress.TraitZh = "鐵匠體魄"; break;
+                case 1: _progress.Credit += 10; _progress.AddToPack(EquipmentItem.Bandage()); _progress.TraitZh = "邊境斥候"; break;
+                case 2: _progress.Credit += 5; _progress.Equip(EquipmentItem.Trade(true)); _progress.TraitZh = "流亡郎中"; break;
+                default: _progress.FistBonus += 1; _progress.Credit -= 10; _progress.TraitZh = "死士鐵拳"; break;
             }
-            Hotspot("上一"+key,394,y,24,28,()=>Shift(-1));
-            Hotspot("下一"+key,544,y,124,28,()=>Shift(1));
-            Hotspot("切換"+key,444,y,76,28,()=>Shift(-1));
-        }
-
-        void DrawStandard(Transform parent,Vector2 pos,float width)
-        {
-            var cloth = CreateImage(parent,"Standard",pos,new Vector2(width,width*1.5625f));
-            cloth.sprite = LoadSprite("standard_"+_progress.FlagShape);
-            cloth.color = Dyes[_progress.FlagColor];
-            cloth.raycastTarget = false;
-            var mark = CreateImage(cloth.transform,"Crest",new Vector2(0,width*.12f),Vector2.one*width*.52f);
-            mark.sprite = LoadSprite("crest_"+_progress.Emblem);
-            mark.color = Metals[_progress.EmblemColor];
-            mark.raycastTarget = false;
-        }
-
-        void Banner()
-        {
-            Page(6,Look,() => Depart(Crests[crest]));
-            Caption(Crests[crest],162,79,99,true);
-            Choice("旗形",90,new[]{"燕尾旗","方旗","尖旗"},_progress.FlagShape,v=>_progress.FlagShape=v,Banner);
-            Choice("底色",125,new[]{"深紅","海藍","松綠","暮紫"},_progress.FlagColor,v=>_progress.FlagColor=v,Banner);
-            Choice("圖案",159,Crests,crest,v=>crest=v,Banner);
-            Choice("圖案顏色",194,new[]{"墨黑","鎏金","象牙白"},_progress.EmblemColor,v=>_progress.EmblemColor=v,Banner);
-            _progress.Emblem = crest;
-            DrawStandard(_mapRoot,AtPage(161,202),252);
-            for (int i=0;i<Crests.Length;i++)
+            switch (_progress.Youth)
             {
-                int choice=i;
-                var b = Hotspot(Crests[i],418+i*27,236,24,24,() => { crest=choice; Banner(); });
-                b.image.sprite = LoadSprite("crest_"+i);
-                b.image.color = i==crest ? Dyes[0] : Ink;
+                case 0: _progress.Gold += 6; _progress.Credit -= 5; break;
+                case 1: _progress.MaxHp += 4; _progress.Credit += 5; break;
+                case 2: _progress.Credit += 15; _progress.Gold += 2; break;
+                default: _progress.MaxHp += 6; _progress.Gold += 4; break;
             }
-            Hotspot("隨機",559,284,71,22,() =>
+            switch (_progress.Motive)
             {
-                crest=Random.Range(0,7);
-                _progress.FlagShape=Random.Range(0,3);
-                _progress.FlagColor=Random.Range(0,Dyes.Length);
-                _progress.EmblemColor=Random.Range(0,Metals.Length);
-                Banner();
-            });
+                case 0: _progress.FistBonus += 1; break;
+                case 1: _progress.Gold += 8; break;
+                default: _progress.MaxHp += 4; _progress.Credit += 5; break;
+            }
+
+            _progress.Hp = _progress.MaxHp;
+            _progress.Credit = Mathf.Clamp(_progress.Credit, 0, 100);
+            _progress.ArrangeInventory();
+            Depart(Crests[Mathf.Clamp(crest, 0, Crests.Length - 1)]);
         }
     }
 }

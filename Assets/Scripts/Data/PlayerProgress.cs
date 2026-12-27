@@ -6,27 +6,36 @@ namespace Mumei
     [System.Serializable]
     public partial class PlayerProgress
     {
-        public string Portrait = "ashen_japanese";
+        public string Portrait = "prisoner_base";
         public bool AshHood;
         public int Birth, Youth, Motive;
-        public int Hood, Hair, Mask, Skin, Cloth;
-        public int FlagShape, FlagColor, Emblem, EmblemColor;
-        public string Banner;
-        public string HeroNameZh = "無銘武士";
+        public int Hood, Hair = 1, Beard, Scar, Mask, Skin = 1, Cloth;
+        public bool ShadowMask = false;
+        public int FistBonus;
+        public string TraitZh = "無銘逃犯";
+        public int FlagShape, FlagColor, Emblem, EmblemColor = 1;
+        public string Banner = "斷鐐";
+        public string HeroNameZh = "無銘監犯";
         public int MaxHp = 30;
         public int Hp = 30;
         public int Gold = 0;
         public int Turns;
-        public int Credit = 60;
+        public int Credit = 45;
         public EquipmentItem Job;
-        public EquipmentItem Helmet, Armor;
-        public int ArmorBlock => (Helmet?.DefenseBonus ?? 0) + (Armor?.DefenseBonus ?? 0);
+        public EquipmentItem Helmet, Armor, Underclothes, Boots;
+        public int ArmorBlock => (Helmet?.DefenseBonus ?? 0) + (Armor?.DefenseBonus ?? 0) +
+                                 (Underclothes?.DefenseBonus ?? 0) + (Boots?.DefenseBonus ?? 0);
         public int MissingLimbs;
+        public bool BothArmsMissing =>
+            (MissingLimbs & (1 << (int)BodyPart.RightArm)) != 0 &&
+            (MissingLimbs & (1 << (int)BodyPart.LeftArm)) != 0;
+        public bool CanUseFist => !BothArmsMissing;
         public bool HasWeapon => (MissingLimbs & (1 << (int)BodyPart.RightArm)) == 0 && Weapon?.IsWeapon == true && Weapon.Id != "fist";
         public EquipmentItem SecondWeapon;
         public int WeaponCapacity => Job?.Id == "warden" ? 2 : 1;
         public bool HasSecondWeapon => HasWeapon && WeaponCapacity == 2 && SecondWeapon?.IsWeapon == true &&
             (MissingLimbs & (1 << (int)BodyPart.LeftArm)) == 0;
+        public bool IsUnarmed => !HasWeapon && !HasSecondWeapon;
         public int WeaponBonus => (HasWeapon ? Weapon.AttackBonus : 0) + (HasSecondWeapon ? SecondWeapon.AttackBonus : 0);
         public bool HasShield => !HasSecondWeapon && (MissingLimbs & (1 << (int)BodyPart.LeftArm)) == 0 && Shield != null && Shield.IsShield;
         public bool HasJob => Job != null && !string.IsNullOrEmpty(Job.Id);
@@ -47,6 +56,7 @@ namespace Mumei
 
             if (HasWeapon) ApplyUpgrade(faces, Weapon);
             if (HasShield) ApplyUpgrade(faces, Shield);
+            if (Boots != null && Boots.IsBoots) ApplyUpgrade(faces, Boots);
             return faces;
         }
 
@@ -67,9 +77,52 @@ namespace Mumei
         public void Heal(int amount) { Hp = Mathf.Min(MaxHp, Hp + amount); }
         public void TakeDamage(int amount) { Hp = Mathf.Max(0, Hp - amount); }
 
+        public bool UseConsumable(string id)
+        {
+            var item = Inventory.Find(i => i.Id == id && i.IsConsumable);
+            if (item == null) return false;
+            if (item.HealAmount > 0) Heal(item.HealAmount);
+            if (item.RestoresLimbs) MissingLimbs = 0;
+            Inventory.Remove(item);
+            Positions.RemoveAll(p => p.Id == id);
+            return true;
+        }
+
+        public void AddToPack(EquipmentItem item, bool autoEquipIfEmpty = false)
+        {
+            if (item == null) return;
+            // Allow multiple consumables with unique ids
+            if (item.IsConsumable && Inventory.Exists(i => i.Id == item.Id))
+            {
+                int n = 2;
+                string baseId = item.Id;
+                while (Inventory.Exists(i => i.Id == baseId + "_" + n)) n++;
+                item.Id = baseId + "_" + n;
+            }
+            if (!Inventory.Exists(i => i.Id == item.Id))
+                Inventory.Add(item);
+
+            if (autoEquipIfEmpty && !item.IsConsumable)
+            {
+                if (item.IsWeapon && (Weapon == null || Weapon.Id == "fist")) Equip(item);
+                else if (item.IsShield && Shield == null && !HasSecondWeapon) Equip(item);
+                else if (item.IsHelmet && Helmet == null) Equip(item);
+                else if (item.IsArmor && Armor == null) Equip(item);
+                else if (item.IsUnderclothes && Underclothes == null) Equip(item);
+                else if (item.IsBoots && Boots == null) Equip(item);
+                else if (item.IsJob && Job == null) Equip(item);
+            }
+            ArrangeInventory();
+        }
+
         public void Equip(EquipmentItem item)
         {
             if (item == null) return;
+            if (item.IsConsumable)
+            {
+                AddToPack(item, false);
+                return;
+            }
             if (!Inventory.Exists(i => i.Id == item.Id))
                 Inventory.Add(item);
             if (item.IsWeapon)
@@ -91,6 +144,8 @@ namespace Mumei
             }
             else if (item.IsHelmet) Helmet = item;
             else if (item.IsArmor) Armor = item;
+            else if (item.IsUnderclothes) Underclothes = item;
+            else if (item.IsBoots) Boots = item;
         }
     }
 }

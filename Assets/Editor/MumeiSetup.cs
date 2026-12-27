@@ -287,6 +287,224 @@ namespace Mumei.EditorTools
             EditorUtility.DisplayDialog("無銘之途", "已將貼圖設為 Sprite (2D)。", "好");
         }
 
+        public static void CaptureUocharSeveredOnly()
+        {
+            if (!Application.isBatchMode) throw new System.InvalidOperationException("Batch mode only");
+            ForceSpriteImport("Assets/Resources/Sprites/PaperDoll");
+            AssetDatabase.Refresh();
+            EditorSceneManager.OpenScene("Assets/Scenes/Bootstrap.unity");
+            SessionState.SetBool("Mumei.CaptureSeveredOnly", true);
+            EditorApplication.EnterPlaymode();
+        }
+
+        [InitializeOnLoadMethod]
+        static void ResumeCaptureSeveredOnly()
+        {
+            if (!SessionState.GetBool("Mumei.CaptureSeveredOnly", false)) return;
+            EditorApplication.update += RunCaptureSeveredOnly;
+        }
+
+        static void RunCaptureSeveredOnly()
+        {
+            if (!EditorApplication.isPlaying || Time.frameCount < 5) return;
+            EditorApplication.update -= RunCaptureSeveredOnly;
+            SessionState.EraseBool("Mumei.CaptureSeveredOnly");
+            GameBootstrap.Instance.StartCoroutine(CaptureSeveredOnlyScreens());
+        }
+
+        static System.Collections.IEnumerator CaptureSeveredOnlyScreens()
+        {
+            string outDir = "/workspace/mumei-paperdoll-preview/smoke";
+            System.IO.Directory.CreateDirectory(outDir);
+            var canvas = Object.FindObjectOfType<Canvas>();
+            var cam = Camera.main;
+            if (canvas != null && cam != null)
+            {
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = cam;
+                canvas.planeDistance = 10f;
+            }
+            System.Collections.IEnumerator Snap(string filename)
+            {
+                yield return null; yield return null;
+                Canvas.ForceUpdateCanvases();
+                if (cam == null) yield break;
+                var rt = new RenderTexture(1920, 1080, 24);
+                var prev = cam.targetTexture;
+                cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt;
+                var tex = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0); tex.Apply();
+                cam.targetTexture = prev; RenderTexture.active = null; Object.Destroy(rt);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, filename), tex.EncodeToPNG());
+                Object.Destroy(tex);
+                Debug.Log("Captured: " + filename);
+            }
+            var gb = GameBootstrap.Instance;
+            gb.TestStartBattleBare();
+            yield return Snap("uochar_04_battle_bare_prisoner.png");
+            gb.TestDemoSeverAndStrip();
+            yield return Snap("uochar_06_battle_severed_stripped.png");
+            Debug.Log("Mumei severed-only capture COMPLETE!");
+            EditorApplication.Exit(0);
+        }
+
+        public static void VerifyV5AndCapture()
+        {
+            if (!Application.isBatchMode) throw new System.InvalidOperationException("Batch mode only");
+            ForceSpriteImport("Assets/Resources/Sprites/PaperDoll");
+            ForceSpriteImport("Assets/Resources/Sprites/UI");
+            ForceSpriteImport("Assets/Resources/Sprites");
+            AssetDatabase.Refresh();
+            EditorSceneManager.OpenScene("Assets/Scenes/Bootstrap.unity");
+            SessionState.SetBool("Mumei.VerifyV5", true);
+            EditorApplication.EnterPlaymode();
+        }
+
+        [InitializeOnLoadMethod]
+        static void ResumeVerifyV5()
+        {
+            if (!SessionState.GetBool("Mumei.VerifyV5", false)) return;
+            EditorApplication.update += RunVerifyV5;
+        }
+
+        static void RunVerifyV5()
+        {
+            if (!EditorApplication.isPlaying || Time.frameCount < 5) return;
+            EditorApplication.update -= RunVerifyV5;
+            SessionState.EraseBool("Mumei.VerifyV5");
+            try
+            {
+                // 1. Run core + v5 unit assertions
+                if (!GameBootstrap.Instance) throw new System.Exception("GameBootstrap did not initialize");
+                var lib = HumanoidPaperDollRig.SharedLibrary;
+                if (lib == null || lib.GetSprite("Base", "base_Torso") == null || lib.GetSprite("Weapon", "wpn_wooden_blade") == null)
+                    throw new System.Exception("SpriteLibraryAsset failed to load PaperDoll sprites");
+
+                // Unarmed fist fallback checks
+                var p = new PlayerProgress { Weapon = EquipmentItem.Fist(), MissingLimbs = 0 };
+                if (!p.IsUnarmed || !p.CanUseFist) throw new System.Exception("Unarmed fist check failed");
+                p.MissingLimbs = 1 << (int)BodyPart.RightArm;
+                if (!p.CanUseFist) throw new System.Exception("Single intact arm should still allow fist");
+                p.MissingLimbs = (1 << (int)BodyPart.RightArm) | (1 << (int)BodyPart.LeftArm);
+                if (p.CanUseFist) throw new System.Exception("Both arms severed should disable fist");
+
+                // Enemy part-targeted gear strip + loot pool checks
+                var c = new CombatController();
+                p.MissingLimbs = 0;
+                c.StartCombat(p, false, false, _ => null);
+                var strippedWpn = c.TryStripEnemyGear(c.Enemy, BodyPart.RightArm, true);
+                if (strippedWpn == null || c.Enemy.HasActiveWeapon || c.LootPool.Count != 1)
+                    throw new System.Exception("Enemy weapon strip / loot pool failed");
+
+                // Chest combined loot pool & consumable use checks
+                p.Hp = 15;
+                p.MissingLimbs = 1 << (int)BodyPart.LeftArm;
+                p.AddToPack(EquipmentItem.RegenPotion());
+                if (!p.UseConsumable("regen_potion") || p.MissingLimbs != 0 || p.Hp != 21)
+                    throw new System.Exception("RegenPotion consumable check failed");
+
+                // Original inventory bounds/collision checks
+                var invTest = new PlayerProgress { Weapon = EquipmentItem.WoodenBlade() };
+                invTest.Equip(EquipmentItem.Trade(false));
+                invTest.Inventory.Add(EquipmentItem.LongBlade());
+                invTest.ArrangeInventory();
+                if (invTest.MoveItem("long_blade", Storage.Gear, 0, 0) ||
+                    invTest.MoveItem("long_blade", Storage.Gear, 4, 2) ||
+                    !invTest.MoveItem("long_blade", Storage.Gear, 2, 3))
+                    throw new System.Exception("Inventory collision/bounds check failed");
+
+                Debug.Log("Mumei v5 unit assertions ALL PASSED!");
+                GameBootstrap.Instance.StartCoroutine(CaptureV5Screens());
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogException(ex);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        static System.Collections.IEnumerator CaptureV5Screens()
+        {
+            string outDir = "/workspace/mumei-paperdoll-preview/smoke";
+            System.IO.Directory.CreateDirectory(outDir);
+            var canvas = Object.FindObjectOfType<Canvas>();
+            var cam = Camera.main;
+            if (canvas != null && cam != null)
+            {
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = cam;
+                canvas.planeDistance = 10f;
+            }
+
+            System.Collections.IEnumerator Snap(string filename)
+            {
+                yield return null;
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                if (cam != null)
+                {
+                    var rt = new RenderTexture(1920, 1080, 24);
+                    var prev = cam.targetTexture;
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    var tex = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+                    tex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+                    tex.Apply();
+                    cam.targetTexture = prev;
+                    RenderTexture.active = null;
+                    Object.Destroy(rt);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, filename), tex.EncodeToPNG());
+                    Object.Destroy(tex);
+                    Debug.Log("Captured: " + filename);
+                }
+            }
+
+            var gb = GameBootstrap.Instance;
+            gb.TestOpenCreation(1);
+            yield return Snap("uochar_01_create_step1_head.png");
+            gb.TestOpenCreation(2);
+            yield return Snap("uochar_02_create_step2_backstory.png");
+            gb.TestOpenCreation(3);
+            yield return Snap("uochar_03_create_step3_banner.png");
+            gb.TestStartBattleBare();
+            yield return Snap("uochar_04_battle_bare_prisoner.png");
+            gb.TestOpenBattleBagEquipped();
+            yield return Snap("uochar_05_battle_bag_overlay.png");
+            gb.TestDemoSeverAndStrip();
+            yield return Snap("uochar_06_battle_severed_stripped.png");
+
+            gb.TestShowStage("stage_02_coldbell_keep", false, false, "bandit");
+            yield return Snap("uochar_07_stage_coldbell_keep.png");
+            gb.TestShowStage("stage_03_molten_court", false, false, "sentinel");
+            yield return Snap("uochar_08_stage_molten_court_sentinel.png");
+            gb.TestShowStage("stage_05_sewer", false, true, "boss");
+            yield return Snap("uochar_09_stage_sewer_boss.png");
+            gb.TestShowStage("stage_06_ruined_chapel", false, false, "merchant");
+            yield return Snap("uochar_10_stage_ruined_chapel_merchant.png");
+
+            gb.TestCreationLook(3, 2, 2, 1);
+            yield return Snap("uochar_11_create_step1_hair_beard_skin_scar.png");
+            gb.TestOutfitPartial("tunic");
+            yield return Snap("uochar_12_battle_tunic_only.png");
+            gb.TestOutfitPartial("weapon");
+            yield return Snap("uochar_13_battle_weapon_only.png");
+            gb.TestOutfitPartial("shield");
+            yield return Snap("uochar_14_battle_shield_only.png");
+
+            gb.TestShowStage("stage_08_plains_road", false, false, "bandit");
+            yield return Snap("uochar_15_stage_plains_road.png");
+            gb.TestShowStage("stage_12_throne_hall", false, false, "sentinel");
+            yield return Snap("uochar_16_stage_throne_hall.png");
+            gb.TestShowStage("stage_15_war_camp", false, true, "boss");
+            yield return Snap("uochar_17_stage_war_camp.png");
+            gb.TestShowStage("stage_07_harbor_dock", false, false, "bandit");
+            yield return Snap("uochar_18_stage_harbor_dock.png");
+
+            Debug.Log("Mumei UO-character smoke screenshots COMPLETE!");
+            EditorApplication.Exit(0);
+        }
+
         static void ForceSpriteImport(string folder)
         {
             if (!System.IO.Directory.Exists(folder)) return;
@@ -300,6 +518,11 @@ namespace Mumei.EditorTools
                 importer.spriteImportMode = SpriteImportMode.Single;
                 importer.mipmapEnabled = false;
                 importer.filterMode = FilterMode.Bilinear;
+                string fn = System.IO.Path.GetFileNameWithoutExtension(path);
+                if (fn == "ui_panel_slate") importer.spriteBorder = new Vector4(150, 120, 150, 120);
+                else if (fn == "ui_panel_leather") importer.spriteBorder = new Vector4(150, 120, 150, 120);
+                else if (fn.StartsWith("ui_btn_")) importer.spriteBorder = new Vector4(70, 28, 70, 28);
+                else if (fn == "ui_hp_frame_ornate") importer.spriteBorder = new Vector4(44, 12, 44, 12);
                 importer.SaveAndReimport();
             }
         }

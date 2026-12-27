@@ -55,8 +55,8 @@ namespace Mumei
                 case DieFace.Attack: return "攻擊";
                 case DieFace.Defense: return "防禦";
                 case DieFace.Heal: return "回復";
-                case DieFace.Move: return "移動";
-                case DieFace.Turn: return "轉身";
+                case DieFace.Move: return "閃避";
+                case DieFace.Turn: return "蓄勢";
                 case DieFace.Blank: return "空白";
                 case DieFace.HeavyStrike: return "重擊";
                 default: return face.ToString();
