@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/workspace/paperdoll_1228/leather_parts_1230/from_generated/collar_pants_fix/_work/tipasm2.py", line 5, in <module>
+    im=Image.open(base+'collar_pants_fix/_work/v6cz_00.png')
+  File "/usr/local/lib/python3.13/dist-packages/PIL/Image.py", line 3654, in open
+    fp = builtins.open(filename, "rb")
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/paperdoll_1228/leather_parts_1230/from_generated/collar_pants_fix/_work/v6cz_00.png'

@@ -1,0 +1,2 @@
+strip 2728
+Counter({'torso': 911, 'lbrR': 664, 'uaL': 408, 'uaR': 353, 'lpel': 342, 'lthL': 22, 'briefs': 20, None: 3, 'lthR': 3, 'faR': 2})

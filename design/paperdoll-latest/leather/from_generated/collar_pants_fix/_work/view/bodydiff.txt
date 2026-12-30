@@ -1,0 +1,6 @@
+opaque 15014 color diff>60 1380 diff>120 600
+jerkin opaque outside mask 369
+mask in region not jerkin 1593
+components 2
+1 15041 324 442 138 318
+2 1 390 390 162 162

@@ -1,0 +1,4 @@
+source size (1024, 1024)
+frame size (768, 768)
+f0 bbox 158 21 651 758
+src bbox 240 25 871 1002

@@ -979,35 +979,55 @@ namespace Mumei
             ClearTemp(_diceRoot);
 
             // 1. Full ~80% Painted Oil-Canvas Battle Stage (y: +360 down to -212, height 576)
-            var stage = CreateImage(_combatRoot, "Stage", new Vector2(0, 72), new Vector2(1280, 576));
-            stage.sprite = LoadBattleStageSprite(elite, boss);
-            // Subtle top sky & bottom road vignettes so slim gold filigree HP bars & foreground feet pop cleanly
-            var topShade = CreateImage(_combatRoot, "TopShade", new Vector2(0, 314), new Vector2(1280, 96));
-            topShade.color = new Color(.04f, .04f, .06f, .44f);
-            topShade.raycastTarget = false;
-            var groundShade = CreateImage(_combatRoot, "GroundShade", new Vector2(0, -172), new Vector2(1280, 92));
-            groundShade.color = new Color(.04f, .03f, .03f, .34f);
-            groundShade.raycastTarget = false;
+            // Latest UO battle plate (grid_cells_v4): full 1280x720 background + leather inventory dock.
+            var stage = CreateImage(_combatRoot, "Stage", Vector2.zero, new Vector2(1280, 720));
+            var plate = Resources.Load<Sprite>("Sprites/UOBattle/uo_battle_plate");
+            if (plate == null)
+            {
+                var plateTex = Resources.Load<Texture2D>("Sprites/UOBattle/uo_battle_plate");
+                if (plateTex != null) plate = Sprite.Create(plateTex, new Rect(0, 0, plateTex.width, plateTex.height), new Vector2(0.5f, 0.5f), 100f);
+            }
+            stage.sprite = plate != null ? plate : LoadBattleStageSprite(elite, boss);
+            stage.color = Color.white;
 
-            // 2. Compact (~20% height) Ornate Dark-Stone & Double-Gold Bottom Command Dock (y: -210 down to -360)
+            // Old command-dock art stays off the battle screen; the plate already paints the bottom panel.
             var dock = CreateImage(_combatRoot, "WarTable", new Vector2(0, -284), new Vector2(1280, 154));
-            var dockSp = LoadUiSprite("ui_command_dock");
-            if (dockSp != null) { dock.sprite = dockSp; dock.color = Color.white; }
-            else { dock.color = new Color(.07f, .08f, .11f, .97f); }
+            dock.color = Color.clear;
+            dock.raycastTarget = false;
 
             _titleText.text = boss ? "頭目戰" : elite ? "精銳戰" : "戰鬥";
 
-            // 3. Soft Grounded Contact Shadows under Foreground Fighters (NO ground circles!)
-            var shadowSp = LoadUiSprite("ui_contact_shadow");
-            _playerShadow = CreateImage(_combatRoot, "PlayerShadow", PlayerSpot + new Vector2(0, 4), new Vector2(224, 46));
-            if (shadowSp != null) _playerShadow.sprite = shadowSp;
-            else _playerShadow.color = new Color(0, 0, 0, .42f);
+            // 3. Long leftward ground cast shadows (match grid_cells_v4), not soft ovals / foot blobs
+            var shadowSp = LoadUiSprite("ui_cast_shadow");
+            if (shadowSp == null) shadowSp = LoadUiSprite("ui_contact_shadow");
+            // Shadow art denser on its right (feet) and stretches left; shift center left so feet sit under the fighter.
+            var shadowOff = new Vector2(-110f, -4f);
+            var shadowSize = new Vector2(480f, 96f);
+            _playerShadow = CreateImage(_combatRoot, "PlayerShadow", PlayerSpot + shadowOff, shadowSize);
+            if (shadowSp != null)
+            {
+                _playerShadow.sprite = shadowSp;
+                _playerShadow.color = Color.white;
+                _playerShadow.preserveAspect = false;
+            }
+            else _playerShadow.color = new Color(0, 0, 0, .55f);
             _playerShadow.raycastTarget = false;
+            _playerShadow.enabled = false; // figure shadow is projected from the paper doll
+            // Keep shadows just above the stage plate so they sit on the ground art.
+            var stageTf = _combatRoot.Find("Stage");
+            if (stageTf != null) _playerShadow.transform.SetSiblingIndex(stageTf.GetSiblingIndex() + 1);
 
-            _enemyShadow = CreateImage(_combatRoot, "EnemyShadow", EnemySpot + new Vector2(0, 4), new Vector2(boss ? 248 : 224, 46));
-            if (shadowSp != null) _enemyShadow.sprite = shadowSp;
-            else _enemyShadow.color = new Color(0, 0, 0, .42f);
+            _enemyShadow = CreateImage(_combatRoot, "EnemyShadow", EnemySpot + shadowOff, boss ? new Vector2(510f, 104f) : shadowSize);
+            if (shadowSp != null)
+            {
+                _enemyShadow.sprite = shadowSp;
+                _enemyShadow.color = Color.white;
+                _enemyShadow.preserveAspect = false;
+            }
+            else _enemyShadow.color = new Color(0, 0, 0, .55f);
             _enemyShadow.raycastTarget = false;
+            _enemyShadow.enabled = false;
+            if (stageTf != null) _enemyShadow.transform.SetSiblingIndex(stageTf.GetSiblingIndex() + 2);
 
             // 4. Shared Humanoid 2D Skeletal Paper-Doll Rigs (Large Foreground ~60% Stage Height, Combat Stance!)
             _combat.OnCombatEnded = null;
@@ -1061,11 +1081,33 @@ namespace Mumei
             };
 
             // 5. Ultra-Slim Gothic Filigree Top HP Bars (NO heavy dark rectangular boxes!)
-            BuildTopHpBar(true, -326, 326);
-            BuildTopHpBar(false, 326, 326);
+            // Painted bars on the new plate: left x 133-524 y 42-52, right x 758-1148 y 42-52.
+            // Canvas center is (640,360) from top-left pixels.
+            BuildTopHpBar(true, (133f+524f)*0.5f - 640f, 360f - 47f);
+            BuildTopHpBar(false, (758f+1148f)*0.5f - 640f, 360f - 47f);
 
             RefreshCombatView();
             BuildDiceButtons();
+            // Paper-doll battle: entrance is the assembled rest pose, not a full-frame clip.
+            if (_playerRig != null) _playerRig.PlayAnim(RigAnimState.Idle);
+            if (_enemyRig != null) _enemyRig.PlayAnim(RigAnimState.Idle);
+        }
+
+        System.Collections.IEnumerator PlayUoClip(HumanoidPaperDollRig rig, string prefix, int count, bool loop)
+        {
+            if (rig == null) yield break;
+            int i = 0;
+            while (rig != null)
+            {
+                rig.SetPaintedCombat(prefix + "_" + i.ToString("00"));
+                yield return new WaitForSeconds(0.09f);
+                i++;
+                if (i >= count)
+                {
+                    if (!loop) break;
+                    i = 0;
+                }
+            }
         }
 
         void BuildTopHpBar(bool isPlayer, float x, float y)
@@ -1075,19 +1117,20 @@ namespace Mumei
             root.color = Color.clear;
             root.raycastTarget = false;
 
-            var track = CreateImage(root.transform, "Track", new Vector2(isPlayer ? 20f : -20f, 0f), new Vector2(350, 30));
-            track.color = new Color(.06f, .07f, .09f, .95f);
+            var track = CreateImage(root.transform, "Track", Vector2.zero, new Vector2(isPlayer ? 384f : 384f, 12f));
+            track.color = Color.clear;
             track.raycastTarget = false;
 
-            var fill = CreateImage(track.transform, "Fill", new Vector2(isPlayer ? -173 : 173, 0), new Vector2(346, 26));
+            var fill = CreateImage(track.transform, "Fill", new Vector2(isPlayer ? -192f : 192f, 0), new Vector2(384f, 12f));
             fill.rectTransform.pivot = new Vector2(isPlayer ? 0f : 1f, 0.5f);
-            var fillSp = LoadUiSprite(isPlayer ? "ui_hp_fill_player" : "ui_hp_fill_enemy");
+            var fillSp = LoadUiSprite("ui_hp_fill_player");
             if (fillSp != null) { fill.sprite = fillSp; fill.color = Color.white; }
             else fill.color = isPlayer ? new Color(.34f, .74f, .42f, 1f) : new Color(.78f, .18f, .16f, 1f);
             fill.raycastTarget = false;
 
             // Slim gothic wrought-iron & antique-gold filigree bar frame overlaid cleanly on top
             var frame = CreateImage(root.transform, "OrnateFrame", Vector2.zero, new Vector2(540, 152));
+            frame.enabled = false;
             var frameSp = LoadUiSprite("ui_hp_frame_ornate");
             if (frameSp != null)
             {
@@ -1101,15 +1144,20 @@ namespace Mumei
             frame.raycastTarget = false;
 
             // Clean crisp nameplate & HP text directly underneath the slim bar
-            var txt = CreateText(root.transform, isPlayer ? "PHP" : "EHP", 17,
-                isPlayer ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight,
-                new Vector2(isPlayer ? -14 : 14, -88), new Vector2(400, 26), "");
-            txt.color = new Color(.97f, .92f, .80f);
+            var txt = CreateText(root.transform, isPlayer ? "PHP" : "EHP", 22,
+                TextAnchor.MiddleCenter,
+                new Vector2(isPlayer ? -152f : 141f, 27f), new Vector2(160, 36), "");
+            txt.color = Color.white;
+            txt.fontStyle = FontStyle.Bold;
+            var outline = txt.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.05f, 0.05f, 0.06f, 0.95f);
+            outline.effectDistance = new Vector2(1.6f, -1.6f);
             txt.raycastTarget = false;
 
             // 3D Metallic Heater Shield Block Badge (replacing plain "擋0" text!)
             float shieldX = isPlayer ? 214f : -214f;
             var shBadge = CreateImage(root.transform, "ShieldBadge", new Vector2(shieldX, -88), new Vector2(34, 38));
+            shBadge.gameObject.SetActive(false);
             var shSp = LoadUiSprite("ui_icon_shield");
             if (shSp != null) { shBadge.sprite = shSp; shBadge.preserveAspect = true; shBadge.color = Color.white; }
             else shBadge.color = new Color(.45f, .50f, .58f, 1f);
@@ -1149,23 +1197,17 @@ namespace Mumei
                 bool pMissing = sevArm || sevLeg;
                 bool hasTunic = _progress.Underclothes != null;
                 bool hasArmor = _progress.Armor != null;
-                bool hasBoots = _progress.Boots != null && !sevLeg;
+                bool hasBoots = _progress.Boots != null; // severed pose keeps the boot on the remaining leg
                 bool hasHelm = _progress.Helmet != null;
                 bool hasShield = _progress.HasShield;
                 bool hasWeapon = _progress.HasWeapon && !sevArm;
                 int gearBits = (hasTunic ? 1 : 0) + (hasArmor ? 1 : 0) + (hasBoots ? 1 : 0) + (hasHelm ? 1 : 0) + (hasShield ? 1 : 0) + (hasWeapon ? 1 : 0);
-                string pPaint = pMissing ? "paint_prisoner_severed_v2" : "paint_prisoner";
-                // Single-piece geared full paints keep Unicorn-Overlord pose consistency when overlays would double-body.
-                if (!pMissing && gearBits == 1)
-                {
-                    if (hasTunic) pPaint = "paint_prisoner_tunic";
-                    else if (hasWeapon) pPaint = "paint_prisoner_weapon";
-                    else if (hasShield) pPaint = "paint_prisoner_shield";
-                }
-                _playerRig.SetPaintedCombat(pPaint);
+                // Skeletal paper doll cut from the approved painted protagonist. Do not swap full frames.
+                _playerRig.EnableUoPaperDoll(false, sevLeg);
+                _playerRig.SetUoGear(hasArmor, hasBoots, hasShield, hasWeapon);
                 var layers = new System.Collections.Generic.List<string>();
                 if (_progress.ShadowMask) layers.Add("overlay_shadow_mask");
-                if (pPaint == "paint_prisoner" || pPaint == "paint_prisoner_severed_v2")
+                if (false)
                 {
                     if (hasTunic) layers.Add("outfit_tunic");
                     if (hasArmor) layers.Add("outfit_armor");
@@ -1180,7 +1222,7 @@ namespace Mumei
                     if (hasBoots) layers.Add("outfit_boots");
                     if (hasHelm) layers.Add("outfit_helm");
                 }
-                _playerRig.SetPaintedOverlays(layers.ToArray());
+                _playerRig.SetPaintedOverlays(System.Array.Empty<string>());
             }
             if (_enemyRig != null)
             {
@@ -1188,17 +1230,7 @@ namespace Mumei
                 _enemyRig.ApplyEnemy(_combat.Enemy);
                 _enemyRig.Root.anchoredPosition = EnemySpot;
                 _enemyRig.SetFacing(Facing.Left, _enemyRigScale);
-                string preset = string.IsNullOrEmpty(_combat.Enemy.RigPreset) ? "bandit" : _combat.Enemy.RigPreset;
-                if (preset == "bandit")
-                {
-                    bool stripped = !_combat.Enemy.HasActiveWeapon || _combat.Enemy.EquipHelmet == null;
-                    _enemyRig.SetPaintedCombat(stripped ? "paint_bandit_disarmed" : "paint_bandit");
-                }
-                else if (preset == "sentinel") _enemyRig.SetPaintedCombat("paint_sentinel");
-                else if (preset == "boss") _enemyRig.SetPaintedCombat("paint_boss");
-                else if (preset == "merchant") _enemyRig.SetPaintedCombat("paint_merchant");
-                else if (preset == "hero") _enemyRig.SetPaintedCombat("paint_enemy_hero");
-                else _enemyRig.SetPaintedCombat("paint_bandit");
+                _enemyRig.EnableUoPaperDoll(true, false);
             }
 
             if (_playerHpFill != null)
@@ -1209,8 +1241,8 @@ namespace Mumei
             string pStyle = _progress.IsUnarmed ? "拳" : _progress.Weapon.NameZh;
             string eStyle = _combat.Enemy.HasActiveWeapon ? _combat.Enemy.EquipWeapon.NameZh : "空手拳";
             string pFocus = _combat.Player.FocusBonus > 0 ? $" · 蓄+{_combat.Player.FocusBonus}" : "";
-            _playerHpText.text = $"{_combat.Player.NameZh} [{pStyle}]  HP {_combat.Player.Hp}/{_combat.Player.MaxHp}{pFocus}";
-            _enemyHpText.text = $"HP {_combat.Enemy.Hp}/{_combat.Enemy.MaxHp}  [{eStyle}] {_combat.Enemy.NameZh}";
+            _playerHpText.text = $"{_combat.Player.Hp}/{_combat.Player.MaxHp}";
+            _enemyHpText.text = $"{_combat.Enemy.Hp}/{_combat.Enemy.MaxHp}";
             if (_playerBlockText != null) _playerBlockText.text = _combat.Player.Block.ToString();
             if (_enemyBlockText != null) _enemyBlockText.text = _combat.Enemy.Block.ToString();
             _logText.text = _combat.LogZh;
@@ -1322,12 +1354,15 @@ namespace Mumei
             // Trigger 2D skeletal combat animations (dash-in -> strike -> retreat-back)
             if (_playerRig != null)
             {
-                if (strike) _playerRig.PlayAnim(playerUnarmed ? RigAnimState.Punch : (heavy || combo ? RigAnimState.Heavy : RigAnimState.Attack), 0.50f);
+                if (playerSevered) _playerRig.PlayAnim(RigAnimState.Sever_Disarm, 0.5f);
+                else if (strike) _playerRig.PlayAnim(playerUnarmed ? RigAnimState.Punch : (heavy || combo ? RigAnimState.Heavy : RigAnimState.Attack), 0.50f);
                 else if (guard) _playerRig.PlayAnim(RigAnimState.Block, 0.48f);
                 else _playerRig.PlayAnim(RigAnimState.Move, 0.42f);
             }
             if (_enemyRig != null)
             {
+                
+                
                 if (!_combat.Enemy.IsAlive) _enemyRig.PlayAnim(RigAnimState.Defeat, 0.6f);
                 else if (enemySevered) _enemyRig.PlayAnim(RigAnimState.Sever_Disarm, 0.52f);
                 else if (hit) _enemyRig.PlayAnim(RigAnimState.Hit, 0.44f);
@@ -1353,13 +1388,13 @@ namespace Mumei
                 {
                     var p = a + new Vector2((b.x - a.x) * .36f * k, 0);
                     _playerRig.Root.anchoredPosition = p;
-                    if (_playerShadow != null) _playerShadow.rectTransform.anchoredPosition = p + new Vector2(0, 4);
+                    if (_playerShadow != null) _playerShadow.rectTransform.anchoredPosition = p + new Vector2(-72f, 2f);
                 }
                 if (hit && _enemyRig != null)
                 {
                     var q = b + new Vector2(22f * k, 0);
                     _enemyRig.Root.anchoredPosition = q;
-                    if (_enemyShadow != null) _enemyShadow.rectTransform.anchoredPosition = q + new Vector2(0, 4);
+                    if (_enemyShadow != null) _enemyShadow.rectTransform.anchoredPosition = q + new Vector2(-72f, 2f);
                 }
                 if (slash != null)
                 {
@@ -1372,8 +1407,8 @@ namespace Mumei
                 yield return null;
             }
 
-            if (_playerShadow != null) _playerShadow.rectTransform.anchoredPosition = PlayerSpot + new Vector2(0, 4);
-            if (_enemyShadow != null) _enemyShadow.rectTransform.anchoredPosition = EnemySpot + new Vector2(0, 4);
+            if (_playerShadow != null) _playerShadow.rectTransform.anchoredPosition = PlayerSpot + new Vector2(-110f, -4f);
+            if (_enemyShadow != null) _enemyShadow.rectTransform.anchoredPosition = EnemySpot + new Vector2(-110f, -4f);
             if (slash != null) Destroy(slash.gameObject);
             if (dealt != null) Destroy(dealt.gameObject);
             if (taken != null) Destroy(taken.gameObject);
@@ -1428,6 +1463,7 @@ namespace Mumei
             foreach (int x in new[] { -564, 564 })
             {
                 var card = CreateImage(_diceRoot, "Condition", new Vector2(x, 82), new Vector2(150, 232));
+                card.gameObject.SetActive(false);
                 var pFrame = LoadUiSprite("ui_injury_plaque") ?? HumanoidPaperDollRig.LoadPartSprite("ui_parchment_frame");
                 if (pFrame != null) { card.sprite = pFrame; card.preserveAspect = true; card.color = Color.white; }
                 else OrnatePanel(card, "slate");
@@ -1438,14 +1474,14 @@ namespace Mumei
                 lbl.fontStyle = FontStyle.Bold;
                 lbl.raycastTarget = false;
             }
-            DrawBody(_combat.Player, -564);
-            DrawBody(_combat.Enemy, 564);
+            // Old injury-body diagrams are not part of the new battle plate.
 
             // 2. Top Center Compact Embossed Antique-Gold Circular Turn Medallion
             var emblem = CreateImage(_diceRoot, "RoundEmblem", new Vector2(0, 318), new Vector2(84, 84));
+            emblem.sprite = null; emblem.color = Color.clear;
             var embSp = LoadUiSprite("ui_turn_emblem") ?? HumanoidPaperDollRig.LoadPartSprite("ui_turn_emblem");
             if (embSp != null) { emblem.sprite = embSp; emblem.preserveAspect = true; emblem.color = Color.white; }
-            else Frame(emblem, "brass");
+            else { emblem.sprite = null; emblem.color = Color.clear; }
             emblem.raycastTarget = false;
             var rNum = CreateText(emblem.transform, "Round", 17, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(72, 48),
                 "第 " + _combat.Round + "\n回合");
@@ -1455,6 +1491,7 @@ namespace Mumei
 
             // 3. Slim Wrought-Iron & Antique-Gold Stage Nameplate Ribbon below Medallion
             var ribbon = CreateImage(_diceRoot, "Forecast", new Vector2(0, 260), new Vector2(_combat.SpecialReady ? 430 : 254, 38));
+            ribbon.gameObject.SetActive(false);
             var ribSp = LoadUiSprite("ui_stage_ribbon");
             if (false && ribSp != null && !_combat.SpecialReady)
             {
@@ -1470,41 +1507,14 @@ namespace Mumei
 
             if (popup) return;
 
-            // 4. Compact Bottom Command Dock: 3D Carved Wood & Bronze Dice Tray Centered
-            var tray = CreateImage(_diceRoot, "DiceTrayBase", new Vector2(0, -286), new Vector2(548, 128));
-            var traySp = LoadUiSprite("ui_dice_tray");
-            if (traySp != null) { tray.sprite = traySp; tray.color = Color.white; }
-            else OrnatePanel(tray, "leather");
-
-            string modeHint = _progress.IsUnarmed
-                ? (_progress.CanUseFist ? "目前姿態：空手拳擊（無武器自動揮拳）" : "雙臂皆斷，無法攻擊！")
-                : $"主手：{_progress.Weapon.NameZh}" + (_progress.HasShield ? $" · 副手：{_progress.Shield.NameZh}" : "");
-            var hintLbl = CreateText(tray.transform, "ModeHint", 14, TextAnchor.MiddleCenter, new Vector2(0, 36), new Vector2(490, 24), modeHint);
-            hintLbl.color = GoldText;
-
-            // Embossed Crimson Roll Button with Ivory Bone Die Icon inside the Carved Dice Tray
-            CreateOrnateIconButton(tray.transform,
-                _combat.Phase == CombatPhase.PlayerRoll ? "擲骰 × " + _progress.DiceCount : "展開骰盤",
-                "crimson", "ui_ico_dice", new Vector2(0, -14), new Vector2(238, 52), ShowRoll);
-
-            // Left of tray: Wax-Seal Crimson Pre-Roll Inventory / Gear Swap Button with Leather Bag Icon
-            CreateOrnateIconButton(_diceRoot, "行囊 / 換裝",
-                _combat.Phase == CombatPhase.PlayerRoll ? "crimson" : "iron",
-                "ui_ico_bag", new Vector2(-468, -286), new Vector2(204, 56), OpenBattleBagOverlay);
-
-            // Right of tray: Forged Iron Battle Log Button with Wax-Seal Scroll Icon
-            var lines = _combat.LogZh.Split('\n');
-            CreateOrnateIconButton(_diceRoot, "戰報", "iron", "ui_ico_scroll",
-                new Vector2(468, -286), new Vector2(182, 56), () =>
-                {
-                    BuildDiceButtons(true);
-                    var hist = CreateImage(_diceRoot, "History", Vector2.zero, new Vector2(820, 430));
-                    OrnatePanel(hist, "slate");
-                    CreateText(hist.transform, "Log", 18, TextAnchor.UpperLeft, Vector2.zero, new Vector2(720, 340),
-                        string.Join("\n", lines, 0, Mathf.Min(12, lines.Length))).color = CreamText;
-                    var closeLog = CreateButton(_diceRoot, "收起", new Vector2(0, -252), new Vector2(158, 48), () => BuildDiceButtons());
-                    OrnateButton(closeLog.image, "iron");
-                });
+            // Old tray and the old bag / battle-log buttons stay off the battle screen.
+            // Invisible roll hit area keeps rolling reachable without drawing a tray.
+            var rollHit = CreateImage(_diceRoot, "RollHit", new Vector2(0, 318), new Vector2(84, 84));
+            rollHit.color = Color.clear;
+            var rollBtn = rollHit.gameObject.AddComponent<Button>();
+            rollBtn.transition = Selectable.Transition.None;
+            rollBtn.onClick.AddListener(ShowRoll);
+            DrawBattleDockInventory();
         }
 
         void ShowRoll()
@@ -1526,9 +1536,8 @@ namespace Mumei
             }
             BuildDiceButtons(true);
             var panel = CreateImage(_diceRoot, "DicePanel", new Vector2(0, -282), new Vector2(820, 146));
-            var traySp = LoadUiSprite("ui_dice_tray");
-            if (traySp != null) { panel.sprite = traySp; panel.color = Color.white; }
-            else OrnatePanel(panel, "leather");
+            panel.color = Color.clear;
+            DrawBattleDockInventory();
             var rolling = new List<Image>();
 
             float startX = -(_combat.PendingActions.Count - 1) * 52f;

@@ -1,0 +1,47 @@
+recolor 14650 opaque not mask 392
+add collar 33
+  add 361,136 src (137, 120, 115) dist 2.2
+  add 360,137 src (122, 109, 106) dist 1.0
+  add 361,137 src (174, 154, 145) dist 1.4
+  add 395,140 src (166, 151, 141) dist 3.0
+  add 393,141 src (168, 140, 127) dist 2.8
+  add 394,141 src (152, 128, 116) dist 2.2
+  add 393,142 src (182, 154, 141) dist 2.2
+  add 394,142 src (149, 125, 113) dist 1.4
+  add 393,143 src (191, 163, 150) dist 2.0
+  add 394,143 src (155, 129, 118) dist 1.0
+  add 393,144 src (180, 152, 138) dist 2.0
+  add 394,144 src (162, 135, 124) dist 1.0
+  add 393,145 src (182, 153, 139) dist 2.0
+  add 394,145 src (167, 139, 128) dist 1.0
+  add 393,146 src (184, 155, 141) dist 2.0
+  add 394,146 src (159, 131, 119) dist 1.0
+  add 393,147 src (190, 160, 146) dist 2.0
+  add 394,147 src (158, 130, 117) dist 1.0
+  add 394,148 src (166, 138, 124) dist 1.0
+  add 394,149 src (169, 141, 127) dist 1.0
+  add 394,150 src (185, 156, 141) dist 1.0
+  add 323,152 src (110, 98, 92) dist 1.0
+  add 323,153 src (74, 57, 48) dist 1.0
+  add 322,154 src (127, 111, 103) dist 2.2
+  add 323,154 src (173, 154, 143) dist 1.4
+  add 428,157 src (163, 151, 144) dist 1.0
+  add 429,158 src (144, 128, 118) dist 1.0
+  add 429,159 src (175, 156, 142) dist 1.0
+  add 430,159 src (153, 136, 124) dist 1.4
+  add 431,159 src (137, 124, 113) dist 2.2
+  add 431,160 src (177, 156, 143) dist 2.0
+  add 432,160 src (141, 121, 112) dist 2.8
+  add 400,166 src (189, 163, 146) dist 1.0
+official extra near 11
+  off 333,146 offa 109 src (219, 208, 201) m 0
+  off 330,147 offa 30 src (190, 181, 176) m 0
+  off 326,148 offa 46 src (247, 243, 240) m 0
+  off 327,148 offa 184 src (201, 196, 192) m 0
+  off 325,149 offa 173 src (217, 212, 211) m 0
+  off 323,151 offa 66 src (234, 228, 225) m 0
+  off 322,152 offa 136 src (251, 244, 239) m 0
+  off 323,152 offa 247 src (110, 98, 92) m 1
+  off 321,153 offa 46 src (251, 245, 239) m 0
+  off 322,153 offa 221 src (215, 206, 199) m 0
+  off 323,153 offa 114 src (74, 57, 48) m 1

@@ -214,5 +214,127 @@ namespace Mumei
                 });
             }
         }
+
+        void DrawBattleDockInventory()
+        {
+            if (_progress == null || _diceRoot == null) return;
+            _progress.ArrangeInventory();
+            const float step = 38f;
+            const float gearLeft = 240f;
+            const float packLeft = 534f;
+            const float gridTop = 520f;
+            bool unlocked = _combat == null || _combat.Phase == CombatPhase.PlayerRoll;
+
+            Vector2 Cell(Storage area, float x, float y)
+            {
+                float left = area == Storage.Pack ? packLeft : gearLeft;
+                float px = left + (x + 0.5f) * step;
+                float py = gridTop + (y + 0.5f) * step;
+                return new Vector2(px - 640f, 360f - py);
+            }
+
+            ItemPosition moving = null;
+            Image dragged = null;
+            Vector2 origin = default, offset = default;
+            int dx = 0, dy = 0;
+
+            Vector2 Local(PointerEventData data)
+            {
+                RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)_diceRoot, data.position, data.pressEventCamera, out var point);
+                return point;
+            }
+            void Bind(Image image, EventTriggerType type, UnityEngine.Events.UnityAction<BaseEventData> callback)
+            {
+                var trigger = image.GetComponent<EventTrigger>() ?? image.gameObject.AddComponent<EventTrigger>();
+                var entry = new EventTrigger.Entry { eventID = type };
+                entry.callback.AddListener(callback);
+                trigger.triggers.Add(entry);
+            }
+            void RefreshAfterChange()
+            {
+                if (_combat != null) _combat.SyncPlayerEquipment();
+                RefreshCombatView();
+                BuildDiceButtons();
+            }
+
+            foreach (var area in new[] { Storage.Gear, Storage.Pack })
+            for (int y = 0; y < PlayerProgress.Rows; y++)
+            for (int x = 0; x < PlayerProgress.Columns(area); x++)
+            {
+                if (!PlayerProgress.IsCell(area, x, y)) continue;
+                var cell = CreateImage(_diceRoot, $"Dock_{area}_{x}_{y}", Cell(area, x, y), Vector2.one * (step - 2f));
+                cell.color = Color.clear;
+                int cx = x, cy = y;
+                Storage carea = area;
+                Bind(cell, EventTriggerType.Drop, _ =>
+                {
+                    if (moving == null) return;
+                    if (!_progress.MoveItem(moving.Id, carea, cx - dx, cy - dy)) return;
+                    RefreshAfterChange();
+                });
+            }
+
+            foreach (var posn in _progress.Positions)
+            {
+                if (posn.Area != Storage.Gear && posn.Area != Storage.Pack) continue;
+                var item = _progress.Inventory.Find(i => i.Id == posn.Id);
+                if (item == null) continue;
+                var pos = Cell(posn.Area, posn.X + (item.Width - 1) * 0.5f, posn.Y + (item.Height - 1) * 0.5f);
+                var size = new Vector2(item.Width * step - 6f, item.Height * step - 6f);
+                var tile = CreateImage(_diceRoot, "DockItem_" + item.Id, pos, size);
+                tile.sprite = LoadSprite("gear_" + BaseIconKey(item.Id));
+                tile.preserveAspect = true;
+                tile.color = Color.white;
+                if (!unlocked) continue;
+
+                if (item.IsConsumable)
+                {
+                    string itemId = item.Id;
+                    string itemName = item.NameZh;
+                    Bind(tile, EventTriggerType.PointerClick, _ =>
+                    {
+                        if (moving != null) return;
+                        if (_progress.UseConsumable(itemId))
+                        {
+                            if (_combat != null && _combat.Player != null)
+                            {
+                                _combat.Player.Hp = _progress.Hp;
+                                _combat.Player.MissingLimbs = _progress.MissingLimbs;
+                            }
+                            Toast("已使用【" + itemName + "】");
+                            RefreshStatus();
+                            RefreshAfterChange();
+                        }
+                    });
+                }
+
+                ItemPosition captured = posn;
+                Bind(tile, EventTriggerType.BeginDrag, e =>
+                {
+                    if (moving != null) return;
+                    moving = captured;
+                    dragged = tile;
+                    origin = pos;
+                    offset = Local((PointerEventData)e) - pos;
+                    dx = Mathf.Clamp(Mathf.FloorToInt((offset.x + size.x / 2f) / step), 0, item.Width - 1);
+                    dy = Mathf.Clamp(Mathf.FloorToInt((size.y / 2f - offset.y) / step), 0, item.Height - 1);
+                    tile.raycastTarget = false;
+                    tile.transform.SetAsLastSibling();
+                });
+                Bind(tile, EventTriggerType.Drag, e =>
+                {
+                    if (dragged == tile) tile.rectTransform.anchoredPosition = Local((PointerEventData)e) - offset;
+                });
+                Bind(tile, EventTriggerType.EndDrag, _ =>
+                {
+                    if (dragged != tile) return;
+                    tile.rectTransform.anchoredPosition = origin;
+                    tile.raycastTarget = true;
+                    moving = null;
+                    dragged = null;
+                });
+            }
+        }
+
     }
 }

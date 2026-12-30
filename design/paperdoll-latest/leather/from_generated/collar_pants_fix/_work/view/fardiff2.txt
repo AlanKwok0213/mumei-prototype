@@ -1,0 +1,6 @@
+opaque jerkin differs from rest in far collar 4
+396 143 j (81, 71, 66) rest (99, 87, 81) src (81, 71, 66) a 220
+395 144 j (57, 33, 23) rest (74, 50, 39) src (57, 33, 23) a 230
+395 151 j (92, 68, 52) rest (107, 83, 67) src (181, 150, 135) a 230
+396 152 j (120, 90, 70) rest (137, 108, 88) src (192, 160, 145) a 220
+transparent in region 1127

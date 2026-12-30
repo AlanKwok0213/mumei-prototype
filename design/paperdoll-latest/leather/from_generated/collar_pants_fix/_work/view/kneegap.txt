@@ -1,0 +1,17 @@
+f00 near skin 9 near gap 100 far gap 129 far skin 5
+f01 near skin 13 near gap 99 far gap 256 far skin 2
+f02 near skin 13 near gap 101 far gap 231 far skin 1
+f03 near skin 19 near gap 96 far gap 196 far skin 2
+f04 near skin 46 near gap 123 far gap 151 far skin 1
+f05 near skin 68 near gap 82 far gap 130 far skin 0
+f06 near skin 59 near gap 73 far gap 132 far skin 0
+f07 near skin 66 near gap 86 far gap 132 far skin 0
+f08 near skin 48 near gap 107 far gap 133 far skin 0
+f09 near skin 45 near gap 103 far gap 130 far skin 0
+f10 near skin 50 near gap 100 far gap 123 far skin 0
+f11 near skin 46 near gap 111 far gap 117 far skin 4
+f12 near skin 40 near gap 102 far gap 119 far skin 3
+f13 near skin 22 near gap 94 far gap 90 far skin 6
+f14 near skin 17 near gap 96 far gap 91 far skin 5
+f15 near skin 15 near gap 101 far gap 86 far skin 9
+EXIT:0

@@ -1,0 +1,2 @@
+opaque 14867 diff>30 2583 diff>60 1279 mean 23.813143203067195
+hk vs off 5528

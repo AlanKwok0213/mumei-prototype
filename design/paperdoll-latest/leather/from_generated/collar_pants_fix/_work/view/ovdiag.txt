@@ -1,0 +1,7 @@
+jerkin bbox 324 138 442 318
+ycut 170 count 1082 bbox (np.int64(324), np.int64(138), np.int64(383), np.int64(169))
+ycut 190 count 1849 bbox (np.int64(324), np.int64(138), np.int64(383), np.int64(189))
+ycut 210 count 2847 bbox (np.int64(324), np.int64(138), np.int64(383), np.int64(209))
+ycut 230 count 3772 bbox (np.int64(324), np.int64(138), np.int64(383), np.int64(229))
+ycut 260 count 4819 bbox (np.int64(324), np.int64(138), np.int64(383), np.int64(259))
+keys sample ['lbrR', 'lbrL', 'lthR', 'lthL', 'lshR', 'lshL', 'lfoR', 'lfoL', 'lpel', 'ljer']

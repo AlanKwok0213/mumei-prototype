@@ -1,0 +1,22 @@
+overlay alpha unique [  0  24  26  27  37  40  41  52  55  60  63  65  77  88  94  99 104 109
+ 111 115] count>0 7358 count==255 7250
+changed 212 bbox 324 143 397 279
+ y 140 42
+ y 150 68
+ y 190 3
+ y 200 5
+ y 210 14
+ y 220 15
+ y 230 11
+ y 240 13
+ y 250 13
+ y 260 14
+ y 270 14
+(named, bg=(242, 242, 242, 255))
+def composite(named, bg=(242,242,242,255)):
+    c = Image.new("RGBA", (768,768), (0,0,0,0))
+    for n, im in named:
+        c.alpha_composite(im)
+    out = Image.new("RGBA", c.size, bg); out.alpha_composite(c)
+    return out, c
+

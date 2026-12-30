@@ -1,0 +1,5 @@
+components 2
+1 count 15041 bbox 324 138 442 318
+2 count 1 bbox 390 162 390 162
+holes 1
+hole 1 count 84 bbox 339 191 347 202

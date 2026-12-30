@@ -44,7 +44,7 @@ namespace Mumei
     /// (SpriteLibrary + SpriteLibraryAsset + SpriteResolver) with hand-painted
     /// Unicorn Overlord / Vanillaware joint-split sprites and seamless overlaps.
     /// </summary>
-    public class HumanoidPaperDollRig : MonoBehaviour
+    public partial class HumanoidPaperDollRig : MonoBehaviour
     {
         public static readonly Color[] SkinTones =
         {
@@ -588,6 +588,12 @@ namespace Mumei
 
         void LateUpdate()
         {
+            if (_uoDoll)
+            {
+                HideLegacyBattleLayers();
+                ApplyUoPose();
+                return;
+            }
             if (_painted == null || !_painted.enabled || Root == null) return;
             HidePaperDollLayers();
             float breath = Mathf.Sin(Time.time * 2.4f) * 2.6f;
@@ -642,7 +648,7 @@ namespace Mumei
 
             // TRUE Unicorn Overlord x Darkest Dungeon Combat Stance:
             // Deep bent-knee lunge, low pelvis, forward torso lean, HIGH raised fists / forward weapon / upright chest shield!
-            if (IsCombatStance)
+            if (IsCombatStance && !_uoDoll)
             {
                 bool unarmed = string.IsNullOrEmpty(_loadout.WeaponRKey);
                 bool hasShield = _loadout.OffhandIsShield && !string.IsNullOrEmpty(_loadout.OffhandKey);

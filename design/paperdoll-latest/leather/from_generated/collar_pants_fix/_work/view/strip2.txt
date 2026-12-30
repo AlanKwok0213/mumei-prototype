@@ -1,0 +1,5 @@
+near strip 1161
+all Counter({'torso': 910, 'lpel': 211, 'uaR': 30, 'uaL': 6, 'lbrR': 4})
+left Counter({'torso': 499, 'lpel': 114, 'uaL': 6})
+right Counter({'torso': 411, 'lpel': 97, 'uaR': 30, 'lbrR': 4})
+sidemask bg pixels 1235 covers strip 935

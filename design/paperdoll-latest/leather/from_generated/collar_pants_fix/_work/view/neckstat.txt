@@ -1,0 +1,22 @@
+['briefs', 'faL', 'faR', 'foL', 'foR', 'haL', 'haR', 'head', 'neck', 'shL', 'shR', 'thL', 'thR', 'torso', 'uaL', 'uaR']
+uaL 4627 265 135 341 254
+uaR 4083 407 141 477 255
+faL 3731 228 219 298 340
+faR 3397 447 223 531 328
+haL 2360 208 312 256 387
+haR 1441 508 303 558 352
+thL 11167 320 312 398 521
+thR 10137 394 316 458 517
+shL 6981 307 483 363 676
+shR 6503 405 477 450 660
+foL 3904 301 648 355 753
+foR 3763 414 632 502 719
+torso 18917 314 118 532 609
+neck 2469 352 71 397 141
+head 6252 344 16 426 117
+briefs 3917 336 301 448 367
+overlap neck 0
+overlap head 0
+overlap torso 14253
+overlap uaL 107
+overlap uaR 1214

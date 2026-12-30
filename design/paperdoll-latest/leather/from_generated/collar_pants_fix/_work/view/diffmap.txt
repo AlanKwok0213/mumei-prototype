@@ -1,0 +1,9 @@
+extra leather outside jerkin 1157
+jerkin on source bg 672
+components 70
+4 22 x 394 396 y 131 140
+26 8 x 437 440 y 164 168
+41 16 x 317 325 y 194 199
+47 37 x 435 452 y 209 224
+62 948 x 347 442 y 308 324
+66 8 x 312 314 y 317 320

@@ -1,0 +1,2 @@
+outer alpha max 255 mean nonzero 254.8913043478261
+posed bbox 353 469 134 321

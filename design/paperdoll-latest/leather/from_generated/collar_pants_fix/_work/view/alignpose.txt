@@ -1,0 +1,4 @@
+frame 0 best (np.float64(1.8647664388020833), 27, 0)
+frame 4 best (np.float64(2.0919731987847223), 31, -10)
+frame 8 best (np.float64(1.8647664388020833), 27, 0)
+frame 12 best (np.float64(1.636659410264757), 24, -12)

@@ -1,0 +1,4 @@
+garment 16006 seed 15014 components cand 11
+added 992
+add bbox 318 446 132 322
+drop outside garment 24

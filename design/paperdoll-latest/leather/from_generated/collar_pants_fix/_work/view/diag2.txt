@@ -1,0 +1,88 @@
+leather_trousers_pelvis_briefs bbox x 333-450 y 292-379
+leather_trousers_thigh_imgL bbox x 318-400 y 310-522
+leather_trousers_thigh_imgR bbox x 392-460 y 314-519
+leather_trousers_shin_imgL bbox x 302-368 y 486-680
+leather_trousers_shin_imgR bbox x 399-456 y 471-663
+briefs bbox x 336-448 y 301-367
+f00 briefs_visible 25 pel 8473 thL 12313 thR 11458
+f01 briefs_visible 25 pel 8537 thL 12313 thR 11421
+f02 briefs_visible 25 pel 8541 thL 12351 thR 11432
+f03 briefs_visible 26 pel 8548 thL 12435 thR 11440
+f04 briefs_visible 29 pel 8474 thL 12440 thR 11386
+f05 briefs_visible 28 pel 8548 thL 12442 thR 11440
+f06 briefs_visible 29 pel 8541 thL 12463 thR 11444
+f07 briefs_visible 29 pel 8537 thL 12407 thR 11432
+f08 briefs_visible 25 pel 8473 thL 12306 thR 11386
+f09 briefs_visible 24 pel 8539 thL 12338 thR 11415
+f10 briefs_visible 26 pel 8548 thL 12351 thR 11426
+f11 briefs_visible 26 pel 8545 thL 12354 thR 11462
+f12 briefs_visible 27 pel 8477 thL 12301 thR 11453
+f13 briefs_visible 26 pel 8545 thL 12354 thR 11471
+f14 briefs_visible 26 pel 8548 thL 12350 thR 11512
+f15 briefs_visible 24 pel 8539 thL 12327 thR 11528
+rest parts are in rest canvas
+pel y294 x 407-444 n 38
+pel y298 x 346-445 n 100
+pel y302 x 337-447 n 111
+pel y306 x 339-448 n 110
+pel y310 x 337-450 n 114
+pel y314 x 336-446 n 111
+pel y318 x 335-445 n 111
+pel y322 x 334-445 n 112
+pel y326 x 333-446 n 114
+pel y330 x 333-445 n 113
+pel y334 x 334-446 n 113
+pel y338 x 334-445 n 112
+pel y342 x 336-445 n 110
+pel y346 x 337-445 n 109
+pel y350 x 338-444 n 107
+pel y354 x 341-444 n 104
+pel y358 x 343-443 n 101
+pel y362 x 345-442 n 98
+pel y366 x 348-442 n 95
+pel y370 x 359-441 n 68
+pel y374 x 377-440 n 33
+pel y378 x 423-432 n 10
+thL y310 x 365-365
+thL y320 x 340-389
+thL y330 x 333-396
+thL y340 x 331-400
+thL y350 x 330-400
+thL y360 x 330-399
+thL y370 x 328-398
+thL y380 x 327-398
+thL y390 x 326-394
+thL y400 x 326-392
+thL y410 x 326-389
+thL y420 x 326-387
+thL y430 x 326-383
+thL y440 x 326-381
+thL y450 x 326-379
+thL y460 x 326-377
+thL y470 x 325-374
+thL y480 x 325-370
+thL y490 x 325-366
+thL y500 x 322-363
+thL y510 x 318-358
+thL y520 x 328-350
+thR y320 x 408-444
+thR y330 x 399-453
+thR y340 x 395-457
+thR y350 x 394-456
+thR y360 x 394-458
+thR y370 x 393-459
+thR y380 x 392-460
+thR y390 x 395-460
+thR y400 x 397-460
+thR y410 x 398-460
+thR y420 x 400-459
+thR y430 x 402-458
+thR y440 x 404-457
+thR y450 x 406-456
+thR y460 x 406-454
+thR y470 x 407-453
+thR y480 x 407-454
+thR y490 x 408-452
+thR y500 x 409-449
+thR y510 x 411-447
+done

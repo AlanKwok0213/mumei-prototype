@@ -1,0 +1,4 @@
+0 jerkin px 15218 covered by near arm 139
+4 jerkin px 15237 covered by near arm 3369
+8 jerkin px 15218 covered by near arm 4588
+12 jerkin px 15232 covered by near arm 1679

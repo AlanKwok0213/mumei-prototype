@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/workspace/paperdoll_1228/leather_parts_1230/from_generated/collar_pants_fix/_work/maskcmp.py", line 27, in <module>
+    row=np.concatenate([row,gap[:y1-y0],p],1)
+ValueError: all the input array dimensions except for the concatenation axis must match exactly, but along dimension 0, the array at index 0 has size 49 and the array at index 1 has size 39

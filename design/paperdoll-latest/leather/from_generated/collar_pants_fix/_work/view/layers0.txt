@@ -1,0 +1,8 @@
+keys body ['briefs', 'faL', 'faR', 'foL', 'foR', 'haL', 'haR', 'head', 'neck', 'shL', 'shR', 'thL', 'thR', 'torso', 'uaL', 'uaR']
+keys le ['lbrL', 'lbrR', 'lcol', 'lfoL', 'lfoR', 'ljer', 'lpel', 'lshL', 'lshR', 'lthL', 'lthR']
+torso bbox 274 518 115 591
+ljer bbox 353 469 134 321
+neck bbox 401 451 74 143
+head bbox 406 488 21 124
+uaL bbox 263 383 126 199
+lcol bbox 362 422 134 192

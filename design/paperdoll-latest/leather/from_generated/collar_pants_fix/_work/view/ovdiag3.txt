@@ -1,0 +1,13 @@
+uaL opaque 4627 bbox 265 135 341 254
+faL opaque 3731 bbox 228 219 298 340
+lbrL opaque 4481 bbox 224 215 297 329
+haL opaque 2360 bbox 208 312 256 387
+uaR opaque 4083 bbox 407 141 477 255
+torso opaque 18917 bbox 314 118 532 609
+ljer opaque 15042 bbox 324 138 442 318
+jerkin covered by near arm 107
+overlap bbox 324 145 341 192
+full vs noarm 10569
+diff bbox 205 135 341 386
+top diff 4199
+top diff bbox 248 135 341 229
