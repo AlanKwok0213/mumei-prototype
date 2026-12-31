@@ -275,16 +275,167 @@ namespace Mumei
             ClearTemp(_diceRoot);
             SetDefaultHudVisible(false);
             var cover = CreateImage(_mapRoot, "Title", Vector2.zero, new Vector2(1280,720));
-            cover.sprite = LoadSprite("title_refined");
-            void Menu(int y, UnityEngine.Events.UnityAction action)
+            cover.sprite = LoadSprite("title_bg_plate");
+            cover.raycastTarget = false;
+            BuildTitleBackgroundMotion();
+            // Painted buttons are separate layers. 開始遊戲 is the same resting size as the other three.
+            TitleMenu(0, 346.667f, 58.333f, 360f, 54f, 0.0f, () => Slots(true));
+            TitleMenu(1, 346.667f, -21.667f, 360f, 54f, 0.9f, () => LoadRun(PlayerPrefs.GetInt("lastSlot", 1)));
+            TitleMenu(2, 346.667f, -96.333f, 360f, 54f, 1.8f, () => Slots(false));
+            TitleMenu(3, 346.667f, -171.0f, 360f, 54f, 2.7f, Settings);
+        }
+
+
+
+        void BuildTitleBackgroundMotion()
+        {
+            // Layer order: plate (already drawn) → cape → knight FG → trees → sun → leaves → birds.
+            // Canvas coords are source pixels / 1.5, with (0,0) at the 1280×720 centre.
+
+            // Cape crop in source pixels: [0, 265, 460, 783].
+            var cape = CreateImage(_mapRoot, "TitleCape", new Vector2(-486.667f, 10.667f), new Vector2(460f / 1.5f, 518f / 1.5f));
+            cape.sprite = LoadSprite("title_cape");
+            cape.raycastTarget = false;
+            Material capeMat = null;
+            var capeShader = Shader.Find("UI/TitleCapeFlutter");
+            if (capeShader != null)
             {
-                var button = CreateButton(_mapRoot, "", new Vector2(347,y), new Vector2(340,54), action);
-                button.image.color = Color.clear;
+                capeMat = new Material(capeShader);
+                cape.material = capeMat;
             }
-            Menu(56, () => Slots(true));
-            Menu(-22, () => LoadRun(PlayerPrefs.GetInt("lastSlot", 1)));
-            Menu(-98, () => Slots(false));
-            Menu(-174, Settings);
+
+            // Knight foreground sits above the fluttering cape (armor + front tabard stay in front).
+            // Source crop from title_refined: [287,192]–[636,1069].
+            var knight = CreateImage(_mapRoot, "TitleKnight", new Vector2(-332.333f, -60.333f), new Vector2(349f / 1.5f, 877f / 1.5f));
+            knight.sprite = LoadSprite("title_knight_fg");
+            knight.raycastTarget = false;
+            Material knightMat = null;
+            var breathShader = Shader.Find("UI/TitleKnightBreath");
+            if (breathShader != null)
+            {
+                knightMat = new Material(breathShader);
+                var maskTex = Resources.Load<Texture2D>("Sprites/title_knight_breath_mask");
+                if (maskTex != null) knightMat.SetTexture("_MaskTex", maskTex);
+                knightMat.SetFloat("_FootUV", 0.2531f);
+                knightMat.SetFloat("_Breath", 0f);
+                knight.material = knightMat;
+            }
+
+            // Right-side trees sway in the wind (source [1520,420]–[1900,1000]).
+            var trees = CreateImage(_mapRoot, "TitleTrees", new Vector2(500f, -113.333f), new Vector2(380f / 1.5f, 580f / 1.5f));
+            trees.sprite = LoadSprite("title_trees_right");
+            trees.raycastTarget = false;
+            Material treeMat = null;
+            var treeShader = Shader.Find("UI/TitleTreeSway");
+            if (treeShader != null)
+            {
+                treeMat = new Material(treeShader);
+                treeMat.SetFloat("_Amp", 18f);
+                trees.material = treeMat;
+            }
+
+            // Sun shimmer — additive warm glow over the painted sun (source ~973,404).
+            var sunHome = new Vector2(8.667f, 90.667f);
+            var sunSize = new Vector2(320f / 1.5f, 320f / 1.5f);
+            var sun = CreateImage(_mapRoot, "TitleSun", sunHome, sunSize);
+            sun.sprite = LoadSprite("title_sun_glow");
+            sun.raycastTarget = false;
+            Material sunMat = null;
+            var sunShader = Shader.Find("UI/TitleSunShimmer");
+            if (sunShader != null)
+            {
+                sunMat = new Material(sunShader);
+                sun.material = sunMat;
+            }
+
+            // Drifting leaves / debris across the right side (behind buttons — those are created after).
+            var leafHomes = new[] {
+                new Vector2(420f, 40f),
+                new Vector2(460f, -30f),
+                new Vector2(390f, -90f),
+                new Vector2(480f, -160f),
+                new Vector2(440f, -230f),
+                new Vector2(500f, -100f),
+                new Vector2(410f, -280f),
+                new Vector2(470f, 70f)
+            };
+            var leafSpanX = new[] { 140f, 120f, 160f, 110f, 150f, 100f, 130f, 145f };
+            var leafSpanY = new[] { -70f, -90f, -50f, -100f, -60f, -80f, -40f, -95f };
+            var leafPeriod = new[] { 7.2f, 8.4f, 6.6f, 9.1f, 7.8f, 8.0f, 6.9f, 7.5f };
+            var leafPhase = new[] { 0.0f, 1.3f, 2.5f, 0.7f, 3.1f, 4.2f, 1.9f, 5.0f };
+            var leafSpin = new[] { 0.35f, -0.28f, 0.42f, -0.33f, 0.25f, -0.4f, 0.3f, -0.22f };
+            var leafSize = new[] { 1.15f, 0.95f, 1.3f, 1.05f, 1.2f, 0.9f, 1.1f, 1.0f };
+            var leafSprite = new[] { 0, 1, 2, 3, 4, 5, 1, 3 };
+            var leafSizesPx = new[] {
+                new Vector2(56f, 56f), new Vector2(50f, 50f), new Vector2(62f, 62f), new Vector2(48f, 48f),
+                new Vector2(58f, 58f), new Vector2(46f, 46f), new Vector2(54f, 54f), new Vector2(52f, 52f)
+            };
+            var leaves = new RectTransform[leafHomes.Length];
+            for (int i = 0; i < leafHomes.Length; i++)
+            {
+                var img = CreateImage(_mapRoot, "TitleLeaf_" + i, leafHomes[i], leafSizesPx[i]);
+                img.sprite = LoadSprite("title_leaf_" + leafSprite[i]);
+                img.raycastTarget = false;
+                img.color = new Color(1f, 1f, 1f, 1f);
+                leaves[i] = img.rectTransform;
+            }
+
+            // Bird sprites sit where the painted birds were, then fly back and forth.
+            var birdNames = new[] { "title_bird_0", "title_bird_1", "title_bird_2" };
+            var homes = new[] {
+                new Vector2(-437.0f, 263.333f),
+                new Vector2(-391.333f, 232.667f),
+                new Vector2(-402.667f, 220.667f)
+            };
+            var sizes = new[] {
+                new Vector2(51f / 1.5f, 22f / 1.5f),
+                new Vector2(46f / 1.5f, 36f / 1.5f),
+                new Vector2(28f / 1.5f, 16f / 1.5f)
+            };
+            var spans = new[] { -150f, -120f, 130f };
+            var periods = new[] { 6.2f, 7.4f, 5.6f };
+            var phases = new[] { 0.0f, 1.1f, 2.3f };
+            var bobs = new[] { 6f, 8f, 5f };
+            var faceRight = new[] { false, false, true };
+            var birds = new RectTransform[3];
+            for (int i = 0; i < 3; i++)
+            {
+                var img = CreateImage(_mapRoot, "TitleBird_" + i, homes[i], sizes[i]);
+                img.sprite = LoadSprite(birdNames[i]);
+                img.raycastTarget = false;
+                birds[i] = img.rectTransform;
+            }
+
+            var motion = cape.gameObject.AddComponent<TitleBackgroundMotion>();
+            motion.Bind(
+                capeMat, treeMat, sunMat, knightMat, sun.rectTransform, sunHome, sunSize,
+                birds, homes, spans, periods, phases, bobs, faceRight,
+                leaves, leafHomes, leafSpanX, leafSpanY, leafPeriod, leafPhase, leafSpin, leafSize);
+        }
+
+
+        void TitleMenu(int index, float x, float y, float w, float h, float phase, UnityEngine.Events.UnityAction action)
+        {
+            var button = CreateButton(_mapRoot, "", new Vector2(x, y), new Vector2(w, h), action);
+            button.image.color = Color.clear;
+            button.transition = Selectable.Transition.None;
+            button.gameObject.name = "TitleBtn_" + index;
+
+            // Glow sprite includes 48 source pixels of padding on every side (source is 1.5x the 1280x720 canvas).
+            const float glowPad = 48f / 1.5f;
+            var glow = CreateImage(button.transform, "Glow", Vector2.zero, new Vector2(w + glowPad * 2f, h + glowPad * 2f));
+            glow.sprite = LoadSprite("title_btn_glow_" + index);
+            glow.raycastTarget = false;
+            var glowGroup = glow.gameObject.AddComponent<CanvasGroup>();
+            glowGroup.alpha = 0f;
+            glowGroup.blocksRaycasts = false;
+
+            var art = CreateImage(button.transform, "Art", Vector2.zero, new Vector2(w, h));
+            art.sprite = LoadSprite("title_btn_" + index);
+            art.raycastTarget = false;
+
+            var motion = button.gameObject.AddComponent<TitleButtonMotion>();
+            motion.Bind(glowGroup, glow.rectTransform, phase);
         }
 
         [System.Serializable]
