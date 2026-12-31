@@ -46,6 +46,7 @@ namespace Mumei
         Image _enemyImg;
         HumanoidPaperDollRig _playerRig;
         HumanoidPaperDollRig _enemyRig;
+        TripoProtagonistPreview _tripoPreview;
         Image _playerShadow;
         Image _enemyShadow;
         float _playerRigScale = 1.24f;
@@ -85,6 +86,7 @@ namespace Mumei
             {
                 if (_playerRig != null) _playerRig.Root.anchoredPosition = FighterPoint(_combat.Player);
                 if (_enemyRig != null) _enemyRig.Root.anchoredPosition = FighterPoint(_combat.Enemy);
+                if (_tripoPreview != null) _tripoPreview.SetAnchoredPosition(FighterPoint(_combat.Player));
             }
             if (_toastTimer > 0f)
             {
@@ -1155,7 +1157,7 @@ namespace Mumei
 
         // Unicorn Overlord foreground left-vs-right face-off (NO ground circles, NO 5-lane tiles)
         static readonly Vector2 PlayerSpot = new Vector2(-205f, -104f);
-        static readonly Vector2 EnemySpot = new Vector2(205f, -104f);
+        static readonly Vector2 EnemySpot = new Vector2(248f, -226f);
 
         static readonly string[] StageNames =
         {
@@ -1192,6 +1194,9 @@ namespace Mumei
             ClearTemp(_eventRoot);
             ClearTemp(_combatRoot);
             ClearTemp(_diceRoot);
+            _tripoPreview = null;
+            _playerRig = null;
+            _enemyRig = null;
 
             // 1. Full ~80% Painted Oil-Canvas Battle Stage (y: +360 down to -212, height 576)
             // Latest UO battle plate (grid_cells_v4): full 1280x720 background + leather inventory dock.
@@ -1275,11 +1280,17 @@ namespace Mumei
             }
 
             _playerRigScale = 1.08f;
-            _enemyRigScale = boss ? 1.18f : 1.08f;
+            _enemyRigScale = boss ? 1.18f : 1.21f;
             _playerRig = HumanoidPaperDollRig.Create(_combatRoot, "PlayerRig", PlayerSpot, _playerRigScale);
             _playerRig.IsCombatStance = true;
             _enemyRig = HumanoidPaperDollRig.Create(_combatRoot, "EnemyRig", EnemySpot, _enemyRigScale);
             _enemyRig.IsCombatStance = true;
+            _tripoPreview = null;
+            if (TripoProtagonistPreview.IsEnabled)
+            {
+                _tripoPreview = TripoProtagonistPreview.Attach(_combatRoot, PlayerSpot, _playerRigScale);
+                if (_playerRig != null) _playerRig.Root.gameObject.SetActive(false);
+            }
             _playerImg = null;
             _enemyImg = null;
             _heldWeapon = null;
@@ -1401,8 +1412,13 @@ namespace Mumei
             if (_combat.Player == null || _combat.Enemy == null) return;
             _combat.SyncPlayerEquipment();
 
+            if (_tripoPreview != null)
+                _tripoPreview.SetAnchoredPosition(PlayerSpot);
+
             if (_playerRig != null)
             {
+                bool useTripo = TripoProtagonistPreview.IsEnabled && _tripoPreview != null;
+                _playerRig.Root.gameObject.SetActive(!useTripo);
                 _playerRig.IsCombatStance = true;
                 _playerRig.ApplyPlayer(_progress);
                 _playerRig.Root.anchoredPosition = PlayerSpot;
@@ -1603,7 +1619,13 @@ namespace Mumei
                 {
                     var p = a + new Vector2((b.x - a.x) * .36f * k, 0);
                     _playerRig.Root.anchoredPosition = p;
+                    if (_tripoPreview != null) _tripoPreview.SetAnchoredPosition(p);
                     if (_playerShadow != null) _playerShadow.rectTransform.anchoredPosition = p + new Vector2(-72f, 2f);
+                }
+                else if (strike && _tripoPreview != null)
+                {
+                    var p = a + new Vector2((b.x - a.x) * .36f * k, 0);
+                    _tripoPreview.SetAnchoredPosition(p);
                 }
                 if (hit && _enemyRig != null)
                 {
@@ -1730,6 +1752,45 @@ namespace Mumei
             rollBtn.transition = Selectable.Transition.None;
             rollBtn.onClick.AddListener(ShowRoll);
             DrawBattleDockInventory();
+            DrawIdleDice();
+        }
+
+        // Idle dice sit directly on the battle stage between the two fighters, above the
+        // equipment panel. No tray. Uses the same rune_* die art as DrawRoll.
+        void DrawIdleDice()
+        {
+            if (_combat == null || _progress == null) return;
+            if (diceArt == null)
+                diceArt = System.Array.ConvertAll(DieIcons, key => LoadSprite("rune_" + key));
+            int count = Mathf.Clamp(_progress.DiceCount, 1, 6);
+            var faces = _combat.PendingActions;
+            const float size = 64f;
+            const float gap = 76f;
+            float startX = -(count - 1) * gap * 0.5f;
+            for (int i = 0; i < count; i++)
+            {
+                var die = CreateImage(_diceRoot, "IdleDie_" + i, new Vector2(startX + i * gap, -92f), new Vector2(size, size));
+                // Idle dice use the game's stone cube die art (die_*), which reads as dice.
+                // rune_blank is a flat tile with a circle, not a die.
+                Sprite sp = null;
+                if (faces != null && faces.Count == count)
+                    sp = LoadSprite("die_" + DieIcons[(int)faces[i]]);
+                if (sp == null)
+                {
+                    string[] idleDice = { "die_attack", "die_defense", "die_heal", "die_heavy" };
+                    sp = LoadSprite(idleDice[i % idleDice.Length]);
+                }
+                if (sp == null) sp = diceArt[(int)DieFace.Attack];
+                die.sprite = sp;
+                die.preserveAspect = true;
+                // Tripo preview draws real 3D cube dice in the same offscreen scene.
+                // Keep the hit area so rolling still works, but do not draw the flat sprite.
+                die.color = (TripoProtagonistPreview.IsEnabled && _tripoPreview != null) ? Color.clear : Color.white;
+                die.raycastTarget = true;
+                var b = die.gameObject.AddComponent<Button>();
+                b.transition = Selectable.Transition.None;
+                b.onClick.AddListener(ShowRoll);
+            }
         }
 
         void ShowRoll()
