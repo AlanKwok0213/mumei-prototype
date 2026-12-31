@@ -166,7 +166,7 @@ namespace Mumei
             var page = CreateImage(_mapRoot, "V16_" + number, Vector2.zero, new Vector2(1280, 720));
             page.sprite = LoadSprite("v16_" + number);
             var backBtn = CreateButton(_mapRoot, "返回", AtPage(67, 328), new Vector2(164, 60), back);
-            StyleParchmentButton(backBtn, "parchment");
+            MakeBackIconButton(backBtn);
             if (next != null)
             {
                 var nextBtn = CreateButton(_mapRoot, number == 6 ? "出發" : "下一步", AtPage(573, 330), new Vector2(164, 60), next);
@@ -310,7 +310,7 @@ namespace Mumei
             }
 
             var backBtn = CreateButton(_mapRoot, "返回", new Vector2(-505, -312), new Vector2(178, 54), back);
-            StyleParchmentButton(backBtn, "parchment");
+            MakeBackIconButton(backBtn);
 
             var nextBtn = CreateButton(_mapRoot, nextLabel, new Vector2(492, -312), new Vector2(228, 56), next);
             StyleParchmentButton(nextBtn, "crimson");
@@ -333,105 +333,9 @@ namespace Mumei
                 "赤身無裝、斷鐐逃亡。頭部外貌獨立換件，共用同一副人形 2D 骨骼。",
                 () => Slots(true), "下一步：入獄身世 →", BackstoryStep);
 
-            // Left: Medieval Gothic Stone & Gold Arch Portrait Frame + soft contact shadow (no board-game ring!)
-            var arch = CreateImage(_mapRoot, "GothicArch", new Vector2(-330, -14), new Vector2(420, 505));
-            var archSp = LoadUiSprite("ui_gothic_arch");
-            if (archSp != null) { arch.sprite = archSp; arch.preserveAspect = true; arch.color = Color.white; }
-            else OrnatePanel(arch, "parchment");
+            BuildIdentityStatusSheet();
 
-            var shadow = CreateImage(arch.transform, "FootShadow", new Vector2(0, -162), new Vector2(195, 42));
-            shadow.sprite = LoadUiSprite("ui_contact_shadow");
-            shadow.raycastTarget = false;
-
-            var rig = HumanoidPaperDollRig.Create(arch.transform, "PrisonerPreviewRig", new Vector2(0, -164), 1.04f);
-            rig.IsCombatStance = false; // Relaxed upright inspection stance in creation!
-            rig.ApplyPlayer(_progress);
-            rig.PlayAnim(RigAnimState.Idle);
-            int skin = Mathf.Clamp(_progress.Skin, 0, 3);
-            rig.SetPaintedCombat("paint_creation_skin_" + skin);
-            int hair = Mathf.Clamp(_progress.Hair, 0, 3);
-            int beard = Mathf.Clamp(_progress.Beard, 0, 3);
-            int scar = Mathf.Clamp(_progress.Scar, 0, 3);
-            if (_progress.ShadowMask)
-            {
-                // Optional classic black-face / white-eye mask; default is off so face stays visible.
-                rig.SetPaintedOverlays(new[] { "feat_shadow_mask" });
-            }
-            else
-            {
-                rig.SetPaintedOverlays(new[] {
-                    "feat_hair_" + hair,
-                    "feat_beard_" + beard,
-                    "feat_scar_" + scar
-                });
-            }
-
-            var caption = CreateText(arch.transform, "PreviewCap", 14, TextAnchor.MiddleCenter, new Vector2(0, -214), new Vector2(360, 28),
-                "初始狀態：赤身粗布纏腰 · 斷裂鐵鐐 · 空手拳擊");
-            StyleParchmentLabel(caption);
-
-            // Right: Ornate Dark-Slate Filigree Form Panel
-            var form = CreateImage(_mapRoot, "FormCard", new Vector2(215, -14), new Vector2(610, 500));
-            OrnatePanel(form, "parchment");
-
-            StyleParchmentLabel(CreateText(form.transform, "NameLbl", 18, TextAnchor.MiddleLeft, new Vector2(-180, 178), new Vector2(160, 34), "囚犯名號"), true);
-            var nameBox = CreateImage(form.transform, "NameBox", new Vector2(62, 178), new Vector2(340, 52));
-            OrnateButton(nameBox, "parchment");
-            var nameField = nameBox.gameObject.AddComponent<InputField>();
-            var nameText = CreateText(nameBox.transform, "Val", 20, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(300, 38), "");
-            StyleParchmentLabel(nameText, true);
-            nameField.textComponent = nameText;
-            nameField.text = _progress.HeroNameZh;
-            nameField.onEndEdit.AddListener(v => { if (!string.IsNullOrWhiteSpace(v)) _progress.HeroNameZh = v.Trim(); });
-
-            StyleParchmentLabel(CreateText(form.transform, "MaskLbl", 18, TextAnchor.MiddleLeft, new Vector2(-180, 114), new Vector2(160, 34), "暗影白瞳"), true);
-            var maskBtn = CreateButton(form.transform, _progress.ShadowMask ? "開啟（黑面白瞳）" : "關閉（顯示面容）",
-                new Vector2(62, 114), new Vector2(340, 48), () =>
-                {
-                    _progress.ShadowMask = !_progress.ShadowMask;
-                    Identity();
-                });
-            StyleParchmentButton(maskBtn, _progress.ShadowMask ? "crimson" : "parchment");
-
-            void CycleRow(string label, float y, string[] options, int current, System.Action<int> set)
-            {
-                StyleParchmentLabel(CreateText(form.transform, "L_" + label, 18, TextAnchor.MiddleLeft, new Vector2(-180, y), new Vector2(160, 34), label), true);
-
-                // Forged Wrought-Iron Left Arrow Button
-                var bL = CreateButton(form.transform, "", new Vector2(-68, y), new Vector2(56, 44), () =>
-                {
-                    set((current + options.Length - 1) % options.Length);
-                    Identity();
-                });
-                var spL = LoadUiSprite("ui_ico_arrow_l");
-                if (spL != null) { bL.image.sprite = spL; bL.image.preserveAspect = true; bL.image.color = Color.white; }
-                else OrnateButton(bL.image, "parchment");
-
-                var valBg = CreateImage(form.transform, "V_" + label, new Vector2(62, y), new Vector2(182, 46));
-                OrnateButton(valBg, "parchment");
-                StyleParchmentLabel(CreateText(valBg.transform, "T", 18, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(160, 34),
-                    options[Mathf.Clamp(current, 0, options.Length - 1)]));
-
-                // Forged Wrought-Iron Right Arrow Button
-                var bR = CreateButton(form.transform, "", new Vector2(192, y), new Vector2(56, 44), () =>
-                {
-                    set((current + 1) % options.Length);
-                    Identity();
-                });
-                var spR = LoadUiSprite("ui_ico_arrow_r");
-                if (spR != null) { bR.image.sprite = spR; bR.image.preserveAspect = true; bR.image.color = Color.white; }
-                else OrnateButton(bR.image, "parchment");
-            }
-
-            CycleRow("髮型樣式", 48, HairNames, _progress.Hair, v => { _progress.Hair = v; });
-            CycleRow("鬍鬚樣式", -14, BeardNames, _progress.Beard, v => { _progress.Beard = v; });
-            CycleRow("膚色基調", -76, SkinNames, _progress.Skin, v => _progress.Skin = v);
-            CycleRow("面部傷疤", -138, ScarNames, _progress.Scar, v => { _progress.Scar = v; });
-
-            var note = CreateText(form.transform, "Note", 14, TextAnchor.MiddleCenter, new Vector2(0, -198), new Vector2(520, 42),
-                "提示：預設顯示面容；「暗影白瞳」可選開啟。髮型／鬍鬚／傷疤疊喺可見面容之上。");
             QueueRichPage();
-            StyleParchmentLabel(note);
         }
 
         // STEP 2: Mount & Blade-Style Pre-Prison Backstory Q&A (Ornate Slate + Parchment/Crimson Cards)

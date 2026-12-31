@@ -14,13 +14,7 @@ namespace Mumei
             if (_mapRoot.Find("V16_2") != null)
             {
                 var back = _mapRoot.Find("Btn_返回") as RectTransform;
-                if (back != null)
-                {
-                    back.anchoredPosition = new Vector2(184f / 1.5f - 640f, 360f - 992.5f / 1.5f);
-                    back.sizeDelta = new Vector2(280f / 1.5f, 100f / 1.5f);
-                    var hoverGlow = back.Find("HoverGlow") as RectTransform;
-                    if (hoverGlow != null) hoverGlow.sizeDelta = back.sizeDelta + new Vector2(52, 40);
-                }
+                if (back != null) MakeBackIconButton(back.GetComponent<Button>());
             }
 
             var entrance = _mapRoot.GetComponent<UiEntranceFx>();
@@ -301,13 +295,7 @@ namespace Mumei
             if (_mapRoot.Find("V16_2") != null)
             {
                 var back = _mapRoot.Find("Btn_返回") as RectTransform;
-                if (back != null)
-                {
-                    back.anchoredPosition = new Vector2(184f / 1.5f - 640f, 360f - 992.5f / 1.5f);
-                    back.sizeDelta = new Vector2(280f / 1.5f, 100f / 1.5f);
-                    var hoverGlow = back.Find("HoverGlow") as RectTransform;
-                    if (hoverGlow != null) hoverGlow.sizeDelta = back.sizeDelta + new Vector2(52, 40);
-                }
+                if (back != null) MakeBackIconButton(back.GetComponent<Button>());
             }
 
             // Keep standalone labels readable over the translucent scenic panels.
@@ -341,6 +329,9 @@ namespace Mumei
                         track.GetComponent<Image>().color = new Color(.48f, .43f, .35f, 1f);
                 }
             }
+
+            AddPageIcons();
+            FinishIdentityStatusSheet();
 
             var entrance = _mapRoot.GetComponent<UiEntranceFx>();
             if (entrance == null) entrance = _mapRoot.gameObject.AddComponent<UiEntranceFx>();

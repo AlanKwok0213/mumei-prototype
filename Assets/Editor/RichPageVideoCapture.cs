@@ -89,6 +89,11 @@ namespace Mumei.EditorTools
 
         static UiHoverFx FindHover(string label)
         {
+            if (label == "返回")
+            {
+                var back = GameObject.Find("Btn_返回");
+                if (back != null) return back.GetComponent<UiHoverFx>();
+            }
             foreach (var t in Object.FindObjectsOfType<Text>())
             {
                 if (t.text != label) continue;
@@ -121,8 +126,16 @@ namespace Mumei.EditorTools
 
             Call(g, "Settings");
             yield return Record(1.0f);
-            hover = FindHover("視窗");
+            hover = FindHover("返回");
             if (hover == null) hover = FindHover("返回");
+            if (hover != null) hover.SetHover(true);
+            yield return Record(1.15f);
+            if (hover != null) hover.SetHover(false);
+            yield return Record(0.3f);
+
+            g.TestOpenCreation(1);
+            yield return Record(1.0f);
+            hover = FindHover("返回");
             if (hover != null) hover.SetHover(true);
             yield return Record(1.15f);
             if (hover != null) hover.SetHover(false);
