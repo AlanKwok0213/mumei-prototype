@@ -69,11 +69,11 @@ Shader "UI/TitleCapeFlutter"
                 // Cape crop is source pixels [0,265]..[460,783]. uv.y = 0 is the bottom.
                 float sx = i.texcoord.x * 460.0;
                 float sy = 783.0 - i.texcoord.y * 518.0;
-                float weight = saturate((500.0 - sx) / 420.0);
-                weight = pow(weight, 1.35);
-                float phase = _AnimTime * 6.2831853 / 2.4;
-                float dy = _Amp * weight * sin(phase + sx * 0.018 + sy * 0.006);
-                float dx = _Amp * 0.35 * weight * sin(phase * 0.8 + sy * 0.015);
+                float weight = 1.0 - smoothstep(15.0, 426.0, sx);
+                float phase = _AnimTime * 1.82 + sx * .014 + sy * .004;
+                float gust = 1.08 + .22 * sin(_AnimTime * .91);
+                float dy = _Amp * weight * gust * (sin(phase) + .32 * sin(phase * 1.91 + sy * .011));
+                float dx = _Amp * .55 * weight * cos(phase * .87 + sy * .009);
                 float2 uv;
                 uv.x = i.texcoord.x - dx / 460.0;
                 uv.y = i.texcoord.y + dy / 518.0;
