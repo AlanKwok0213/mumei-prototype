@@ -210,6 +210,12 @@ namespace Mumei
             btn.onClick.AddListener(onClick);
             var txt = CreateText(img.transform, "Label", 20, TextAnchor.MiddleCenter, Vector2.zero, size, label);
             txt.raycastTarget = false;
+            if (label.Length > 0 && !label.EndsWith("%"))
+            {
+                txt.color = Ink;
+                var ol = txt.GetComponent<Outline>();
+                if (ol != null) ol.enabled = false;
+            }
             return btn;
         }
         #endregion
@@ -267,6 +273,7 @@ namespace Mumei
         #region Title / Map
         void ShowTitle()
         {
+            ResetRichMotion();
             SetDefaultHudVisible(true);
             _phase = GamePhase.Title;
             ClearTemp(_mapRoot);
@@ -452,9 +459,16 @@ namespace Mumei
         void Panel(string heading)
         {
             ClearTemp(_mapRoot);
-            SetBg("bg_forest");
-            CreateImage(_mapRoot, "Panel", Vector2.zero, new Vector2(940,610)).color = new Color(.06f,.05f,.04f,.94f);
-            CreateText(_mapRoot, "Heading", 30, TextAnchor.MiddleCenter, new Vector2(0,245), new Vector2(900,60), heading);
+            var bg = CreateImage(_mapRoot, "PanelBg", Vector2.zero, new Vector2(1280, 720));
+            bg.sprite = LoadSprite("ui_dialog_bg") ?? LoadSprite("title_bg_plate") ?? LoadSprite("bg_forest");
+            bg.color = Color.white;
+            var veil = CreateImage(_mapRoot, "PanelVeil", Vector2.zero, new Vector2(1280, 720));
+            veil.color = new Color(.14f, .10f, .07f, .38f);
+            var panel = CreateImage(_mapRoot, "Panel", Vector2.zero, new Vector2(940, 610));
+            OrnatePanel(panel, "parchment");
+            var headingText = CreateText(_mapRoot, "Heading", 30, TextAnchor.MiddleCenter, new Vector2(0, 245), new Vector2(900, 60), heading);
+            StyleParchmentLabel(headingText, true);
+            QueueRichPage();
             Option("回標題", -246, ShowTitle);
         }
 
@@ -466,7 +480,7 @@ namespace Mumei
         void Slots(bool create)
         {
             Page(2, ShowTitle);
-            if (create) Tab("選擇新旅途存檔",320,18,148,23,true,() => {});
+            Tab(create ? "選擇新旅途存檔" : "載入遊戲", 320, 18, 148, 23, true, () => {});
             for (int i = 1; i <= 4; i++)
             {
                 int index = i;
@@ -483,6 +497,7 @@ namespace Mumei
                     Option("確認新旅途", 0, StartRun);
                 });
                 if (used) Portrait(save.player,143,y,42);
+            QueueRichPage();
                 row.interactable = create || used;
             }
         }
@@ -542,22 +557,27 @@ namespace Mumei
         void ShowBag()
         {
             ClearTemp(_mapRoot);
+            var scenery = CreateImage(_mapRoot, "BagScenery", Vector2.zero, new Vector2(1280, 720));
+            scenery.sprite = LoadSprite("ui_dialog_bg") ?? LoadSprite("title_bg_plate");
+            scenery.color = new Color(.90f, .88f, .84f, 1f);
             var bagBg = CreateImage(_mapRoot, "BagPanel", Vector2.zero, new Vector2(1230, 640));
-            OrnatePanel(bagBg, "leather");
+            OrnatePanel(bagBg, "parchment");
             var bagShadow = CreateImage(_mapRoot, "BagShadow", new Vector2(-460, -118), new Vector2(186, 40));
             bagShadow.sprite = LoadUiSprite("ui_contact_shadow");
             bagShadow.raycastTarget = false;
             var bagRig = HumanoidPaperDollRig.Create(_mapRoot, "BagRig", new Vector2(-460, -118), 1.04f);
             bagRig.IsCombatStance = false;
             bagRig.ApplyPlayer(_progress);
-            CreateText(_mapRoot, "BagTitle", 24, TextAnchor.MiddleCenter, new Vector2(-460, 266), new Vector2(300, 48), _progress.HeroNameZh).color = GoldText;
+            StyleParchmentLabel(CreateText(_mapRoot, "BagTitle", 24, TextAnchor.MiddleCenter, new Vector2(-460, 266), new Vector2(300, 48), _progress.HeroNameZh), true);
             int block = _progress.ArmorBlock + (_progress.HasShield ? _progress.Shield.DefenseBonus : 0);
             string style = _progress.IsUnarmed ? "空手拳擊" : _progress.Weapon.NameZh;
-            CreateText(_mapRoot, "Stats", 16, TextAnchor.MiddleCenter, new Vector2(-460, -168), new Vector2(320, 48),
-                $"{style} · 攻+{_progress.WeaponBonus} 擋+{block} 骰×{_progress.DiceCount}").color = CreamText;
+            var stats = CreateText(_mapRoot, "Stats", 16, TextAnchor.MiddleCenter, new Vector2(-460, -168), new Vector2(320, 48),
+                $"{style} · 攻+{_progress.WeaponBonus} 擋+{block} 骰×{_progress.DiceCount}");
+            StyleParchmentLabel(stats);
             DrawInventory(_mapRoot, false);
             var backMap = CreateButton(_mapRoot, "返回地圖", new Vector2(-460, -247), new Vector2(210, 52), ShowMap);
-            OrnateButton(backMap.image, "iron");
+            QueueRichPage();
+            StyleParchmentButton(backMap, "parchment");
         }
 
         void ShowMap()
@@ -600,6 +620,32 @@ namespace Mumei
             if (!Application.isBatchMode) PlayerPrefs.SetInt("lastSlot", slot);
             PlayerPrefs.Save();
             CreateButton(_mapRoot, $"第 {_progress.CurrentAct} 區・存檔離開", new Vector2(485,-305), new Vector2(240,48), ShowTitle);
+            RestorePreviousMapChrome();
+            ResetRichMotion();
+        }
+
+        void RestorePreviousMapChrome()
+        {
+            var slate = LoadSprite("ui_slate_map");
+            var brass = LoadSprite("ui_brass_map");
+            foreach (var img in _mapRoot.GetComponentsInChildren<Image>(true))
+            {
+                if (img.sprite == null) continue;
+                if (img.sprite.name == "ui_slate" && slate != null) img.sprite = slate;
+                else if (img.sprite.name == "ui_brass" && brass != null) img.sprite = brass;
+            }
+            var light = new Color(0.95f, 0.92f, 0.85f);
+            foreach (var btn in _mapRoot.GetComponentsInChildren<Button>(true))
+            {
+                var text = btn.GetComponentInChildren<Text>();
+                if (text == null) continue;
+                if (Mathf.Abs(text.color.r - Ink.r) < 0.02f && Mathf.Abs(text.color.g - Ink.g) < 0.02f && Mathf.Abs(text.color.b - Ink.b) < 0.02f)
+                {
+                    text.color = light;
+                    var outline = text.GetComponent<Outline>();
+                    if (outline != null) outline.enabled = true;
+                }
+            }
         }
 
         bool overview;
@@ -938,12 +984,14 @@ namespace Mumei
                     return;
                 }
                 _phase = GamePhase.Victory;
-                SetDefaultHudVisible(true);
-                ClearTemp(_mapRoot);
+                SetDefaultHudVisible(false);
                 ClearTemp(_combatRoot);
-                _titleText.text = "銘兵歸還";
-                _hintText.text = $"吞兵王倒下，萬千銘兵重歸故主。世人只記得那面「{_progress.Banner}」旗。";
-                CreateButton(_mapRoot, "回標題", new Vector2(0, -120), new Vector2(240, 56), ShowTitle);
+                ParchmentScene("銘兵歸還", new Vector2(940, 520));
+                var winBody = CreateText(_mapRoot, "WinBody", 20, TextAnchor.MiddleCenter, new Vector2(0, 40), new Vector2(820, 120),
+                    $"吞兵王倒下，萬千銘兵重歸故主。世人只記得那面「{_progress.Banner}」旗。");
+                StyleParchmentLabel(winBody);
+                QueueRichPage();
+                StyleParchmentButton(CreateButton(_mapRoot, "回標題", new Vector2(0, -160), new Vector2(260, 56), ShowTitle), "crimson");
                 return;
             }
             ShowMap();
@@ -969,19 +1017,23 @@ namespace Mumei
 
         void DoShop(MapNode n)
         {
-            SetDefaultHudVisible(true);
-            ClearTemp(_mapRoot);
+            SetDefaultHudVisible(false);
             _phase = GamePhase.Map;
-            _titleText.text = "流浪商人";
-            _hintText.text = "金幣：" + _progress.Gold;
-            CreateButton(_mapRoot, "襲擊商人（信用 −45）", new Vector2(0,-162), new Vector2(320,50), () =>
+            ParchmentScene("流浪商人", new Vector2(980, 600));
+            var goldLine = CreateText(_mapRoot, "ShopGold", 20, TextAnchor.MiddleCenter, new Vector2(0, 173), new Vector2(400, 32), "金幣：" + _progress.Gold);
+            StyleParchmentLabel(goldLine);
+            void ShopBtn(string label, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction act, string kind = "parchment")
+            {
+                StyleParchmentButton(CreateButton(_mapRoot, label, pos, size, act), kind);
+            }
+            ShopBtn("襲擊商人（信用 −45）", new Vector2(0, -200), new Vector2(360, 50), () =>
             {
                 _progress.Credit = Mathf.Max(0, _progress.Credit - 45);
                 fightingMerchant = true;
                 StartCombat(false, false, "bg_ruins");
-            });
+            }, "crimson");
             if (_progress.MissingLimbs != 0)
-                CreateButton(_mapRoot, "再生藥（6金）", new Vector2(0, 85), new Vector2(240, 56), () =>
+                ShopBtn("再生藥（6金）", new Vector2(0, 85), new Vector2(260, 52), () =>
                 {
                     if (_progress.Gold < 6) { Toast("金幣不足"); return; }
                     _progress.Gold -= 6;
@@ -993,7 +1045,7 @@ namespace Mumei
             foreach (bool helm in new[] { true, false })
             {
                 var armor = EquipmentItem.Armor(helm);
-                CreateButton(_mapRoot,armor.NameZh+" (10金)",new Vector2(helm ? -140 : 140,158),new Vector2(240,56),() =>
+                ShopBtn(armor.NameZh + " (10金)", new Vector2(helm ? -160 : 160, 140), new Vector2(260, 52), () =>
                 {
                     if (_progress.Gold < 10) { Toast("金幣不足"); return; }
                     _progress.Gold -= 10;
@@ -1001,17 +1053,18 @@ namespace Mumei
                     CompleteNode(n);
                 });
             }
-            CreateButton(_mapRoot, a.NameZh + " (8金)", new Vector2(-140, 0), new Vector2(240, 56), () =>
+            ShopBtn(a.NameZh + " (8金)", new Vector2(-160, 20), new Vector2(260, 52), () =>
             {
                 if (_progress.Gold >= 8) { _progress.Gold -= 8; _progress.Equip(a); Toast("買下 " + a.NameZh); CompleteNode(n); }
                 else Toast("金幣不足");
             });
-            CreateButton(_mapRoot, b.NameZh + " (8金)", new Vector2(140, 0), new Vector2(240, 56), () =>
+            ShopBtn(b.NameZh + " (8金)", new Vector2(160, 20), new Vector2(260, 52), () =>
             {
                 if (_progress.Gold >= 8) { _progress.Gold -= 8; _progress.Equip(b); Toast("買下 " + b.NameZh); CompleteNode(n); }
                 else Toast("金幣不足");
             });
-            CreateButton(_mapRoot, "離開", new Vector2(0, -90), new Vector2(200, 48), () => CompleteNode(n));
+            QueueRichPage();
+            ShopBtn("離開", new Vector2(0, -90), new Vector2(220, 50), () => CompleteNode(n), "crimson");
         }
         #endregion
 
@@ -1022,14 +1075,17 @@ namespace Mumei
             _phase = GamePhase.Event;
             _currentEvent = ExploreEventCatalog.RandomEvent();
             _eventRolled = false;
-            ClearTemp(_mapRoot);
             ClearTemp(_eventRoot);
             ClearTemp(_diceRoot);
-            SetBg("arena_"+_progress.CurrentAct);
-            _titleText.text = "探索・" + _currentEvent.TitleZh;
-            _hintText.text = "需要行動：" + DiceRoller.FaceNameZh(_currentEvent.Required);
-            _logText.text = _currentEvent.BodyZh;
-            CreateButton(_eventRoot, "擲行動骰", new Vector2(0, -40), new Vector2(220, 56), () => RollForEvent(n));
+            SetDefaultHudVisible(false);
+            ParchmentScene("探索・" + _currentEvent.TitleZh, new Vector2(980, 560));
+            var need = CreateText(_mapRoot, "Need", 18, TextAnchor.MiddleCenter, new Vector2(0, 148), new Vector2(700, 32),
+                "需要行動：" + DiceRoller.FaceNameZh(_currentEvent.Required));
+            StyleParchmentLabel(need, true);
+            var body = CreateText(_mapRoot, "Body", 20, TextAnchor.MiddleCenter, new Vector2(0, 40), new Vector2(820, 160), _currentEvent.BodyZh);
+            StyleParchmentLabel(body);
+            QueueRichPage();
+            StyleParchmentButton(CreateButton(_mapRoot, "擲行動骰", new Vector2(0, -160), new Vector2(240, 56), () => RollForEvent(n)), "crimson");
         }
 
         void RollForEvent(MapNode n)
@@ -1041,8 +1097,13 @@ namespace Mumei
             bool ok = ExploreEventCatalog.Matches(_eventRoll, _currentEvent.Required);
             ClearTemp(_eventRoot);
             ClearTemp(_diceRoot);
-            _logText.text = "擲出：" + DiceRoller.FaceNameZh(_eventRoll) + "\n\n" +
+
+            string result = "擲出：" + DiceRoller.FaceNameZh(_eventRoll) + "\n\n" +
                             (ok ? _currentEvent.SuccessZh : _currentEvent.FailZh);
+            _logText.text = result;
+            ParchmentScene("探索・" + _currentEvent.TitleZh, new Vector2(980, 560));
+            var body = CreateText(_mapRoot, "EventResult", 20, TextAnchor.MiddleCenter, new Vector2(0, 40), new Vector2(820, 180), result);
+            StyleParchmentLabel(body);
 
             if (ok)
             {
@@ -1060,7 +1121,7 @@ namespace Mumei
                     _progress.Gold += 5;
                     Toast("獲得 5 金幣");
                 }
-                CreateButton(_eventRoot, "繼續", new Vector2(0, -80), new Vector2(200, 48), () => CompleteNode(n));
+                StyleParchmentButton(CreateButton(_mapRoot, "繼續", new Vector2(0, -160), new Vector2(220, 52), () => CompleteNode(n)), "crimson");
             }
             else
             {
@@ -1073,18 +1134,20 @@ namespace Mumei
                 }
                 if (_currentEvent.FailStartsCombat)
                 {
-                    CreateButton(_eventRoot, "迎戰", new Vector2(0, -80), new Vector2(200, 48), () =>
+                    StyleParchmentButton(CreateButton(_mapRoot, "迎戰", new Vector2(0, -160), new Vector2(220, 52), () =>
                     {
-                        n.Cleared = true; // event consumed
+                        n.Cleared = true;
                         StartCombat(false, false, "bg_ruins");
-                    });
+                    }), "crimson");
                 }
                 else
                 {
-                    CreateButton(_eventRoot, "繼續", new Vector2(0, -80), new Vector2(200, 48), () => CompleteNode(n));
+                    StyleParchmentButton(CreateButton(_mapRoot, "繼續", new Vector2(0, -160), new Vector2(220, 52), () => CompleteNode(n)), "parchment");
                 }
             }
+            QueueRichPage();
         }
+
         #endregion
 
         #region Combat
@@ -1122,6 +1185,7 @@ namespace Mumei
 
         void StartCombat(bool elite, bool boss, string bg)
         {
+            ResetRichMotion();
             SetDefaultHudVisible(false);
             _phase = GamePhase.Combat;
             ClearTemp(_mapRoot);
@@ -1584,13 +1648,13 @@ namespace Mumei
             }
             BuildDiceButtons(true);
             var aim = CreateImage(_diceRoot, "Aim", new Vector2(0, 14), new Vector2(380, 490));
-            OrnatePanel(aim, "slate");
+            OrnatePanel(aim, "parchment");
             var title = CreateText(_diceRoot, "AimTitle", 20, TextAnchor.MiddleCenter, new Vector2(0, 214),
                 new Vector2(340, 38), combo ? "連擊瞄準 · 命中率與可擊落裝備" : "部位瞄準 · 擊中機率掉落裝備");
             title.color = GoldText;
             DrawBody(_combat.Enemy, 0, true, combo);
             var backDice = CreateButton(_diceRoot, "返回骰盤", new Vector2(0, -198), new Vector2(180, 46), ShowRoll);
-            OrnateButton(backDice.image, "iron");
+            OrnateButton(backDice.image, "parchment");
         }
 
         void OpenBattleBagOverlay()
@@ -1603,7 +1667,7 @@ namespace Mumei
             header.color = GoldText;
             DrawBattleInventory(backdrop.transform);
             var closeBtn = CreateButton(backdrop.transform, "收起行囊", new Vector2(492, 162), new Vector2(158, 42), () => BuildDiceButtons());
-            OrnateButton(closeBtn.image, "iron");
+            OrnateButton(closeBtn.image, "parchment");
         }
 
         void BuildDiceButtons(bool popup = false)
@@ -1617,7 +1681,7 @@ namespace Mumei
                 card.gameObject.SetActive(false);
                 var pFrame = LoadUiSprite("ui_injury_plaque") ?? HumanoidPaperDollRig.LoadPartSprite("ui_parchment_frame");
                 if (pFrame != null) { card.sprite = pFrame; card.preserveAspect = true; card.color = Color.white; }
-                else OrnatePanel(card, "slate");
+                else OrnatePanel(card, "parchment");
                 card.raycastTarget = false;
                 var lbl = CreateText(card.transform, "Lbl", 14, TextAnchor.MiddleCenter, new Vector2(0, 96), new Vector2(126, 24),
                     x < 0 ? "我方傷勢" : "敵方傷勢");
@@ -1822,16 +1886,17 @@ namespace Mumei
 
         void GameOver()
         {
-            SetDefaultHudVisible(true);
+            SetDefaultHudVisible(false);
             _phase = GamePhase.GameOver;
-            ClearTemp(_mapRoot);
             ClearTemp(_combatRoot);
             ClearTemp(_eventRoot);
             ClearTemp(_diceRoot);
-            _titleText.text = "旅途中斷";
-            _hintText.text = "銘兵未歸……再試一次？";
-            CreateButton(_mapRoot, "讀取戰前存檔", new Vector2(0, -40), new Vector2(240, 64), () => LoadRun(slot));
-            CreateButton(_mapRoot, "回標題", new Vector2(0, -120), new Vector2(240, 56), ShowTitle);
+            ParchmentScene("旅途中斷", new Vector2(900, 520));
+            var hint = CreateText(_mapRoot, "OverHint", 20, TextAnchor.MiddleCenter, new Vector2(0, 60), new Vector2(760, 48), "銘兵未歸……再試一次？");
+            StyleParchmentLabel(hint);
+            StyleParchmentButton(CreateButton(_mapRoot, "讀取戰前存檔", new Vector2(0, -40), new Vector2(280, 58), () => LoadRun(slot)), "crimson");
+            QueueRichPage();
+            StyleParchmentButton(CreateButton(_mapRoot, "回標題", new Vector2(0, -120), new Vector2(240, 54), ShowTitle), "parchment");
         }
 
         // Verification / SmokeTest helpers (Editor SmokeTest screenshot capture)

@@ -1,0 +1,259 @@
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+using System.IO;
+using System.Reflection;
+using System.Collections;
+using System.Linq;
+
+namespace Mumei.EditorTools
+{
+    public static class PageRestyleCapture
+    {
+        const BindingFlags F = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        static string OutDir => System.Environment.GetEnvironmentVariable("PAGE_OUT")
+            ?? "/workspace/page-restyle/shots";
+
+        public static void Run()
+        {
+            if (!Application.isBatchMode) throw new System.InvalidOperationException("Batch mode only");
+            Directory.CreateDirectory(OutDir);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            EditorSceneManager.OpenScene("Assets/Scenes/Bootstrap.unity");
+            SessionState.SetBool("Mumei.PageRestyleCapture", true);
+            EditorApplication.EnterPlaymode();
+        }
+
+        [InitializeOnLoadMethod]
+        static void Resume()
+        {
+            if (!SessionState.GetBool("Mumei.PageRestyleCapture", false)) return;
+            EditorApplication.update += Check;
+        }
+
+        static void Check()
+        {
+            if (!EditorApplication.isPlaying || Time.frameCount < 12) return;
+            EditorApplication.update -= Check;
+            SessionState.EraseBool("Mumei.PageRestyleCapture");
+            try
+            {
+                var g = GameBootstrap.Instance;
+                if (g == null) throw new System.Exception("No GameBootstrap");
+                g.StartCoroutine(Sequence(g));
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        static object Get(object o, string name) => o.GetType().GetField(name, F)?.GetValue(o);
+        static void Set(object o, string name, object value)
+        {
+            var f = o.GetType().GetField(name, F);
+            if (f == null) throw new System.Exception("Missing field " + name);
+            f.SetValue(o, value);
+        }
+        static void Call(object o, string name, params object[] args)
+        {
+            MethodInfo m = null;
+            foreach (var cand in o.GetType().GetMethods(F))
+            {
+                if (cand.Name != name) continue;
+                var ps = cand.GetParameters();
+                if (ps.Length != args.Length) continue;
+                bool ok = true;
+                for (int i = 0; i < ps.Length; i++)
+                {
+                    if (args[i] == null) continue;
+                    if (!ps[i].ParameterType.IsInstanceOfType(args[i]) && ps[i].ParameterType != args[i].GetType())
+                    {
+                        // allow bool boxed etc
+                        if (!(ps[i].ParameterType.IsPrimitive && args[i].GetType().IsPrimitive)) { ok = false; break; }
+                    }
+                }
+                if (ok) { m = cand; break; }
+            }
+            if (m == null) throw new System.Exception("Missing method " + name + " argc=" + args.Length);
+            m.Invoke(o, args);
+        }
+
+                static void Shot(string name)
+        {
+            var path = Path.Combine(OutDir, name + ".png");
+            var camera = Camera.main;
+            if (camera == null) throw new System.Exception("No Camera.main");
+            var canvas = Object.FindObjectOfType<Canvas>();
+            if (canvas == null) throw new System.Exception("No Canvas");
+
+            var prevMode = canvas.renderMode;
+            var prevCam = canvas.worldCamera;
+            var prevClear = camera.clearFlags;
+            var prevBg = camera.backgroundColor;
+            var prevCulling = camera.cullingMask;
+            var target = RenderTexture.GetTemporary(1920, 1080, 24, RenderTextureFormat.ARGB32);
+            var previous = RenderTexture.active;
+            var pixels = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            try
+            {
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0.12f, 0.10f, 0.08f, 1f);
+                camera.cullingMask = ~0;
+                camera.targetTexture = target;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = 1f;
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+                pixels.Apply();
+                File.WriteAllBytes(path, pixels.EncodeToPNG());
+                Debug.Log("PAGE_SHOT " + path);
+            }
+            finally
+            {
+                canvas.renderMode = prevMode;
+                canvas.worldCamera = prevCam;
+                camera.clearFlags = prevClear;
+                camera.backgroundColor = prevBg;
+                camera.cullingMask = prevCulling;
+                camera.targetTexture = null;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(pixels);
+            }
+        }
+
+        static IEnumerator Sequence(GameBootstrap g)
+        {
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.6f);
+            Shot("01_title");
+
+            Call(g, "Slots", true);
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("02_slots_new");
+
+            Call(g, "Slots", false);
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("03_slots_load");
+
+            Call(g, "Settings");
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("04_settings");
+
+            // Real overwrite confirmation: Panel plus the confirm option added by Slots(true).
+            Call(g, "Panel", "出發時會覆蓋原有旅途");
+            UnityEngine.Events.UnityAction confirm = () => { };
+            Call(g, "Option", "確認新旅途", 0f, confirm);
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("05_panel_overwrite");
+
+            g.TestOpenCreation(1);
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("06_creation_identity");
+
+            g.TestOpenCreation(2);
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("07_creation_backstory");
+
+            g.TestOpenCreation(3);
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("08_creation_banner");
+
+            // Map + bag: seed a fresh run
+            var prog = new PlayerProgress();
+            prog.HeroNameZh = "無銘監犯";
+            prog.Weapon = EquipmentItem.Fist();
+            Set(g, "_progress", prog);
+            Set(g, "slot", 1);
+            Call(g, "NextRegion", "");
+            yield return null; yield return new WaitForSecondsRealtime(0.45f);
+            Shot("09_map");
+
+            Set(g, "overview", true);
+            Call(g, "ShowMap");
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("09b_map_overview");
+            Set(g, "overview", false);
+            Call(g, "ShowMap");
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+
+            Call(g, "ShowBag");
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("10_bag");
+
+            // Shop / rest / event via reflection if methods exist
+            var map = Get(g, "_map") as MapGenerator;
+            if (map != null && map.Nodes != null)
+            {
+                MapNode shop = null, rest = null, ev = null, chest = null;
+                foreach (var n in map.Nodes)
+                {
+                    if (n == null) continue;
+                    if (shop == null && n.Type == NodeType.Shop) shop = n;
+                    if (rest == null && n.Type == NodeType.Rest) rest = n;
+                    if (ev == null && n.Type == NodeType.Event) ev = n;
+                    if (chest == null && n.Type == NodeType.Chest) chest = n;
+                }
+                if (shop != null)
+                {
+                    Call(g, "DoShop", shop);
+                    yield return null; yield return new WaitForSecondsRealtime(0.7f);
+                    Shot("11_shop");
+                }
+                if (rest != null)
+                {
+                    Call(g, "DoRest", rest);
+                    yield return null; yield return new WaitForSecondsRealtime(0.7f);
+                    Shot("12_rest");
+                }
+                if (ev != null)
+                {
+                    Call(g, "StartEvent", ev);
+                    yield return null; yield return new WaitForSecondsRealtime(0.7f);
+                    Shot("13_event");
+                }
+                if (chest != null)
+                {
+                    Call(g, "DoChest", chest);
+                    yield return null; yield return new WaitForSecondsRealtime(0.7f);
+                    Shot("14_chest");
+                }
+            }
+
+            g.TestStartBattleBare();
+            yield return null; yield return new WaitForSecondsRealtime(0.5f);
+            Shot("15_battle");
+
+            Call(g, "ShowRoll");
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("16_battle_roll");
+
+            g.TestOpenBattleBagEquipped();
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("17_battle_bag");
+
+            Call(g, "GameOver");
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("18_gameover");
+
+            Call(g, "Panel", "銘兵歸還");
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("18b_ending");
+
+            // Help only writes the shared log text; keep the ending dialog underneath and show the HUD log.
+            Call(g, "SetDefaultHudVisible", true);
+            Call(g, "ShowHelp");
+            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            Shot("19_help");
+
+            Debug.Log("PAGE_RESTYLE_CAPTURE_DONE");
+            EditorApplication.Exit(0);
+        }
+    }
+}

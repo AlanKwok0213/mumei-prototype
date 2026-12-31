@@ -30,12 +30,12 @@ namespace Mumei
 
             var gt = CreateText(parent, "GearTitle", 17, TextAnchor.MiddleCenter, new Vector2(left + 2.5f * step, top + 38), new Vector2(280, 30),
                 $"裝備　·　{role}　武器 {weapons}/{_progress.WeaponCapacity}");
-            gt.color = GoldText;
+            StyleParchmentLabel(gt, true);
             var pt = CreateText(parent, "PackTitle", 17, TextAnchor.MiddleLeft, new Vector2(right + 14, top + 38), new Vector2(76, 30), "行囊");
-            pt.color = GoldText;
+            StyleParchmentLabel(pt, true);
             var hint = CreateText(parent, "PackHint", 14, TextAnchor.MiddleCenter, new Vector2(right + 7.2f * step, top + 38), new Vector2(520, 30),
                 unlocked ? "拖曳換裝　·　點擊消耗品立即使用　·　無武器自動轉空手拳擊" : "擲骰後鎖定　·　下回合可調整");
-            hint.color = CreamText;
+            StyleParchmentLabel(hint);
 
             ItemPosition moving = null;
             Image dragged = null;
@@ -123,7 +123,7 @@ namespace Mumei
                 var slot = CreateImage(parent, area.ToString(), Wear(area), slotSize);
                 OrnateButton(slot, "iron");
                 var st = CreateText(slot.transform, "Slot", 15, TextAnchor.MiddleCenter, Vector2.zero, slotSize, SlotLabel(area));
-                st.color = new Color(.84f, .76f, .62f);
+                StyleParchmentLabel(st, true);
                 st.raycastTarget = false;
                 Target(slot, area, 0, 0);
             }
@@ -146,15 +146,7 @@ namespace Mumei
                 var label = CreateText(tile.transform, "Name", 14, TextAnchor.MiddleCenter,
                     wide ? new Vector2(iconSize * .5f + 4, 0) : new Vector2(0, 9 - size.y * .5f),
                     new Vector2(wide ? size.x - iconSize - 16 : size.x - 4, 18), item.NameZh);
-                if (item.IsConsumable)
-                {
-                    label.color = Ink;
-                    label.GetComponent<Outline>().enabled = false;
-                }
-                else
-                {
-                    label.color = CreamText;
-                }
+                StyleParchmentLabel(label);
                 label.resizeTextForBestFit = true;
                 label.resizeTextMaxSize = 14;
                 label.resizeTextMinSize = 8;
