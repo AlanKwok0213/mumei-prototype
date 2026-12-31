@@ -196,7 +196,7 @@ namespace Mumei
                         glowGroup.blocksRaycasts = false;
                     }
                     var fx = btn.gameObject.AddComponent<UiHoverFx>();
-                    fx.hoverScale = 1.24f;
+                    fx.hoverScale = 1.085f;
                     fx.Bind(glowGroup);
                 }
             }

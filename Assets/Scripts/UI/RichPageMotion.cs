@@ -4,11 +4,28 @@ using UnityEngine.UI;
 
 namespace Mumei
 {
-    public class UiHoverFx : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    public abstract class MenuFocusMotion : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
+        IPointerDownHandler, IPointerUpHandler, ISelectHandler, IDeselectHandler
+    {
+        bool _hover, _pressed, _selected;
+        Button _button;
+        protected bool Focused => (_hover || _selected) && (!_button || _button.IsInteractable());
+        protected bool Pressed => _pressed && _hover && Focused;
+        protected virtual void Awake() => _button = GetComponent<Button>();
+        public void SetHover(bool hover) => _hover = hover;
+        public void OnPointerEnter(PointerEventData e) => _hover = true;
+        public void OnPointerExit(PointerEventData e) => _hover = false;
+        public void OnPointerDown(PointerEventData e) => _pressed = e.button == PointerEventData.InputButton.Left;
+        public void OnPointerUp(PointerEventData e) => _pressed = false;
+        public void OnSelect(BaseEventData e) => _selected = !(e is PointerEventData);
+        public void OnDeselect(BaseEventData e) => _selected = false;
+        protected virtual void OnDisable() => _hover = _pressed = _selected = false;
+    }
+
+    public class UiHoverFx : MenuFocusMotion
     {
         public float hoverScale = 1.24f;
         CanvasGroup _glow;
-        bool _hover;
         float _t;
         Vector3 _base = Vector3.one;
 
@@ -18,14 +35,9 @@ namespace Mumei
             _base = transform.localScale;
         }
 
-        public void SetHover(bool hover) => _hover = hover;
-
-        public void OnPointerEnter(PointerEventData eventData) => _hover = true;
-        public void OnPointerExit(PointerEventData eventData) => _hover = false;
-
-        void OnDisable()
+        protected override void OnDisable()
         {
-            _hover = false;
+            base.OnDisable();
             _t = 0f;
             transform.localScale = _base;
             if (_glow != null) _glow.alpha = 0f;
@@ -33,15 +45,15 @@ namespace Mumei
 
         void Update()
         {
-            float goal = _hover ? 1f : 0f;
+            float goal = Focused ? 1f : 0f;
             _t = Mathf.MoveTowards(_t, goal, Time.unscaledDeltaTime * 12f);
             float eased = _t * _t * (3f - 2f * _t);
-            float pop = Mathf.Sin(eased * Mathf.PI) * 0.065f;
-            float scale = Mathf.Lerp(1f, hoverScale, eased) + pop;
+            float pop = Mathf.Sin(eased * Mathf.PI) * 0.025f;
+            float scale = Pressed ? .97f : Mathf.Lerp(1f, hoverScale, eased) + pop;
             transform.localScale = _base * scale;
             if (_glow != null)
             {
-                _glow.alpha = eased;
+                _glow.alpha = eased * (.88f + .12f * Mathf.Sin(Time.unscaledTime * 4f));
                 float pulse = 1f + 0.025f * Mathf.Sin(Time.unscaledTime * 5f) * eased;
                 _glow.transform.localScale = Vector3.one * Mathf.Lerp(0.94f, 1.06f, eased) * pulse;
             }
@@ -91,8 +103,8 @@ namespace Mumei
         void Apply(float eased)
         {
             // Stay bright and readable — never fade from near-black.
-            if (_group != null) _group.alpha = Mathf.Lerp(0.72f, 1f, eased);
-            transform.localScale = _base * Mathf.Lerp(0.92f, 1f, eased);
+            if (_group != null) _group.alpha = Mathf.Lerp(.42f, 1f, eased);
+            transform.localScale = _base * Mathf.Lerp(1.035f, 1f, eased);
         }
     }
 

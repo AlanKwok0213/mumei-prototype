@@ -298,7 +298,45 @@ namespace Mumei
 
         void BuildTitleBackgroundMotion()
         {
-            // Layer order: plate (already drawn) → cape → knight FG → trees → sun → leaves → birds.
+            var clip = Resources.Load<UnityEngine.Video.VideoClip>("TitleDawn");
+            if (clip != null)
+            {
+                var layer = new GameObject("TitleFilm", typeof(RawImage)).GetComponent<RawImage>();
+                layer.transform.SetParent(_mapRoot, false);
+                layer.rectTransform.sizeDelta = new Vector2(1280, 720);
+                layer.raycastTarget = false;
+                layer.enabled = false;
+                var player = layer.gameObject.AddComponent<UnityEngine.Video.VideoPlayer>();
+                player.playOnAwake = false;
+                player.clip = clip;
+                player.renderMode = UnityEngine.Video.VideoRenderMode.APIOnly;
+                player.audioOutputMode = UnityEngine.Video.VideoAudioOutputMode.None;
+                player.isLooping = true;
+                player.sendFrameReadyEvents = true;
+                player.frameReady += (source, frame) =>
+                {
+                    layer.texture = source.texture;
+                    layer.enabled = true;
+                    source.sendFrameReadyEvents = false;
+                };
+                player.Play();
+                var logoLayer = new GameObject("TitleLogo", typeof(RawImage)).GetComponent<RawImage>();
+                logoLayer.transform.SetParent(_mapRoot, false);
+                logoLayer.rectTransform.anchoredPosition = new Vector2(340, 240);
+                logoLayer.rectTransform.sizeDelta = new Vector2(560, 200);
+                logoLayer.texture = LoadSprite("title_bg_plate").texture;
+                logoLayer.uvRect = new Rect(700f / 1280, 500f / 720, 560f / 1280, 200f / 720);
+                logoLayer.raycastTarget = false;
+                var lettering = CreateImage(_mapRoot, "TitleLettering", new Vector2(340, 240), new Vector2(560, 200));
+                lettering.sprite = LoadSprite("title_bg_plate");
+                lettering.raycastTarget = false;
+                var shine = new Material(Shader.Find("UI/TitleSunShimmer"));
+                shine.SetFloat("_Logo", 1f);
+                lettering.material = shine;
+                lettering.gameObject.AddComponent<TitleBackgroundMotion>().BindLettering(shine);
+                return;
+            }
+            // Layer order: plate → cape → knight FG → trees → sun → birds.
             // Canvas coords are source pixels / 1.5, with (0,0) at the 1280×720 centre.
 
             // Cape crop in source pixels: [0, 265, 460, 783].
@@ -357,69 +395,42 @@ namespace Mumei
                 sun.material = sunMat;
             }
 
-            // Drifting leaves / debris across the right side (behind buttons — those are created after).
-            var leafHomes = new[] {
-                new Vector2(420f, 40f),
-                new Vector2(460f, -30f),
-                new Vector2(390f, -90f),
-                new Vector2(480f, -160f),
-                new Vector2(440f, -230f),
-                new Vector2(500f, -100f),
-                new Vector2(410f, -280f),
-                new Vector2(470f, 70f)
-            };
-            var leafSpanX = new[] { 140f, 120f, 160f, 110f, 150f, 100f, 130f, 145f };
-            var leafSpanY = new[] { -70f, -90f, -50f, -100f, -60f, -80f, -40f, -95f };
-            var leafPeriod = new[] { 7.2f, 8.4f, 6.6f, 9.1f, 7.8f, 8.0f, 6.9f, 7.5f };
-            var leafPhase = new[] { 0.0f, 1.3f, 2.5f, 0.7f, 3.1f, 4.2f, 1.9f, 5.0f };
-            var leafSpin = new[] { 0.35f, -0.28f, 0.42f, -0.33f, 0.25f, -0.4f, 0.3f, -0.22f };
-            var leafSize = new[] { 1.15f, 0.95f, 1.3f, 1.05f, 1.2f, 0.9f, 1.1f, 1.0f };
-            var leafSprite = new[] { 0, 1, 2, 3, 4, 5, 1, 3 };
-            var leafSizesPx = new[] {
-                new Vector2(56f, 56f), new Vector2(50f, 50f), new Vector2(62f, 62f), new Vector2(48f, 48f),
-                new Vector2(58f, 58f), new Vector2(46f, 46f), new Vector2(54f, 54f), new Vector2(52f, 52f)
-            };
-            var leaves = new RectTransform[leafHomes.Length];
-            for (int i = 0; i < leafHomes.Length; i++)
+            // The lettering is baked into the plate. Sample only its bounds for the additive pass.
+            Material logoMat = null;
+            if (sunShader != null)
             {
-                var img = CreateImage(_mapRoot, "TitleLeaf_" + i, leafHomes[i], leafSizesPx[i]);
-                img.sprite = LoadSprite("title_leaf_" + leafSprite[i]);
-                img.raycastTarget = false;
-                img.color = new Color(1f, 1f, 1f, 1f);
-                leaves[i] = img.rectTransform;
+                var logo = CreateImage(_mapRoot, "TitleLettering", new Vector2(340, 240), new Vector2(560, 200));
+                logo.sprite = LoadSprite("title_bg_plate");
+                logo.raycastTarget = false;
+                logoMat = new Material(sunShader);
+                logoMat.SetFloat("_Logo", 1f);
+                logo.material = logoMat;
             }
 
-            // Bird sprites sit where the painted birds were, then fly back and forth.
             var birdNames = new[] { "title_bird_0", "title_bird_1", "title_bird_2" };
             var homes = new[] {
-                new Vector2(-437.0f, 263.333f),
-                new Vector2(-391.333f, 232.667f),
-                new Vector2(-402.667f, 220.667f)
+                new Vector2(52, 105),
+                new Vector2(75, 96),
+                new Vector2(95, 113)
             };
             var sizes = new[] {
                 new Vector2(51f / 1.5f, 22f / 1.5f),
                 new Vector2(46f / 1.5f, 36f / 1.5f),
                 new Vector2(28f / 1.5f, 16f / 1.5f)
             };
-            var spans = new[] { -150f, -120f, 130f };
-            var periods = new[] { 6.2f, 7.4f, 5.6f };
-            var phases = new[] { 0.0f, 1.1f, 2.3f };
-            var bobs = new[] { 6f, 8f, 5f };
-            var faceRight = new[] { false, false, true };
-            var birds = new RectTransform[3];
+            var birds = new Image[3];
             for (int i = 0; i < 3; i++)
             {
                 var img = CreateImage(_mapRoot, "TitleBird_" + i, homes[i], sizes[i]);
                 img.sprite = LoadSprite(birdNames[i]);
                 img.raycastTarget = false;
-                birds[i] = img.rectTransform;
+                birds[i] = img;
             }
 
             var motion = cape.gameObject.AddComponent<TitleBackgroundMotion>();
             motion.Bind(
                 capeMat, treeMat, sunMat, knightMat, sun.rectTransform, sunHome, sunSize,
-                birds, homes, spans, periods, phases, bobs, faceRight,
-                leaves, leafHomes, leafSpanX, leafSpanY, leafPeriod, leafPhase, leafSpin, leafSize);
+                birds, homes, logoMat);
         }
 
 

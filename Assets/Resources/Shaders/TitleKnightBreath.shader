@@ -6,6 +6,7 @@ Shader "UI/TitleKnightBreath"
         _MaskTex ("Body Mask", 2D) = "black" {}
         _Color ("Tint", Color) = (1,1,1,1)
         _Breath ("Breath", Float) = 0
+        _Sway ("Sway", Float) = 0
         _FootUV ("Foot UV", Float) = 0.253
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -55,6 +56,7 @@ Shader "UI/TitleKnightBreath"
             sampler2D _MaskTex;
             fixed4 _Color;
             float _Breath;
+            float _Sway;
             float _FootUV;
             float4 _ClipRect;
             v2f vert(appdata_t v)
@@ -77,6 +79,7 @@ Shader "UI/TitleKnightBreath"
                 {
                     // Unity UV y grows upward. Dividing samples lower source pixels, so the body rises.
                     src.y = _FootUV + (uv.y - _FootUV) / (1.0 + rise);
+                    src.x -= _Sway * smoothstep(_FootUV, .93, uv.y);
                 }
                 fixed maskSrc = tex2D(_MaskTex, src).r;
                 fixed4 stretched = tex2D(_MainTex, src);
