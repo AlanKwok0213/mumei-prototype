@@ -5,14 +5,17 @@ namespace Mumei
 {
     public partial class GameBootstrap
     {
-        void MakeBackIconButton(Button button)
+        void MakeBackIconButton(Button button) => MakeStepIcon(button, false);
+
+        void MakeStepIcon(Button button, bool forward)
         {
             if (button == null) return;
             var sprite = LoadUiSprite("ui_pageico_back");
             if (sprite == null) return;
             var rt = (RectTransform)button.transform;
             float y = _mapRoot.Find("V16_2") != null || _mapRoot.Find("V16_3") != null ? -301f : -311f;
-            rt.anchoredPosition = new Vector2(-550f, y);
+            rt.anchoredPosition = new Vector2(forward ? 550f : -550f, y);
+            if (forward) rt.localRotation = Quaternion.Euler(0, 0, 180);
             rt.sizeDelta = new Vector2(66f, 66f);
             var image = button.image;
             image.sprite = sprite;
@@ -189,6 +192,25 @@ namespace Mumei
             return "scroll";
         }
 
+        void CreationIcons(Transform parent, int step, Vector2 center)
+        {
+            string[] keys = { "mask", "book", "banner" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var pos = center + Vector2.right * ((i - 1) * 98);
+                bool active = i + 1 == step;
+                if (i > 0)
+                    StatusImage(parent, "Link", pos - Vector2.right * 49, new Vector2(28, 2), "ui_status_white", StatusGold);
+                var badge = StatusImage(parent, "Step" + i, pos, Vector2.one * (active ? 64 : 50),
+                    active ? "ui_card_active" : "ui_card_row", Color.white);
+                badge.type = Image.Type.Sliced;
+                var icon = PutPageIcon(badge.transform, "Symbol", keys[i], Vector2.zero, active ? 51 : 38);
+                if (i + 1 > step && icon) icon.color = new Color(1, 1, 1, .52f);
+                if (i + 1 < step)
+                    StatusText(badge.transform, "Done", 20, TextAnchor.MiddleCenter, new Vector2(21, -15), Vector2.one * 28, "✓", GoldText);
+            }
+        }
+
         void AddPageIcons()
         {
             if (_mapRoot == null) return;
@@ -198,6 +220,8 @@ namespace Mumei
 
             if (_mapRoot.Find("V16_2") != null)
             {
+                DecoratePageText(FindCaption("載入遊戲"), "book", 42f);
+                DecoratePageText(FindCaption("選擇新旅途存檔"), "compass", 42f);
                 foreach (var b in _mapRoot.GetComponentsInChildren<Button>(true))
                 {
                     if (b.transform.parent != _mapRoot) continue;
@@ -221,17 +245,7 @@ namespace Mumei
 
             if (_mapRoot.Find("V16_3") != null)
             {
-                string[] names = { "音樂", "音效", "畫面", "語言" };
-                string[] keys = { "music", "sound", "display", "book" };
-                for (int i = 0; i < names.Length; i++)
-                {
-                    var t = FindCaption(names[i]);
-                    if (t == null) continue;
-                    if (_mapRoot.Find("PageIcon_Settings_" + i) == null)
-                        t.rectTransform.anchoredPosition += new Vector2(34f, 0);
-                    var c = PageCenter(t.rectTransform);
-                    PutPageIcon(_mapRoot, "PageIcon_Settings_" + i, keys[i], c + new Vector2(-57f, -2f), 46f);
-                }
+                DecoratePageText(FindCaption("設定"), "anvil", 40f);
                 PageButtonIcon("全螢幕", "display", 29f);
                 PageButtonIcon("視窗", "display", 29f);
                 var lang = FindCaption("繁體中文");
@@ -242,20 +256,13 @@ namespace Mumei
             if (header != null)
             {
                 var title = header.Find("Title").GetComponent<Text>();
-                int step = title.text.StartsWith("第 3") ? 3 : title.text.StartsWith("第 2") ? 2 : 1;
-                string[] steps = { "mask", "book", "banner" };
                 var sub = header.Find("Sub").GetComponent<Text>();
                 if (header.Find("PageIcon_Header") == null)
                 {
                     title.rectTransform.anchoredPosition += new Vector2(56f, 0);
                     sub.rectTransform.anchoredPosition += new Vector2(71f, 0);
                 }
-                PutPageIcon(header, "PageIcon_Header", steps[step - 1], new Vector2(-525f, 0), 50f);
-                for (int i = 0; i < 3; i++)
-                {
-                    var pip = header.Find("Pip" + i);
-                    PageChildLabelIcon(pip, "T", steps[i], 27f, 6f);
-                }
+                PutPageIcon(header, "PageIcon_Header", _mapRoot.Find("BannerControls") ? "banner" : "book", new Vector2(-525f, 0), 50f);
                 foreach (Transform child in _mapRoot)
                 {
                     var b = child.GetComponent<Button>();
@@ -264,7 +271,7 @@ namespace Mumei
                     if (l == null) continue;
                     var t = l.GetComponent<Text>();
                     if (t == null) continue;
-                    if (t.text.StartsWith("下一步") || t.text.Contains("出發"))
+                    if (t.text.Contains("出發"))
                     {
                         if (t.text.EndsWith(" →")) t.text = t.text.Substring(0, t.text.Length - 2);
                         DecoratePageText(t, "forward", 36f, true, 9f);
@@ -295,9 +302,28 @@ namespace Mumei
                     if (t == null) continue;
                     var rt = (RectTransform)b.transform;
                     rt.sizeDelta = new Vector2(348f, rt.sizeDelta.y);
-                    if (t.transform.Find("PageIcon") == null)
-                        t.rectTransform.sizeDelta = new Vector2(344f, t.rectTransform.sizeDelta.y);
-                    DecoratePageText(t, BackstoryIcon(t.text), 30f, false, 8f);
+                    if (b.transform.Find("ChoiceIcon") != null) continue;
+                    int split = t.text.IndexOf('（');
+                    if (split < 0) continue;
+                    bool selected = SpriteIs(b.image, "ui_btn_ruby");
+                    PutPageIcon(b.transform, "ChoiceIcon", BackstoryIcon(t.text), new Vector2(-135, 0), 56, !selected);
+                    string detail = t.text.Substring(split + 1).TrimEnd('）');
+                    t.text = t.text.Substring(0, split);
+                    t.alignment = TextAnchor.MiddleLeft;
+                    t.fontSize = 20;
+                    t.rectTransform.sizeDelta = new Vector2(254, 30);
+                    t.rectTransform.anchoredPosition = new Vector2(31, 13);
+                    var effect = CreateText(b.transform, "Effect", 15, TextAnchor.MiddleLeft,
+                        new Vector2(31, -14), new Vector2(254, 24), detail);
+                    effect.color = selected ? CreamText : Ink;
+                    effect.raycastTarget = false;
+                    if (selected)
+                    {
+                        var check = CreateText(b.transform, "Selected", 21, TextAnchor.MiddleCenter,
+                            new Vector2(145, 13), new Vector2(32, 30), "✓");
+                        check.color = GoldText;
+                        check.raycastTarget = false;
+                    }
                 }
             }
 
@@ -367,7 +393,22 @@ namespace Mumei
                     else if (s.StartsWith("再生藥")) key = "potion";
                     else if (s == "離開") key = "door";
                     else if (s.StartsWith("襲擊商人")) key = "swords";
-                    if (key != null) DecoratePageText(t, key, 36f, false, 12f);
+                    if (key == null) continue;
+                    int price = s.IndexOfAny(new[] { '(', '（' });
+                    if (price > 0 && (s.EndsWith("金)") || s.EndsWith("金）")))
+                    {
+                        PutPageIcon(b.transform, "Goods", key, new Vector2(-99, 0), 44, true);
+                        PutPageIcon(b.transform, "Currency", "coins", new Vector2(62, 0), 28, true);
+                        t.rectTransform.sizeDelta = new Vector2(116, 40);
+                        t.rectTransform.anchoredPosition = new Vector2(-15, 0);
+                        t.alignment = TextAnchor.MiddleLeft;
+                        t.text = s.Substring(0, price).TrimEnd();
+                        var cost = CreateText(b.transform, "Price", 19, TextAnchor.MiddleCenter,
+                            new Vector2(98, 0), new Vector2(40, 36), s.Substring(price + 1, s.Length - price - 3));
+                        cost.color = Ink;
+                        cost.raycastTarget = false;
+                    }
+                    else if (!b.transform.Find("Goods")) DecoratePageText(t, key, 36f, false, 12f);
                 }
                 DecorateHeading("ParchHeading", "coins", 46f, -1);
             }
@@ -381,6 +422,12 @@ namespace Mumei
                 else if (title.Contains("墳") || title.Contains("墓") || title.Contains("死")) key = "broken";
                 else if (title.Contains("寶") || title.Contains("商")) key = "coins";
                 DecorateHeading("ParchHeading", key, 46f, -1);
+                var panel = _mapRoot.Find("ParchPanel");
+                if (panel != null)
+                {
+                    var seal = PutPageIcon(panel, "EventSeal", key, new Vector2(0, -53), 104);
+                    if (seal != null) seal.color = new Color(1f, .87f, .57f, .32f);
+                }
                 var need = _mapRoot.Find("Need");
                 if (need != null) DecoratePageText(need.GetComponent<Text>(), "dice", 29f, false, 10f);
                 PageButtonIcon("擲行動骰", "dice", 34f);
@@ -405,7 +452,7 @@ namespace Mumei
                 string hn = heading != null ? "Heading" : "ParchHeading";
                 DecorateHeading(hn, "banner", 44f, -1);
                 if (_mapRoot.Find("WinBody") != null)
-                    PutPageIcon(_mapRoot, "PageIcon_Ending", "swords", new Vector2(0, -65f), 68f);
+                    PutPageIcon(_mapRoot, "PageIcon_Ending", "swords", new Vector2(0, 121f), 58f);
                 else
                     PutPageIcon(_mapRoot, "PageIcon_Ending", "swords", new Vector2(0, 20f), 112f);
                 PageButtonIcon("回標題", "door", 32f);
@@ -417,6 +464,7 @@ namespace Mumei
                     PutPageIcon(_mapRoot, "PageIcon_Confirm", "scroll", new Vector2(0, 126f), 88f);
                 DecorateHeading("Heading", overwrite ? "quill" : "scroll", 40f, -1);
                 PageButtonIcon("確認新旅途", "quill", 34f);
+                PageButtonIcon("返回選擇卷宗", "book", 34f);
                 PageButtonIcon("回標題", "door", 34f);
             }
         }

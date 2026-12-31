@@ -56,6 +56,7 @@ namespace Mumei
                 if (tex != null)
                 {
                     Vector4 border = Vector4.zero;
+                    if (key.StartsWith("ui_card_")) border = new Vector4(14, 14, 14, 14);
                     if (key == "ui_panel_slate" || key == "ui_panel_parchment" || key == "ui_panel_leather") border = new Vector4(36, 36, 36, 36);
                     else if (key.StartsWith("ui_btn_")) border = new Vector4(28, 16, 28, 16);
                     else if (key == "ui_hp_frame_ornate") border = new Vector4(44, 12, 44, 12);
@@ -103,14 +104,22 @@ namespace Mumei
         }
 
         /// <summary>Warm title landscape + parchment dialog plate for shop / ending / simple overlays.</summary>
-        Image ParchmentScene(string heading, Vector2 panelSize)
+        void PaintedBackdrop(string name, bool town = false, float veilOpacity = .58f)
+        {
+            var art = new GameObject(name, typeof(RawImage)).GetComponent<RawImage>();
+            art.transform.SetParent(_mapRoot, false);
+            art.rectTransform.sizeDelta = new Vector2(1280, 720);
+            art.texture = Resources.Load<Texture2D>(town ? "MarketSquare" : "DawnValley");
+            art.raycastTarget = false;
+            var veil = CreateImage(_mapRoot, name + "Veil", Vector2.zero, art.rectTransform.sizeDelta);
+            veil.color = new Color(.08f, .10f, .15f, veilOpacity);
+            veil.raycastTarget = false;
+        }
+
+        Image ParchmentScene(string heading, Vector2 panelSize, bool town = false)
         {
             ClearTemp(_mapRoot);
-            var bg = CreateImage(_mapRoot, "ParchBg", Vector2.zero, new Vector2(1280, 720));
-            bg.sprite = LoadSprite("ui_dialog_bg") ?? LoadSprite("title_bg_plate");
-            bg.color = Color.white;
-            var veil = CreateImage(_mapRoot, "ParchVeil", Vector2.zero, new Vector2(1280, 720));
-            veil.color = new Color(.14f, .10f, .07f, .38f);
+            PaintedBackdrop("ParchBg", town);
             var panel = CreateImage(_mapRoot, "ParchPanel", Vector2.zero, panelSize);
             OrnatePanel(panel, "parchment");
             if (!string.IsNullOrEmpty(heading))
@@ -163,14 +172,17 @@ namespace Mumei
         void Page(int number, UnityAction back, UnityAction next = null)
         {
             ClearTemp(_mapRoot);
-            var page = CreateImage(_mapRoot, "V16_" + number, Vector2.zero, new Vector2(1280, 720));
-            page.sprite = LoadSprite("v16_" + number);
+            PaintedBackdrop("V16_" + number);
+            var panel = CreateImage(_mapRoot, "MenuPanel", new Vector2(0, 4), new Vector2(920, 690));
+            OrnatePanel(panel, "parchment");
+            panel.raycastTarget = false;
             var backBtn = CreateButton(_mapRoot, "返回", AtPage(67, 328), new Vector2(164, 60), back);
             MakeBackIconButton(backBtn);
             if (next != null)
             {
                 var nextBtn = CreateButton(_mapRoot, number == 6 ? "出發" : "下一步", AtPage(573, 330), new Vector2(164, 60), next);
-                StyleParchmentButton(nextBtn, "crimson");
+                if (number == 6) StyleParchmentButton(nextBtn, "crimson");
+                else MakeStepIcon(nextBtn, true);
             }
         }
 
@@ -225,6 +237,14 @@ namespace Mumei
 
         void Dress(Image image, PlayerProgress player) { }
 
+        static void ApplyPreferences()
+        {
+            AudioListener.volume = PlayerPrefs.GetInt("mumei.mute", 0) == 1 ? 0 : PlayerPrefs.GetFloat("mumei.master", 1f);
+            Application.targetFrameRate = PlayerPrefs.GetInt("mumei.fps", 60);
+            if (PlayerPrefs.HasKey("mumei.vsync"))
+                QualitySettings.vSyncCount = PlayerPrefs.GetInt("mumei.vsync");
+        }
+
         void Settings()
         {
             Page(3, () => { PlayerPrefs.Save(); ShowTitle(); });
@@ -233,7 +253,7 @@ namespace Mumei
             settingsTitle.fontSize = 28;
             void Volume(int y, string key, float initial)
             {
-                var track = CreateImage(_mapRoot, key, AtPage(360, y), new Vector2(340, 32));
+                var track = CreateImage(_mapRoot, key, AtPage(370, y), new Vector2(340, 32));
                 track.color = Color.clear;
                 var bar = CreateImage(track.transform, "Track", Vector2.zero, new Vector2(340, 6));
                 bar.color = new Color(.28f, .24f, .20f);
@@ -255,23 +275,64 @@ namespace Mumei
                     value.text = $"{Mathf.RoundToInt(v * 100)}%";
                     PlayerPrefs.SetFloat(key, v);
                     if (key == "mumei.effects") effects.volume = v;
-                    else music.volume = v;
+                    else if (key == "mumei.music") music.volume = v;
+                    else if (key == "mumei.master") ApplyPreferences();
+                    else _mapRoot.Find("MenuPanel").GetComponent<Image>().color = new Color(1, 1, 1, PanelOpacity());
                 });
             }
-            Volume(81, "mumei.music", .7f);
-            Volume(131, "mumei.effects", .8f);
-            var musicLbl = Caption("音樂", 168, 81, 70);
-            StyleParchmentLabel(musicLbl, true);
-            var sfxLbl = Caption("音效", 168, 131, 70);
-            StyleParchmentLabel(sfxLbl, true);
-            var displayLbl = Caption("畫面", 168, 181, 70);
-            StyleParchmentLabel(displayLbl, true);
-            Tab("全螢幕", 296, 181, 84, 24, Screen.fullScreen, () => { Screen.fullScreen = true; StartCoroutine(RefreshDisplay()); });
-            Tab("視窗", 393, 181, 84, 24, !Screen.fullScreen, () => { Screen.fullScreen = false; StartCoroutine(RefreshDisplay()); });
-            var langLbl = Caption("語言", 168, 236, 70);
-            StyleParchmentLabel(langLbl, true);
-            var langVal = Caption("繁體中文", 340, 236, 145);
-            StyleParchmentLabel(langVal);
+            void Row(int y, string label, string icon)
+            {
+                PutPageIcon(_mapRoot, "Setting_" + icon, icon, AtPage(150, y), 38);
+                var name = Caption(label, 209, y, 82);
+                name.alignment = TextAnchor.MiddleLeft;
+                StyleParchmentLabel(name, true);
+                var line = CreateImage(_mapRoot, "Divider", AtPage(320, y + 13), new Vector2(790, 1.5f));
+                line.color = new Color(.94f, .79f, .52f, .48f);
+                line.raycastTarget = false;
+            }
+            void Toggle(int y, string key, int initial)
+            {
+                bool on = PlayerPrefs.GetInt(key, initial) != 0;
+                void Set(int value)
+                {
+                    PlayerPrefs.SetInt(key, value);
+                    ApplyPreferences();
+                    Settings();
+                }
+                Tab(on ? "✓ 開啟" : "開啟", 324, y, 82, 20, on, () => Set(1));
+                Tab(on ? "關閉" : "✓ 關閉", 416, y, 82, 20, !on, () => Set(0));
+            }
+            Row(65, "總音量", "sound");
+            Volume(65, "mumei.master", 1f);
+            Row(92, "音樂", "music");
+            Volume(92, "mumei.music", .7f);
+            Row(119, "音效", "swords");
+            Volume(119, "mumei.effects", .8f);
+            Row(146, "全部靜音", "mask");
+            Toggle(146, "mumei.mute", 0);
+            Row(173, "顯示模式", "display");
+            Tab("全螢幕", 324, 173, 82, 20, Screen.fullScreen, () => { Screen.fullScreen = true; StartCoroutine(RefreshDisplay()); });
+            Tab("視窗", 416, 173, 82, 20, !Screen.fullScreen, () => { Screen.fullScreen = false; StartCoroutine(RefreshDisplay()); });
+            Row(200, "垂直同步", "compass");
+            Toggle(200, "mumei.vsync", QualitySettings.vSyncCount);
+            Row(227, "幀率上限", "dice");
+            if (QualitySettings.vSyncCount > 0 && !Application.isMobilePlatform)
+                StyleParchmentLabel(Caption("跟隨螢幕更新率", 370, 227, 190));
+            else
+                foreach (int rate in new[] { 30, 60, 120 })
+                    Tab(rate + " FPS", rate == 30 ? 284 : rate == 60 ? 370 : 456, 227, 78, 20,
+                        Application.targetFrameRate == rate, () =>
+                        {
+                            PlayerPrefs.SetInt("mumei.fps", rate);
+                            ApplyPreferences();
+                            Settings();
+                        });
+            Row(254, "面板透光", "lantern");
+            Volume(254, "mumei.glass", .5f);
+            Row(281, "面板動效", "banner");
+            Toggle(281, "mumei.motion", 1);
+            Row(308, "語言", "book");
+            StyleParchmentLabel(Caption("繁體中文", 370, 308, 145));
             QueueRichPage();
         }
 
@@ -289,36 +350,25 @@ namespace Mumei
             SetDefaultHudVisible(false);
             ClearTemp(_mapRoot);
 
-            // Warm painted title landscape (Unicorn Overlord parchment UI)
-            var bg = CreateImage(_mapRoot, "CreateBg", Vector2.zero, new Vector2(1280, 720));
-            bg.sprite = LoadSprite("ui_dialog_bg") ?? LoadSprite("stage_1");
-            bg.color = Color.white;
-            var veil = CreateImage(_mapRoot, "CreateVeil", Vector2.zero, new Vector2(1280, 720));
-            veil.color = new Color(.18f, .12f, .08f, .28f);
+            PaintedBackdrop("CreateBg", true, veilOpacity: .32f);
 
             var header = CreateImage(_mapRoot, "CreateHeader", new Vector2(0, 296), new Vector2(1210, 96));
             OrnatePanel(header, "parchment");
+            if (step == 2) header.sprite = LoadUiSprite("ui_banner_crimson");
             var hTitle = CreateText(header.transform, "Title", 25, TextAnchor.MiddleLeft, new Vector2(-235, 16), new Vector2(610, 36),
-                $"第 {step}/3 步　·　{title}");
+                title);
             StyleParchmentLabel(hTitle, true);
             var hSub = CreateText(header.transform, "Sub", 15, TextAnchor.MiddleLeft, new Vector2(-235, -18), new Vector2(640, 28), subtitle);
             StyleParchmentLabel(hSub);
 
-            string[] stepNames = { "① 監犯外貌", "② 入獄身世", "③ 戰旗徽章" };
-            for (int i = 0; i < 3; i++)
-            {
-                var pip = CreateImage(header.transform, "Pip" + i, new Vector2(215 + i * 150, 0), new Vector2(142, 46));
-                OrnateButton(pip, i + 1 == step ? "crimson" : i + 1 < step ? "parchment" : "iron");
-                if (i + 1 < step) stepNames[i] = "✓" + stepNames[i].Substring(1);
-                var pt = CreateText(pip.transform, "T", 15, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(130, 34), stepNames[i]);
-                StyleParchmentLabel(pt, i + 1 == step);
-            }
+            if (step > 1) CreationIcons(header.transform, step, new Vector2(403, 0));
 
             var backBtn = CreateButton(_mapRoot, "返回", new Vector2(-505, -312), new Vector2(178, 54), back);
             MakeBackIconButton(backBtn);
 
             var nextBtn = CreateButton(_mapRoot, nextLabel, new Vector2(492, -312), new Vector2(228, 56), next);
-            StyleParchmentButton(nextBtn, "crimson");
+            if (step == 3) StyleParchmentButton(nextBtn, "crimson");
+            else MakeStepIcon(nextBtn, true);
         }
 
         // STEP 1: Independent Head Appearance Swapping inside Gothic Stone & Gold Arch
@@ -332,9 +382,9 @@ namespace Mumei
             _progress.Shield = null;
             _progress.Boots = null;
             if (string.IsNullOrEmpty(_progress.HeroNameZh) || _progress.HeroNameZh == "無銘武士")
-                _progress.HeroNameZh = "無銘監犯";
+                _progress.HeroNameZh = "無銘之徒";
 
-            CreationFrame(1, "無銘監犯 · 頭部外貌",
+            CreationFrame(1, "無銘之徒 · 頭部外貌",
                 "赤身無裝、斷鐐逃亡。頭部外貌獨立換件，共用同一副人形 2D 骨骼。",
                 () => Slots(true), "下一步：入獄身世 →", BackstoryStep);
 
@@ -350,10 +400,15 @@ namespace Mumei
                 "回答三道身世抉擇，決定逃犯初始數值、信用與特質（開局一律赤身無裝、空手起步）。",
                 Identity, "下一步：選擇戰旗 →", BannerStep);
 
+            var frame = LoadUiSprite("ui_banner_crimson");
+
             void QuestionColumn(string header, float x, string[] options, int selected, System.Action<int> pick)
             {
                 var col = CreateImage(_mapRoot, "QCol_" + header, new Vector2(x, -14), new Vector2(388, 496));
                 OrnatePanel(col, "parchment");
+                var plaque = CreateImage(col.transform, "QuestionBanner", new Vector2(0, 186), new Vector2(376, 76));
+                plaque.sprite = frame;
+                plaque.raycastTarget = false;
                 var t = CreateText(col.transform, "H", 20, TextAnchor.MiddleCenter, new Vector2(0, 186), new Vector2(330, 36), header);
                 StyleParchmentLabel(t, true);
                 for (int i = 0; i < options.Length; i++)
@@ -374,8 +429,8 @@ namespace Mumei
 
             QuestionColumn("一 · 入獄前身份", -404, Q1Options, _progress.Birth, v => _progress.Birth = v);
             QuestionColumn("二 · 入罪緣由", 0, Q2Options, _progress.Youth, v => _progress.Youth = v);
-            QueueRichPage();
             QuestionColumn("三 · 越獄之夜", 404, Q3Options, _progress.Motive, v => _progress.Motive = v);
+            QueueRichPage();
         }
 
         // STEP 3: War Banner Color & Emblem Selection (Ornate Gothic Arch + Slate Controls)
@@ -387,6 +442,10 @@ namespace Mumei
 
             var preview = CreateImage(_mapRoot, "BannerCard", new Vector2(-325, -14), new Vector2(430, 496));
             OrnatePanel(preview, "parchment");
+            var halo = CreateImage(preview.transform, "CrestLight", new Vector2(0, 44), new Vector2(375, 375));
+            halo.sprite = LoadSprite("title_sun_glow");
+            halo.color = new Color(1f, .75f, .38f, .46f);
+            halo.raycastTarget = false;
             var cloth = CreateImage(preview.transform, "Cloth", new Vector2(0, 44), new Vector2(204, 282));
             cloth.sprite = LoadSprite("standard_" + Mathf.Clamp(_progress.FlagShape, 0, 2));
             cloth.color = Dyes[Mathf.Clamp(_progress.FlagColor, 0, Dyes.Length - 1)];
@@ -447,7 +506,14 @@ namespace Mumei
                     BannerStep();
                 });
                 OrnateButton(b.image, crest == idx ? "crimson" : "parchment");
+                var mark = CreateImage(b.transform, "Crest", new Vector2(-36, 0), new Vector2(30, 30));
+                mark.sprite = LoadSprite("crest_" + idx);
+                mark.preserveAspect = true;
+                mark.color = crest == idx ? GoldText : Ink;
+                mark.raycastTarget = false;
                 var bt = b.GetComponentInChildren<Text>();
+                bt.rectTransform.anchoredPosition = new Vector2(16, 0);
+                bt.rectTransform.sizeDelta = new Vector2(74, 40);
                 bt.fontSize = 14;
                 StyleParchmentLabel(bt, crest == idx);
             }

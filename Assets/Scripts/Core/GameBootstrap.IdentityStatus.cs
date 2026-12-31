@@ -60,17 +60,7 @@ namespace Mumei
 
         void BuildIdentityStatusSheet()
         {
-            var bg = _mapRoot.Find("CreateBg")?.GetComponent<Image>();
-            if (bg != null)
-            {
-                bg.enabled = false;
-                var street = new GameObject("Market", typeof(RawImage)).GetComponent<RawImage>();
-                street.transform.SetParent(bg.transform, false);
-                street.rectTransform.sizeDelta = bg.rectTransform.sizeDelta;
-                street.texture = Resources.Load<Texture2D>("MarketSquare");
-                street.raycastTarget = false;
-            }
-            var veil = _mapRoot.Find("CreateVeil");
+            var veil = _mapRoot.Find("CreateBgVeil");
             if (veil != null) veil.gameObject.SetActive(false);
             // Step header moves into the right column (reference has no top banner).
             var header = _mapRoot.Find("CreateHeader");
@@ -115,27 +105,13 @@ namespace Mumei
             backPanel.type = Image.Type.Sliced;
             backPanel.pixelsPerUnitMultiplier = 1.6f;
             backPanel.transform.SetAsFirstSibling();
-            // Solid charcoal backing keeps the controls legible against the street.
-            var backFill = StatusImage(root, "StatusBackFill", new Vector2(rowCx + 16f, 36f), new Vector2(600f, 572f), "ui_status_white", new Color(0.055f, 0.048f, 0.040f, 0.90f));
-            backFill.transform.SetAsFirstSibling();
 
             // Header lines (real step info, laid out like the reference's two header lines + gem line)
-            StatusText(root, "StatusHeadL1", 22, TextAnchor.MiddleLeft, new Vector2(rowL + 150f, 292f), new Vector2(240f, 32f), "創建步驟", StatusGold);
-            StatusText(root, "StatusHeadR1", 22, TextAnchor.MiddleLeft, new Vector2(rowL + 372f, 292f), new Vector2(240f, 32f), "第 1 / 3 步", StatusCream);
-            StatusText(root, "StatusHeadL2", 22, TextAnchor.MiddleLeft, new Vector2(rowL + 150f, 256f), new Vector2(240f, 32f), "無銘監犯", StatusGold);
-            StatusText(root, "StatusHeadR2", 22, TextAnchor.MiddleLeft, new Vector2(rowL + 372f, 256f), new Vector2(240f, 32f), "頭部外貌", StatusCream);
-
-            string[] stepNames = { "監犯外貌", "入獄身世", "戰旗徽章" };
-            StatusText(root, "StatusStepLbl", 20, TextAnchor.MiddleLeft, new Vector2(rowL + 40f, 216f), new Vector2(80f, 30f), "步驟", StatusGold);
-            for (int i = 0; i < 3; i++)
-            {
-                bool done = i == 0;
-                var gem = StatusImage(root, "StatusStepGem" + i, new Vector2(rowL + 96f + i * 26f, 216f), new Vector2(done ? 18f : 13f, done ? 18f : 13f),
-                    "ui_status_diamond", done ? new Color(0.93f, 0.78f, 0.48f, 1f) : new Color(0.42f, 0.36f, 0.28f, 1f));
-                gem.rectTransform.localRotation = Quaternion.identity;
-            }
-            StatusText(root, "StatusStepNow", 18, TextAnchor.MiddleLeft, new Vector2(rowL + 300f, 216f), new Vector2(260f, 30f),
-                "① " + stepNames[0] + "　② " + stepNames[1] + "　③ " + stepNames[2], new Color(0.84f, 0.78f, 0.64f, 1f));
+            var titleBanner = CreateImage(root, "AppearanceBanner", new Vector2(rowL + 130, 260), new Vector2(308, 68));
+            titleBanner.sprite = LoadUiSprite("ui_banner_crimson");
+            titleBanner.raycastTarget = false;
+            StatusText(root, "Appearance", 26, TextAnchor.MiddleCenter, new Vector2(rowL + 130, 260), new Vector2(240, 44), "監犯外貌", Color.white);
+            CreationIcons(root, 1, new Vector2(rowCx + 130, 260));
 
             float y0 = 160f;
 
@@ -251,28 +227,12 @@ namespace Mumei
             if (sheet == null) return;
             var header = _mapRoot.Find("CreateHeader");
             if (header != null) header.gameObject.SetActive(false);
-            var veil = _mapRoot.Find("CreateVeil");
+            var veil = _mapRoot.Find("CreateBgVeil");
             if (veil != null) veil.gameObject.SetActive(false);
 
-            // The shared pass adds a forward icon to the next button only while the header is active;
-            // keep it, but make sure the header stays hidden.
             foreach (Transform child in _mapRoot)
             {
                 if (child.name.StartsWith("RichBanner_")) child.gameObject.SetActive(false);
-            }
-
-            // Keep the forward icon on the next button (the shared pass only adds it while the header is active).
-            var back = _mapRoot.Find("Btn_返回");
-            foreach (Transform child in _mapRoot)
-            {
-                var b = child.GetComponent<Button>();
-                if (b == null || child == back) continue;
-                if (((RectTransform)child).anchoredPosition.y > -280f) continue;
-                var l = child.Find("Label");
-                var t = l != null ? l.GetComponent<Text>() : null;
-                if (t == null || !t.text.StartsWith("下一步")) continue;
-                if (t.text.EndsWith(" →")) t.text = t.text.Substring(0, t.text.Length - 2);
-                DecoratePageText(t, "forward", 36f, true, 9f);
             }
         }
     }

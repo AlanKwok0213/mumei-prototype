@@ -154,13 +154,13 @@ namespace Mumei.EditorTools
                     {
                         if (Find("卷宗 1")) Capture("Slots");
                         if (Find("擲骰 ×")) Capture("Battle" + islands);
-                        if (Find("返回地圖")) Capture("Wardrobe");
-                        if (Find("行囊")) Capture("Map" + islands);
+                        if (Find("收起行囊")) Capture("Wardrobe");
+                        if (Find("第 ")) Capture("Map" + islands);
                         if (Find("兩劍連擊")) Capture("Dice");
                     }
-                    var menu = buttons.FirstOrDefault(b => b.name == (equipped ? "TitleBtn_1" : "TitleBtn_0"));
+                    var menu = buttons.FirstOrDefault(b => b.name == (reloaded ? "TitleBtn_1" : "TitleBtn_0"));
                     if (menu) { menu.onClick.Invoke(); continue; }
-                    if (Find("返回地圖"))
+                    if (!equipped && Find("收起行囊"))
                     {
                         var data = new PointerEventData(EventSystem.current);
                         var src = GameObject.Find("Item_medic");
@@ -173,7 +173,7 @@ namespace Mumei.EditorTools
                         ExecuteEvents.Execute(src,data,ExecuteEvents.endDragHandler);
                         equipped = true;
                         yield return null;
-                        GameObject.Find("Btn_返回地圖").GetComponent<Button>().onClick.Invoke();
+                        GameObject.Find("Btn_收起行囊").GetComponent<Button>().onClick.Invoke();
                         continue;
                     }
                     if (Find("行囊"))

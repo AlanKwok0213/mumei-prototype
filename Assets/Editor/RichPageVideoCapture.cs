@@ -154,7 +154,7 @@ namespace Mumei.EditorTools
         static MapNode FindShop(GameBootstrap g)
         {
             var prog = new PlayerProgress();
-            prog.HeroNameZh = "無銘監犯";
+            prog.HeroNameZh = "無銘之徒";
             prog.Weapon = EquipmentItem.Fist();
             var pf = g.GetType().GetField("_progress", F);
             pf.SetValue(g, prog);

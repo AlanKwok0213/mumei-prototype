@@ -47,6 +47,8 @@ namespace Mumei
             return image != null && image.sprite != null && image.sprite.name == name;
         }
 
+        static float PanelOpacity() => Mathf.Lerp(.94f, .36f, PlayerPrefs.GetFloat("mumei.glass", .5f));
+
         void EnrichRichPage()
         {
             var jewel = LoadUiSprite("ui_panel_jewel");
@@ -58,12 +60,11 @@ namespace Mumei
             var glowSprite = LoadUiSprite("ui_btn_glow");
             var crimsonBanner = LoadUiSprite("ui_banner_crimson");
             var azureBanner = LoadUiSprite("ui_banner_azure");
-            var cream = new Color(0.96f, 0.93f, 0.86f);
+            var cream = new Color(1f, 0.98f, 0.93f);
             var inkOnGold = new Color(0.26f, 0.14f, 0.07f);
 
             // Both panel variants share the restrained translucent charcoal palette.
             bool preferWine = _mapRoot.Find("ParchPanel") != null
-                || _mapRoot.Find("BagBg") != null
                 || _mapRoot.Find("Panel") != null
                 || _mapRoot.Find("ShopPanel") != null;
 
@@ -181,7 +182,7 @@ namespace Mumei
                 colors.selectedColor = colors.highlightedColor;
                 colors.pressedColor = new Color(.78f, .70f, .60f);
                 btn.colors = colors;
-                if (btn.GetComponent<UiHoverFx>() == null && btn.interactable)
+                if (btn.GetComponent<UiHoverFx>() == null && btn.interactable && PlayerPrefs.GetInt("mumei.motion", 1) != 0)
                 {
                     CanvasGroup glowGroup = null;
                     if (glowSprite != null && btn.transform.Find("HoverGlow") == null)
@@ -245,23 +246,19 @@ namespace Mumei
             var settings = FindCaption("設定");
             if (settings != null)
             {
-                var ornateSettings = LoadUiSprite("ui_banner_settings");
-                if (ornateSettings != null)
-                {
-                    var pos = new Vector2(0, 360f - 93.5f / 1.5f);
-                    var size = new Vector2(650f / 1.5f, 137f / 1.5f);
-                    settings.rectTransform.anchoredPosition = pos;
-                    PlaceBannerOn(settings, ornateSettings, cream, size.x, size.y);
-                    var sb = _mapRoot.Find("RichBanner_" + settings.gameObject.name) as RectTransform;
-                    if (sb != null) { sb.anchoredPosition = pos; sb.sizeDelta = size; }
-                }
-                else PlaceBannerOn(settings, crimsonBanner, cream, 440, 90);
+                settings.rectTransform.anchoredPosition = new Vector2(0, 360f - 93.5f / 1.5f);
+                PlaceBannerOn(settings, crimsonBanner, cream, 650f / 1.5f, 137f / 1.5f);
             }
             var header = _mapRoot.Find("CreateHeader");
             if (header != null && azureBanner != null)
             {
                 var himg = header.GetComponent<Image>();
-                if (himg != null) { himg.sprite = azureBanner; himg.color = Color.white; himg.type = Image.Type.Simple; }
+                if (himg != null)
+                {
+                    if (himg.sprite != crimsonBanner) himg.sprite = azureBanner;
+                    himg.color = Color.white;
+                    himg.type = Image.Type.Simple;
+                }
                 foreach (var t in header.GetComponentsInChildren<Text>(true))
                 {
                     if (t.transform.parent != header) continue;
@@ -333,10 +330,41 @@ namespace Mumei
 
             AddPageIcons();
             FinishIdentityStatusSheet();
+            var serif = Resources.Load<Font>("NotoSerifTC");
+            var roman = Resources.Load<Font>("Cinzel");
+            foreach (var text in _mapRoot.GetComponentsInChildren<Text>(true))
+            {
+                if (text.text.Contains("✓")) continue;
+                text.font = System.Array.TrueForAll(text.text.ToCharArray(), c => c < 128) ? roman : serif;
+                if (text.color.grayscale > .65f && !text.GetComponent<IvoryGradient>())
+                    text.gameObject.AddComponent<IvoryGradient>();
+            }
+            foreach (var image in _mapRoot.GetComponentsInChildren<Image>(true))
+            {
+                if (!image.sprite) continue;
+                string card;
+                switch (image.sprite.name)
+                {
+                    case "ui_panel_jewel":
+                    case "ui_panel_jewel_wine":
+                        image.color = new Color(1, 1, 1, PanelOpacity());
+                        card = "panel";
+                        break;
+                    case "ui_row_teal":
+                    case "ui_btn_sapphire": card = "row"; break;
+                    case "ui_btn_gold": card = "light"; break;
+                    case "ui_btn_ruby": card = image.name.StartsWith("Btn_襲擊") ? "danger" : "active"; break;
+                    default: continue;
+                }
+                image.overrideSprite = LoadUiSprite("ui_card_" + card);
+                image.type = Image.Type.Sliced;
+                image.pixelsPerUnitMultiplier = 1;
+            }
 
             var entrance = _mapRoot.GetComponent<UiEntranceFx>();
             if (entrance == null) entrance = _mapRoot.gameObject.AddComponent<UiEntranceFx>();
-            entrance.Replay();
+            if (PlayerPrefs.GetInt("mumei.motion", 1) != 0) entrance.Replay();
+            else entrance.Finish();
 
         }
 
@@ -377,7 +405,7 @@ namespace Mumei
             text.color = textColor;
             var ol = text.GetComponent<Outline>();
             if (ol != null) { ol.enabled = true; ol.effectColor = new Color(0.15f, 0.04f, 0.04f, 0.75f); }
-            if (img.GetComponent<UiBannerShimmerFx>() == null)
+            if (img.GetComponent<UiBannerShimmerFx>() == null && PlayerPrefs.GetInt("mumei.motion", 1) != 0)
             {
                 var shim = img.gameObject.AddComponent<UiBannerShimmerFx>();
                 shim.Bind(img, text.GetInstanceID() * 0.01f);

@@ -65,7 +65,7 @@ namespace Mumei
         void Awake()
         {
             Instance = this;
-            Application.targetFrameRate = 60;
+            ApplyPreferences();
             music = gameObject.AddComponent<AudioSource>();
             effects = gameObject.AddComponent<AudioSource>();
             music.clip = Resources.Load<AudioClip>("road");
@@ -471,11 +471,7 @@ namespace Mumei
         void Panel(string heading)
         {
             ClearTemp(_mapRoot);
-            var bg = CreateImage(_mapRoot, "PanelBg", Vector2.zero, new Vector2(1280, 720));
-            bg.sprite = LoadSprite("ui_dialog_bg") ?? LoadSprite("title_bg_plate") ?? LoadSprite("bg_forest");
-            bg.color = Color.white;
-            var veil = CreateImage(_mapRoot, "PanelVeil", Vector2.zero, new Vector2(1280, 720));
-            veil.color = new Color(.14f, .10f, .07f, .38f);
+            PaintedBackdrop("PanelBg");
             var panel = CreateImage(_mapRoot, "Panel", Vector2.zero, new Vector2(940, 610));
             OrnatePanel(panel, "parchment");
             var headingText = CreateText(_mapRoot, "Heading", 30, TextAnchor.MiddleCenter, new Vector2(0, 245), new Vector2(900, 60), heading);
@@ -492,10 +488,10 @@ namespace Mumei
         void Slots(bool create)
         {
             Page(2, ShowTitle);
-            var title = Caption(create ? "選擇新旅途存檔" : "載入遊戲", 320, 22, 240);
+            var title = Caption(create ? "選擇新旅途存檔" : "載入遊戲", 320, 36, 240);
             StyleParchmentLabel(title, true);
             title.fontSize = 28;
-            var hint = Caption(create ? "選擇已有卷宗，出發前會再確認覆蓋" : "選擇已有卷宗，從上次停留處繼續", 320, 325, 400, true);
+            var hint = Caption(create ? "選擇已有卷宗，出發前會再確認覆蓋" : "選擇已有卷宗，從上次停留處繼續", 320, 311, 400, true);
             StyleParchmentLabel(hint);
             for (int i = 1; i <= 4; i++)
             {
@@ -548,7 +544,7 @@ namespace Mumei
         void StartRun()
         {
             _progress = new PlayerProgress();
-            _progress.HeroNameZh = "無銘監犯";
+            _progress.HeroNameZh = "無銘之徒";
             _progress.Weapon = EquipmentItem.Fist();
             crest = 0;
             Identity();
@@ -558,7 +554,7 @@ namespace Mumei
         {
             _progress.Banner = banner;
             _progress.Emblem = crest;
-            if (string.IsNullOrWhiteSpace(_progress.HeroNameZh)) _progress.HeroNameZh = "無銘";
+            if (string.IsNullOrWhiteSpace(_progress.HeroNameZh)) _progress.HeroNameZh = "無銘之徒";
             NextRegion();
         }
 
@@ -569,32 +565,6 @@ namespace Mumei
             _map.GenerateIsland();
             _currentNodeId = _map.StartId;
             ShowMap();
-        }
-
-        void ShowBag()
-        {
-            ClearTemp(_mapRoot);
-            var scenery = CreateImage(_mapRoot, "BagScenery", Vector2.zero, new Vector2(1280, 720));
-            scenery.sprite = LoadSprite("ui_dialog_bg") ?? LoadSprite("title_bg_plate");
-            scenery.color = new Color(.90f, .88f, .84f, 1f);
-            var bagBg = CreateImage(_mapRoot, "BagPanel", Vector2.zero, new Vector2(1230, 640));
-            OrnatePanel(bagBg, "parchment");
-            var bagShadow = CreateImage(_mapRoot, "BagShadow", new Vector2(-460, -118), new Vector2(186, 40));
-            bagShadow.sprite = LoadUiSprite("ui_contact_shadow");
-            bagShadow.raycastTarget = false;
-            var bagRig = HumanoidPaperDollRig.Create(_mapRoot, "BagRig", new Vector2(-460, -118), 1.04f);
-            bagRig.IsCombatStance = false;
-            bagRig.ApplyPlayer(_progress);
-            StyleParchmentLabel(CreateText(_mapRoot, "BagTitle", 24, TextAnchor.MiddleCenter, new Vector2(-460, 266), new Vector2(300, 48), _progress.HeroNameZh), true);
-            int block = _progress.ArmorBlock + (_progress.HasShield ? _progress.Shield.DefenseBonus : 0);
-            string style = _progress.IsUnarmed ? "空手拳擊" : _progress.Weapon.NameZh;
-            var stats = CreateText(_mapRoot, "Stats", 16, TextAnchor.MiddleCenter, new Vector2(-460, -168), new Vector2(320, 48),
-                $"{style}\n攻擊 +{_progress.WeaponBonus}　格擋 +{block}　骰子 ×{_progress.DiceCount}");
-            StyleParchmentLabel(stats);
-            DrawInventory(_mapRoot, false);
-            var backMap = CreateButton(_mapRoot, "返回地圖", new Vector2(-460, -247), new Vector2(210, 52), ShowMap);
-            StyleParchmentButton(backMap, "parchment");
-            QueueRichPage();
         }
 
         void ShowMap()
@@ -632,13 +602,19 @@ namespace Mumei
             if (_map.PaintedIsland) DrawWorld();
             else if (_map.Island) DrawIsland();
             else PaintedMapView.Build(_mapRoot, _map.Nodes, _currentNodeId, _progress, LoadSprite, OnClickNode);
+            CreateButton(_mapRoot, "行囊", new Vector2(-490, -305), new Vector2(180, 48), ShowBag);
+            SaveMapCheckpoint();
+            CreateButton(_mapRoot, $"第 {_progress.CurrentAct} 區・存檔離開", new Vector2(485,-305), new Vector2(240,48), ShowTitle);
+            RestorePreviousMapChrome();
+            ResetRichMotion();
+        }
+
+        void SaveMapCheckpoint()
+        {
             PlayerPrefs.SetString(Key(slot), JsonUtility.ToJson(new Checkpoint
                 { player = _progress, map = _map, node = _currentNodeId }));
             if (!Application.isBatchMode) PlayerPrefs.SetInt("lastSlot", slot);
             PlayerPrefs.Save();
-            CreateButton(_mapRoot, $"第 {_progress.CurrentAct} 區・存檔離開", new Vector2(485,-305), new Vector2(240,48), ShowTitle);
-            RestorePreviousMapChrome();
-            ResetRichMotion();
         }
 
         void RestorePreviousMapChrome()
@@ -817,7 +793,6 @@ namespace Mumei
             Frame(CreateImage(_mapRoot,"MapHint",new Vector2(55,-305),new Vector2(590,48)),"slate");
             CreateText(_mapRoot,"News",17,TextAnchor.MiddleCenter,new Vector2(55,-305),new Vector2(570,43),
                 heroState+"　｜　"+(!string.IsNullOrEmpty(_map.News) ? _map.News : "點遠處盾徽自動行軍，每站一回合"));
-            CreateButton(_mapRoot,"行囊",new Vector2(-490,-305),new Vector2(180,48),ShowBag);
         }
 
         void DrawIsland()
@@ -881,7 +856,6 @@ namespace Mumei
                 $"{RegionName}　｜　{_progress.Banner}　HP {_progress.Hp}/{_progress.MaxHp}　金 {_progress.Gold}　信用 {_progress.Credit}　勇者：{hero}　島上第 {_map.Day} 回合　總步數 {_progress.Turns}");
             CreateText(_mapRoot,"News",19,TextAnchor.MiddleCenter,new Vector2(0,-305),new Vector2(680,58),
                 !string.IsNullOrEmpty(_map.News) ? _map.News : _map.Day < 8 ? $"距離頭目降臨：{8-_map.Day} 步" : "沿相連路線迎擊頭目");
-            CreateButton(_mapRoot,"行囊",new Vector2(-490,-305),new Vector2(180,48),ShowBag);
         }
 
         /// <summary>The default title/status/hint/log texts are hidden on the painted map, which draws its own.</summary>
@@ -1037,7 +1011,7 @@ namespace Mumei
         {
             SetDefaultHudVisible(false);
             _phase = GamePhase.Map;
-            ParchmentScene("流浪商人", new Vector2(980, 600));
+            ParchmentScene("流浪商人", new Vector2(980, 600), true);
             var goldLine = CreateText(_mapRoot, "ShopGold", 20, TextAnchor.MiddleCenter, new Vector2(0, 173), new Vector2(400, 32), "金幣：" + _progress.Gold);
             StyleParchmentLabel(goldLine);
             void ShopBtn(string label, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction act, string kind = "parchment")
@@ -1703,7 +1677,7 @@ namespace Mumei
             var header = CreateText(backdrop.transform, "H", 18, TextAnchor.MiddleLeft, new Vector2(-280, 162), new Vector2(580, 32),
                 "戰前換裝與行囊（擲骰前可自由調整裝備與使用消耗品）");
             header.color = GoldText;
-            DrawBattleInventory(backdrop.transform);
+            DrawInventory(backdrop.transform, true);
             var closeBtn = CreateButton(backdrop.transform, "收起行囊", new Vector2(492, 162), new Vector2(158, 42), () => BuildDiceButtons());
             OrnateButton(closeBtn.image, "parchment");
         }
@@ -1992,7 +1966,7 @@ namespace Mumei
             ClearTemp(_diceRoot);
             ClearTemp(_eventRoot);
             _progress = new PlayerProgress();
-            _progress.HeroNameZh = "無銘監犯";
+            _progress.HeroNameZh = "無銘之徒";
             _progress.Weapon = EquipmentItem.Fist();
             _progress.ShadowMask = false;
             _progress.Hair = hair;
@@ -2006,7 +1980,7 @@ namespace Mumei
         public void TestOutfitPartial(string mode)
         {
             _progress = new PlayerProgress();
-            _progress.HeroNameZh = "無銘監犯";
+            _progress.HeroNameZh = "無銘之徒";
             _progress.Weapon = EquipmentItem.Fist();
             _progress.ShadowMask = false;
             _progress.MissingLimbs = 0;
@@ -2027,7 +2001,7 @@ namespace Mumei
         public void TestOpenCreation(int step)
         {
             _progress = new PlayerProgress();
-            _progress.HeroNameZh = "無銘監犯";
+            _progress.HeroNameZh = "無銘之徒";
             _progress.Weapon = EquipmentItem.Fist();
             _progress.ShadowMask = false;
             crest = 1;
@@ -2039,7 +2013,7 @@ namespace Mumei
         public void TestStartBattleBare()
         {
             _progress = new PlayerProgress();
-            _progress.HeroNameZh = "無銘監犯";
+            _progress.HeroNameZh = "無銘之徒";
             _progress.Weapon = EquipmentItem.Fist();
             _progress.ShadowMask = false;
             StartCombat(false, false, "bg_forest");
@@ -2065,7 +2039,7 @@ namespace Mumei
         {
             // Stage showcase must show the normal fighter, not the severed/stripped demo state.
             _progress = new PlayerProgress();
-            _progress.HeroNameZh = "無銘監犯";
+            _progress.HeroNameZh = "無銘之徒";
             _progress.Weapon = EquipmentItem.Fist();
             _progress.ShadowMask = false;
             _progress.MissingLimbs = 0;

@@ -167,7 +167,7 @@ namespace Mumei.EditorTools
 
             // Map + bag: seed a fresh run
             var prog = new PlayerProgress();
-            prog.HeroNameZh = "無銘監犯";
+            prog.HeroNameZh = "無銘之徒";
             prog.Weapon = EquipmentItem.Fist();
             Set(g, "_progress", prog);
             Set(g, "slot", 1);
@@ -183,9 +183,16 @@ namespace Mumei.EditorTools
             Call(g, "ShowMap");
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
 
-            Call(g, "ShowBag");
-            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            var bagButton = GameObject.Find("Btn_行囊");
+            if (GameObject.Find("MapBagPopup"))
+                throw new System.Exception("Inventory opened before the map button was pressed.");
+            bagButton.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return new WaitForSecondsRealtime(0.7f);
             Shot("10_bag");
+            GameObject.Find("Btn_收起行囊").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            if (!bagButton || GameObject.Find("MapBagPopup"))
+                throw new System.Exception("Closing the inventory must preserve the map.");
 
             // Shop / rest / event via reflection if methods exist
             var map = Get(g, "_map") as MapGenerator;

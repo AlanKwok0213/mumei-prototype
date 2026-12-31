@@ -6,8 +6,6 @@ namespace Mumei
 {
     public partial class GameBootstrap
     {
-        void DrawBattleInventory(Transform parent) => DrawInventory(parent, true);
-
         static string BaseIconKey(string id)
         {
             if (string.IsNullOrEmpty(id)) return "wooden_blade";
@@ -17,15 +15,38 @@ namespace Mumei
             return id;
         }
 
+        void ShowBag()
+        {
+            if (_mapRoot.Find("MapBagPopup") != null) return;
+            var shade = CreateImage(_mapRoot, "MapBagPopup", Vector2.zero, new Vector2(1280, 720));
+            shade.color = new Color(.02f, .03f, .06f, .58f);
+            shade.raycastTarget = true;
+            var panel = CreateImage(shade.transform, "BagPanel", Vector2.zero, new Vector2(1160, 416));
+            panel.sprite = LoadUiSprite("ui_card_panel");
+            panel.type = Image.Type.Sliced;
+            var title = CreateImage(panel.transform, "Title", new Vector2(0, 161), new Vector2(320, 64));
+            title.sprite = LoadUiSprite("ui_banner_crimson");
+            CreateText(title.transform, "Label", 23, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(280, 44), "裝備與行囊").color = Color.white;
+            var close = CreateButton(panel.transform, "收起行囊", new Vector2(522, 164), new Vector2(56, 56), () =>
+            {
+                SaveMapCheckpoint();
+                shade.gameObject.SetActive(false);
+                Destroy(shade.gameObject);
+            });
+            MakeBackIconButton(close);
+            close.image.rectTransform.anchoredPosition = new Vector2(522, 164);
+            DrawInventory(panel.transform, false);
+        }
+
         void DrawInventory(Transform parent, bool battle)
         {
             _progress.ArrangeInventory();
             bool unlocked = !battle || _combat.Phase == CombatPhase.PlayerRoll;
-            float step = battle ? 40 : 42;
-            float top = battle ? 66 : 72;
-            float left = battle ? -304 : -260;
+            float step = 40;
+            float top = 66;
+            float left = -304;
             float right = left + 6 * step + 28;
-            string role = _progress.HasJob ? (_progress.Job.Id == "warden" ? "守衛" : "藥師") : (_progress.IsUnarmed ? "空手拳擊" : "無銘監犯");
+            string role = _progress.HasJob ? (_progress.Job.Id == "warden" ? "守衛" : "藥師") : (_progress.IsUnarmed ? "空手拳擊" : "無銘之徒");
             int weapons = _progress.Positions.FindAll(p => p.Area == Storage.Gear && p.Id != _progress.Job?.Id).Count;
 
             var gt = CreateText(parent, "GearTitle", 17, TextAnchor.MiddleCenter, new Vector2(left + 2.5f * step, top + 38), new Vector2(280, 30),
@@ -36,6 +57,7 @@ namespace Mumei
             var hint = CreateText(parent, "PackHint", 14, TextAnchor.MiddleCenter, new Vector2(right + 7.2f * step, top + 38), new Vector2(520, 30),
                 unlocked ? "拖曳換裝　·　點擊消耗品立即使用　·　無武器自動轉空手拳擊" : "擲骰後鎖定　·　下回合可調整");
             StyleParchmentLabel(hint);
+            if (!battle) gt.color = pt.color = hint.color = Color.white;
 
             ItemPosition moving = null;
             Image dragged = null;
@@ -56,7 +78,15 @@ namespace Mumei
             }
             void RefreshAfterChange()
             {
-                if (!battle) { ShowBag(); return; }
+                if (!battle)
+                {
+                    var popup = parent.parent;
+                    popup.SetParent(null, false);
+                    popup.gameObject.SetActive(false);
+                    Destroy(popup.gameObject);
+                    ShowBag();
+                    return;
+                }
                 _combat.SyncPlayerEquipment();
                 RefreshCombatView();
                 OpenBattleBagOverlay();
@@ -113,11 +143,9 @@ namespace Mumei
             Vector2 Wear(Storage area)
             {
                 int n = System.Array.IndexOf(wearSlots, area);
-                return battle
-                    ? new Vector2(-468, 66 - 52 * n)
-                    : new Vector2(-360 + 180 * n, 210);
+                return new Vector2(-468, 66 - 52 * n);
             }
-            var slotSize = battle ? new Vector2(168, 48) : new Vector2(162, 56);
+            var slotSize = new Vector2(168, 48);
             foreach (var area in wearSlots)
             {
                 var slot = CreateImage(parent, area.ToString(), Wear(area), slotSize);
