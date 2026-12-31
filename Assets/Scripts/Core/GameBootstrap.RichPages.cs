@@ -176,9 +176,10 @@ namespace Mumei
                     }
                 }
                 var colors = btn.colors;
-                colors.disabledColor = Color.white;
-                colors.highlightedColor = Color.white;
-                colors.pressedColor = new Color(0.92f, 0.92f, 0.92f, 1f);
+                colors.disabledColor = new Color(.56f, .56f, .56f, .75f);
+                colors.highlightedColor = new Color(1f, .94f, .80f);
+                colors.selectedColor = colors.highlightedColor;
+                colors.pressedColor = new Color(.78f, .70f, .60f);
                 btn.colors = colors;
                 if (btn.GetComponent<UiHoverFx>() == null && btn.interactable)
                 {
@@ -196,7 +197,7 @@ namespace Mumei
                         glowGroup.blocksRaycasts = false;
                     }
                     var fx = btn.gameObject.AddComponent<UiHoverFx>();
-                    fx.hoverScale = 1.085f;
+                    fx.hoverScale = tealBtn ? 1.015f : 1.035f;
                     fx.Bind(glowGroup);
                 }
             }

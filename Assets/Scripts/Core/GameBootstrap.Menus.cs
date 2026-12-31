@@ -236,19 +236,23 @@ namespace Mumei
                 var track = CreateImage(_mapRoot, key, AtPage(360, y), new Vector2(340, 32));
                 track.color = Color.clear;
                 var bar = CreateImage(track.transform, "Track", Vector2.zero, new Vector2(340, 6));
-                bar.color = new Color(.62f, .45f, .22f);
+                bar.color = new Color(.28f, .24f, .20f);
+                var fill = CreateImage(bar.transform, "VolumeFill", Vector2.zero, Vector2.zero);
+                fill.color = new Color(1f, .78f, .38f);
+                fill.raycastTarget = false;
                 var knob = CreateImage(track.transform, "Handle", Vector2.zero, new Vector2(28, 28));
                 var knobSp = LoadUiSprite("ui_slider_knob");
                 if (knobSp != null) { knob.sprite = knobSp; knob.preserveAspect = true; knob.color = Color.white; }
                 else knob.color = new Color(.78f, .58f, .22f);
                 var slider = track.gameObject.AddComponent<Slider>();
                 slider.handleRect = knob.rectTransform;
+                slider.fillRect = fill.rectTransform;
                 slider.targetGraphic = knob;
                 slider.value = PlayerPrefs.GetFloat(key, initial);
-                var value = Caption(Mathf.RoundToInt(slider.value * 100).ToString(), 470, y, 34);
+                var value = Caption($"{Mathf.RoundToInt(slider.value * 100)}%", 478, y, 50);
                 slider.onValueChanged.AddListener(v =>
                 {
-                    value.text = Mathf.RoundToInt(v * 100).ToString();
+                    value.text = $"{Mathf.RoundToInt(v * 100)}%";
                     PlayerPrefs.SetFloat(key, v);
                     if (key == "mumei.effects") effects.volume = v;
                     else music.volume = v;
@@ -304,7 +308,8 @@ namespace Mumei
             for (int i = 0; i < 3; i++)
             {
                 var pip = CreateImage(header.transform, "Pip" + i, new Vector2(215 + i * 150, 0), new Vector2(142, 46));
-                OrnateButton(pip, i + 1 == step ? "crimson" : "parchment");
+                OrnateButton(pip, i + 1 == step ? "crimson" : i + 1 < step ? "parchment" : "iron");
+                if (i + 1 < step) stepNames[i] = "✓" + stepNames[i].Substring(1);
                 var pt = CreateText(pip.transform, "T", 15, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(130, 34), stepNames[i]);
                 StyleParchmentLabel(pt, i + 1 == step);
             }

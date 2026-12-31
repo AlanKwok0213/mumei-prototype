@@ -60,14 +60,15 @@ namespace Mumei
 
         void BuildIdentityStatusSheet()
         {
-            // --- Backdrop: dark field, warm glow, stone floor ---
             var bg = _mapRoot.Find("CreateBg")?.GetComponent<Image>();
-            var statusBg = LoadUiSprite("ui_city_bg_anime");
-            if (bg != null && statusBg != null)
+            if (bg != null)
             {
-                bg.sprite = statusBg;
-                bg.color = Color.white;
-                bg.rectTransform.sizeDelta = new Vector2(1280f, 720f);
+                bg.enabled = false;
+                var street = new GameObject("Market", typeof(RawImage)).GetComponent<RawImage>();
+                street.transform.SetParent(bg.transform, false);
+                street.rectTransform.sizeDelta = bg.rectTransform.sizeDelta;
+                street.texture = Resources.Load<Texture2D>("MarketSquare");
+                street.raycastTarget = false;
             }
             var veil = _mapRoot.Find("CreateVeil");
             if (veil != null) veil.gameObject.SetActive(false);
@@ -114,7 +115,7 @@ namespace Mumei
             backPanel.type = Image.Type.Sliced;
             backPanel.pixelsPerUnitMultiplier = 1.6f;
             backPanel.transform.SetAsFirstSibling();
-            // Solid charcoal backing so passers-by in the street do not show through the panel.
+            // Solid charcoal backing keeps the controls legible against the street.
             var backFill = StatusImage(root, "StatusBackFill", new Vector2(rowCx + 16f, 36f), new Vector2(600f, 572f), "ui_status_white", new Color(0.055f, 0.048f, 0.040f, 0.90f));
             backFill.transform.SetAsFirstSibling();
 
@@ -252,9 +253,6 @@ namespace Mumei
             if (header != null) header.gameObject.SetActive(false);
             var veil = _mapRoot.Find("CreateVeil");
             if (veil != null) veil.gameObject.SetActive(false);
-            var bg = _mapRoot.Find("CreateBg")?.GetComponent<Image>();
-            var statusBg = LoadUiSprite("ui_city_bg_anime");
-            if (bg != null && statusBg != null) { bg.sprite = statusBg; bg.color = Color.white; }
 
             // The shared pass adds a forward icon to the next button only while the header is active;
             // keep it, but make sure the header stays hidden.

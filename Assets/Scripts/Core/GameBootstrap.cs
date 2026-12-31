@@ -324,8 +324,7 @@ namespace Mumei
                 logoLayer.transform.SetParent(_mapRoot, false);
                 logoLayer.rectTransform.anchoredPosition = new Vector2(340, 240);
                 logoLayer.rectTransform.sizeDelta = new Vector2(560, 200);
-                logoLayer.texture = LoadSprite("title_bg_plate").texture;
-                logoLayer.uvRect = new Rect(700f / 1280, 500f / 720, 560f / 1280, 200f / 720);
+                logoLayer.texture = Resources.Load<Texture2D>("DawnLettering");
                 logoLayer.raycastTarget = false;
                 var lettering = CreateImage(_mapRoot, "TitleLettering", new Vector2(340, 240), new Vector2(560, 200));
                 lettering.sprite = LoadSprite("title_bg_plate");
@@ -493,26 +492,31 @@ namespace Mumei
         void Slots(bool create)
         {
             Page(2, ShowTitle);
-            Tab(create ? "選擇新旅途存檔" : "載入遊戲", 320, 18, 148, 23, true, () => {});
+            var title = Caption(create ? "選擇新旅途存檔" : "載入遊戲", 320, 22, 240);
+            StyleParchmentLabel(title, true);
+            title.fontSize = 28;
+            var hint = Caption(create ? "選擇已有卷宗，出發前會再確認覆蓋" : "選擇已有卷宗，從上次停留處繼續", 320, 325, 400, true);
+            StyleParchmentLabel(hint);
             for (int i = 1; i <= 4; i++)
             {
                 int index = i;
                 bool used = PlayerPrefs.HasKey(Key(index));
                 var save = used ? JsonUtility.FromJson<Checkpoint>(PlayerPrefs.GetString(Key(index))) : null;
                 int y = 90 + (i - 1) * 61;
-                string detail = used ? $"{save.player.HeroNameZh}　　第 {save.player.CurrentAct} 區　　{save.player.Turns} 步" : "空白";
+                string detail = used ? $"{save.player.HeroNameZh}　　第 {save.player.CurrentAct} 區　　{save.player.Turns} 回合" : create ? "空白　·　開始新旅途" : "空白　·　尚未存檔";
                 var row = Tab($"卷宗 {index}　　　" + detail,320,y,406,49,used,() =>
                 {
                     if (!create) { LoadRun(index); return; }
                     slot = index;
                     if (!used) { StartRun(); return; }
-                    Panel("出發時會覆蓋原有旅途");
-                    Option("確認新旅途", 0, StartRun);
+                    Panel($"卷宗 {index}　·　出發時會覆蓋原有旅途");
+                    Option("確認新旅途", 40, StartRun);
+                    Option("返回選擇卷宗", -40, () => Slots(true));
                 });
                 if (used) Portrait(save.player,143,y,42);
-            QueueRichPage();
                 row.interactable = create || used;
             }
+            QueueRichPage();
         }
 
         void LoadRun(int index)
@@ -585,12 +589,12 @@ namespace Mumei
             int block = _progress.ArmorBlock + (_progress.HasShield ? _progress.Shield.DefenseBonus : 0);
             string style = _progress.IsUnarmed ? "空手拳擊" : _progress.Weapon.NameZh;
             var stats = CreateText(_mapRoot, "Stats", 16, TextAnchor.MiddleCenter, new Vector2(-460, -168), new Vector2(320, 48),
-                $"{style} · 攻+{_progress.WeaponBonus} 擋+{block} 骰×{_progress.DiceCount}");
+                $"{style}\n攻擊 +{_progress.WeaponBonus}　格擋 +{block}　骰子 ×{_progress.DiceCount}");
             StyleParchmentLabel(stats);
             DrawInventory(_mapRoot, false);
             var backMap = CreateButton(_mapRoot, "返回地圖", new Vector2(-460, -247), new Vector2(210, 52), ShowMap);
-            QueueRichPage();
             StyleParchmentButton(backMap, "parchment");
+            QueueRichPage();
         }
 
         void ShowMap()
@@ -1003,8 +1007,9 @@ namespace Mumei
                 var winBody = CreateText(_mapRoot, "WinBody", 20, TextAnchor.MiddleCenter, new Vector2(0, 40), new Vector2(820, 120),
                     $"吞兵王倒下，萬千銘兵重歸故主。世人只記得那面「{_progress.Banner}」旗。");
                 StyleParchmentLabel(winBody);
-                QueueRichPage();
+                JourneySummary(-65);
                 StyleParchmentButton(CreateButton(_mapRoot, "回標題", new Vector2(0, -160), new Vector2(260, 56), ShowTitle), "crimson");
+                QueueRichPage();
                 return;
             }
             ShowMap();
@@ -1956,6 +1961,14 @@ namespace Mumei
             else ShowMap();
         }
 
+        void JourneySummary(float y)
+        {
+            var summary = CreateText(_mapRoot, "JourneySummary", 18, TextAnchor.MiddleCenter,
+                new Vector2(0, y), new Vector2(780, 38),
+                $"{_progress.HeroNameZh}　·　第 {_progress.CurrentAct} 區　·　{_progress.Turns} 回合　·　信用 {_progress.Credit}");
+            StyleParchmentLabel(summary, true);
+        }
+
         void GameOver()
         {
             SetDefaultHudVisible(false);
@@ -1964,11 +1977,12 @@ namespace Mumei
             ClearTemp(_eventRoot);
             ClearTemp(_diceRoot);
             ParchmentScene("旅途中斷", new Vector2(900, 520));
-            var hint = CreateText(_mapRoot, "OverHint", 20, TextAnchor.MiddleCenter, new Vector2(0, 60), new Vector2(760, 48), "銘兵未歸……再試一次？");
+            var hint = CreateText(_mapRoot, "OverHint", 20, TextAnchor.MiddleCenter, new Vector2(0, 95), new Vector2(760, 48), "銘兵未歸……再試一次？");
             StyleParchmentLabel(hint);
+            JourneySummary(36);
             StyleParchmentButton(CreateButton(_mapRoot, "讀取戰前存檔", new Vector2(0, -40), new Vector2(280, 58), () => LoadRun(slot)), "crimson");
-            QueueRichPage();
             StyleParchmentButton(CreateButton(_mapRoot, "回標題", new Vector2(0, -120), new Vector2(240, 54), ShowTitle), "parchment");
+            QueueRichPage();
         }
 
         // Verification / SmokeTest helpers (Editor SmokeTest screenshot capture)

@@ -158,8 +158,7 @@ namespace Mumei.EditorTools
                         if (Find("行囊")) Capture("Map" + islands);
                         if (Find("兩劍連擊")) Capture("Dice");
                     }
-                    var menu = buttons.FirstOrDefault(b => b.name == "Btn_" && b.image.color.a == 0 &&
-                        Mathf.Approximately(b.image.rectTransform.anchoredPosition.y, equipped ? -22 : 56));
+                    var menu = buttons.FirstOrDefault(b => b.name == (equipped ? "TitleBtn_1" : "TitleBtn_0"));
                     if (menu) { menu.onClick.Invoke(); continue; }
                     if (Find("返回地圖"))
                     {
@@ -215,7 +214,7 @@ namespace Mumei.EditorTools
                         var next = Find("魔王") ?? Find("世界頭目") ?? Find("殘跡") ?? Find("篝火") ?? Find("·") ?? nodes.FirstOrDefault();
                         if (next) { next.onClick.Invoke(); continue; }
                     }
-                    string[] actions = { "卷宗 1", "下一步", "出發", "離開", "擲行動骰", "繼續", "迎戰", "擲骰 ×", "兩劍連擊", "依序執行", "95%", "讀取戰前" };
+                    string[] actions = { "卷宗 1", "下一步", "赤身越獄 · 出發", "出發", "離開", "擲行動骰", "繼續", "迎戰", "擲骰 ×", "兩劍連擊", "依序執行", "95%", "讀取戰前" };
                     var action = actions.Select(Find).FirstOrDefault(b => b != null);
                     if (action) { action.onClick.Invoke(); continue; }
                     Debug.LogError("Unexpected UI: " + string.Join(",",buttons.Select(b => b.name)));
