@@ -20,9 +20,49 @@ namespace Mumei.EditorTools
             if (!Application.isBatchMode) throw new System.InvalidOperationException("Batch mode only");
             Directory.CreateDirectory(OutDir);
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            CaptureBases();
             EditorSceneManager.OpenScene("Assets/Scenes/Bootstrap.unity");
             SessionState.SetBool("Mumei.PageRestyleCapture", true);
             EditorApplication.EnterPlaymode();
+        }
+
+        public static void CaptureBases()
+        {
+            Directory.CreateDirectory(OutDir);
+            foreach (var key in new[] {"CommonerA","HumanB","HumanC","HumanD","Undead","Giant"})
+                CaptureBase(key);
+        }
+
+        static void CaptureBase(string key)
+        {
+            var commoner = Resources.Load<GameObject>("Models/" + key);
+            if (!commoner || !commoner.GetComponentInChildren<MeshFilter>())
+                throw new System.Exception("Missing base mesh: " + key);
+            var preview = new PreviewRenderUtility();
+            try
+            {
+                var model = preview.InstantiatePrefabInScene(commoner);
+                model.transform.Rotate(Vector3.up,90,Space.World);
+                var meshes = model.GetComponentsInChildren<Renderer>();
+                var bounds = meshes[0].bounds;
+                foreach (var mesh in meshes) bounds.Encapsulate(mesh.bounds);
+                var cam = preview.camera;
+                cam.orthographic = true;
+                cam.orthographicSize = Mathf.Max(bounds.extents.y, bounds.extents.x * 1.2f) * 1.15f;
+                cam.nearClipPlane = bounds.size.y * .01f;
+                cam.farClipPlane = bounds.size.y * 8;
+                cam.transform.position = bounds.center + Vector3.back * bounds.size.y * 3;
+                preview.lights[0].intensity = 1.1f;
+                preview.lights[0].transform.rotation = Quaternion.Euler(25,-30,0);
+                preview.ambientColor = Color.gray;
+                preview.BeginStaticPreview(new Rect(0,0,900,1080));
+                preview.Render();
+                var image = preview.EndStaticPreview();
+                File.WriteAllBytes(Path.Combine(OutDir,key + ".png"),image.EncodeToPNG());
+                Debug.Log($"BASE_CAPTURE {key} {bounds.size} texture={meshes[0].sharedMaterial.mainTexture}");
+                Object.DestroyImmediate(image);
+            }
+            finally { preview.Cleanup(); }
         }
 
         [InitializeOnLoadMethod]
@@ -84,7 +124,7 @@ namespace Mumei.EditorTools
                 static void Shot(string name)
         {
                     if (GameObject.Find("CreateBg") is GameObject backdrop &&
-                        backdrop.GetComponent<RawImage>().texture?.name != "PrisonDawn")
+                        backdrop.GetComponent<RawImage>().texture?.name != "PrisonCellDawn")
                         throw new System.Exception("Unexpected creation background: " + name);
             var path = Path.Combine(OutDir, name + ".png");
             var camera = Camera.main;
@@ -137,15 +177,22 @@ namespace Mumei.EditorTools
             yield return new WaitForSecondsRealtime(0.6f);
             Shot("01_title");
 
+            if (Application.isBatchMode) PlayerPrefs.DeleteKey("mumei.test.4");
             GameObject.Find("TitleBtn_0").GetComponent<Button>().onClick.Invoke();
             if (PlayerPrefs.GetInt("mumei.motion", 1) != 0 && !GameObject.Find("PageCurtain"))
                 throw new System.Exception("Missing title transition");
-            yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (GameObject.Find("PageCurtain") && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            yield return null;
             if (GameObject.Find("PageCurtain") || !GameObject.Find("IdentityStatusSheet"))
                 throw new System.Exception("New game should open appearance directly");
             var nameField = GameObject.Find("NameBox").GetComponent<InputField>();
             if (nameField.text != "無銘") throw new System.Exception("Wrong default character name");
             Shot("02_name");
+            if (!Resources.FindObjectsOfTypeAll<GameObject>()
+                .Any(go => go.name == "Characters/AnimeA" && go.scene.IsValid()))
+                throw new System.Exception("Default build must use first-set AnimeA");
             nameField.onEndEdit.Invoke("  暮鴉 ");
             if (((PlayerProgress)Get(g, "_progress")).HeroNameZh != "暮鴉") throw new System.Exception("Name edit failed");
             nameField.onEndEdit.Invoke("  ");
@@ -171,24 +218,28 @@ namespace Mumei.EditorTools
             Shot("06_creation_identity");
             var previewRig = GameObject.Find("PrisonerPreviewRig");
             var mapGroup = GameObject.Find("MapRoot").GetComponent<CanvasGroup>();
-            foreach (var control in new[] { "Next_hair", "Next_hair", "Prev_hair", "Next_beard", "Next_skin", "Next_scar", "MaskToggle", "MaskToggle" })
+            foreach (var control in new[] { "Next_hair", "Next_hair", "Prev_hair", "Next_beard", "Next_skin", "Next_build", "Prev_build", "Next_scar", "MaskToggle", "MaskToggle" })
             {
                 var button = GameObject.Find(control).GetComponent<Button>();
                 var value = button.transform.parent.Find("Value").GetComponent<Text>();
                 string previous = value.text;
+                int build = ((PlayerProgress)Get(g, "_progress")).BodyBuild;
                 button.onClick.Invoke();
                 yield return null;
+                if (control.EndsWith("_build") && build == ((PlayerProgress)Get(g, "_progress")).BodyBuild)
+                    throw new System.Exception("Body build did not change the preview.");
                 if (!value || value.text == previous || !previewRig || mapGroup.alpha < .999f || GameObject.Find("PageCurtain"))
                     throw new System.Exception("Appearance change failed or replayed page transition: " + control);
             }
             yield return new WaitForSecondsRealtime(.4f);
             if (GameObject.Find("GoldSweep")) throw new System.Exception("Selection effect did not finish.");
 
-            var painted = previewRig.transform.Find("PaintedCombat") as RectTransform;
-            for (int frame = 0; frame < 10; frame++)
+            var model = previewRig.GetComponent<TripoProtagonistPreview>();
+            foreach (PlayerMove action in System.Enum.GetValues(typeof(PlayerMove)))
             {
-                yield return null;
-                if (painted.anchoredPosition != Vector2.zero) throw new System.Exception("Creation preview moved.");
+                model.PlayMove(action);
+                yield return new WaitForSecondsRealtime(.22f);
+                Shot("06_" + action);
             }
             var customName = GameObject.Find("NameBox").GetComponent<InputField>();
             customName.text = "暮鴉";
@@ -247,6 +298,9 @@ namespace Mumei.EditorTools
             var crestSprite = symbol.sprite;
             unlock.onClick.Invoke();
             yield return new WaitForSecondsRealtime(.9f);
+            Shot("08b_weapons");
+            GameObject.Find("Btn_日本木刀").GetComponent<Button>().onClick.Invoke();
+            yield return null;
             var standard = ((Transform)Get(g,"pennant")).Find("Standard");
             if (standard.GetComponent<Image>().sprite != clothSprite || standard.Find("Crest").GetComponent<Image>().sprite != crestSprite)
                 throw new System.Exception("Map standard differs from the banner preview.");
@@ -347,7 +401,18 @@ namespace Mumei.EditorTools
                 }
                 if (shop != null)
                 {
-                    Call(g, "DoShop", shop);
+                    Call(g, "MeetMerchant", shop);
+                    yield return new WaitForSecondsRealtime(.5f);
+                    Shot("11_merchant");
+                    var traveller = (PlayerProgress)Get(g,"_progress");
+                    int credit = traveller.Credit, turns = traveller.Turns;
+                    GameObject.Find("Btn_打聽消息").GetComponent<Button>().onClick.Invoke();
+                    GameObject.Find("Btn_襲擊商人").GetComponent<Button>().onClick.Invoke();
+                    GameObject.Find("Btn_取消").GetComponent<Button>().onClick.Invoke();
+                    yield return null;
+                    if (credit != traveller.Credit || turns != traveller.Turns || GameObject.Find("MerchantWarning"))
+                        throw new System.Exception("Cancelled attack changed encounter state");
+                    GameObject.Find("Btn_查看商品").GetComponent<Button>().onClick.Invoke();
                     yield return null; yield return new WaitForSecondsRealtime(0.7f);
                     Shot("11_shop");
                 }
@@ -356,6 +421,8 @@ namespace Mumei.EditorTools
                     Call(g, "DoRest", rest);
                     yield return null; yield return new WaitForSecondsRealtime(0.7f);
                     Shot("12_rest");
+                    GameObject.Find("NodeResult").transform.Find("Dialog/Btn_繼續").GetComponent<Button>().onClick.Invoke();
+                    yield return null;
                 }
                 if (ev != null)
                 {
@@ -368,6 +435,8 @@ namespace Mumei.EditorTools
                     Call(g, "DoChest", chest);
                     yield return null; yield return new WaitForSecondsRealtime(0.7f);
                     Shot("14_chest");
+                    GameObject.Find("NodeResult").transform.Find("Dialog/Btn_繼續").GetComponent<Button>().onClick.Invoke();
+                    yield return null;
                 }
             }
 

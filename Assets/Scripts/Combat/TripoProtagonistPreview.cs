@@ -56,7 +56,63 @@ namespace Mumei
             return preview;
         }
 
-        void Build(Vector2 playerSpot, float uiScale)
+        static readonly string[] Bodies = { "AnimeA", "AnimeB", "AnimeC", "Alternate/AnimeC" };
+        static readonly Vector4[] Tints =
+        {
+            new Vector4(1.12f,1.24f,1.38f,1), Vector4.one,
+            new Vector4(.82f,.71f,.63f,1), new Vector4(.55f,.43f,.39f,1)
+        };
+
+        PlayerMotion motion;
+        public static TripoProtagonistPreview CreateBodyPreview(Transform parent, PlayerProgress player, Vector2 spot, float height)
+        {
+            var go = new GameObject("BodyPreview", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var preview = go.AddComponent<TripoProtagonistPreview>();
+            preview.Build(spot, 1f, true);
+            preview.Root.sizeDelta = new Vector2(height * .8f, height);
+            preview.ShowBody(player);
+            return preview;
+        }
+
+        public void PlayMove(PlayerMove action) => motion.Play(action);
+
+        public void ShowBody(PlayerProgress player)
+        {
+            string path = "Characters/" + Bodies[Mathf.Clamp(player.BodyBuild, 0, Bodies.Length - 1)];
+            if (!_model || _model.name != path)
+            {
+                if (_model)
+                {
+                    _model.SetActive(false);
+                    Destroy(_model);
+                }
+                _model = Instantiate(Resources.Load<GameObject>(path), _stage.transform, false);
+                _model.transform.localPosition = new Vector3(0, -.5f, 3);
+                _model.name = path;
+                motion = _model.AddComponent<PlayerMotion>();
+                motion.Bind();
+                SetLayerRecursive(_model, PreviewLayer);
+            }
+            var properties = new MaterialPropertyBlock();
+            properties.SetVector("_SkinTint", Tints[Mathf.Clamp(player.Skin, 0, Tints.Length - 1)]);
+            foreach (var renderer in _model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                renderer.SetPropertyBlock(properties);
+            motion.DressHead(player);
+            foreach (BodyPart part in System.Enum.GetValues(typeof(BodyPart)))
+                _model.transform.Find(part.ToString()).gameObject.SetActive((player.MissingLimbs & (1 << (int)part)) == 0);
+            RenderBody();
+        }
+
+        void RenderBody()
+        {
+            _stage.SetActive(true);
+            motion.Sample();
+            _cam.Render();
+            _stage.SetActive(false);
+        }
+
+        void Build(Vector2 playerSpot, float uiScale, bool bodyOnly = false)
         {
             Root = GetComponent<RectTransform>();
             Root.anchorMin = Root.anchorMax = new Vector2(0.5f, 0.5f);
@@ -77,6 +133,24 @@ namespace Mumei
             _stage = new GameObject("TripoPreviewStage");
             Object.DontDestroyOnLoad(_stage);
             _stage.transform.position = new Vector3(0f, -200f, 0f);
+            if (bodyOnly)
+            {
+                _rt.Release();
+                _rt.width = 768;
+                _rt.height = 960;
+                _rt.Create();
+                _stage.transform.position = new Vector3(0, -400, 0);
+                _cam = _stage.AddComponent<Camera>();
+                _cam.enabled = false;
+                _cam.orthographic = true;
+                _cam.orthographicSize = .63f;
+                _cam.clearFlags = CameraClearFlags.SolidColor;
+                _cam.backgroundColor = Color.clear;
+                _cam.cullingMask = 1 << PreviewLayer;
+                _cam.targetTexture = _rt;
+                _cam.farClipPlane = 6;
+                return;
+            }
 
             var prefab = Resources.Load<GameObject>(ResourcePath);
             if (prefab == null)
@@ -158,7 +232,8 @@ namespace Mumei
             PlaceDice();
             AddDicePlaque();
             _cam.Render();
-            DumpPreviewRT();
+            var captureDir = System.Environment.GetEnvironmentVariable("TRIPO_OUT");
+            if (!string.IsNullOrEmpty(captureDir)) DumpPreviewRT(captureDir);
         }
 
 
@@ -411,7 +486,7 @@ namespace Mumei
             }
         }
 
-        void DumpPreviewRT()
+        void DumpPreviewRT(string dir)
         {
             if (_rt == null) return;
             var prev = RenderTexture.active;
@@ -420,8 +495,6 @@ namespace Mumei
             tex.ReadPixels(new Rect(0, 0, _rt.width, _rt.height), 0, 0);
             tex.Apply();
             RenderTexture.active = prev;
-            var dir = System.Environment.GetEnvironmentVariable("TRIPO_OUT");
-            if (string.IsNullOrEmpty(dir)) dir = "/workspace/tripo_replace_1523";
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "preview_rt.png"), tex.EncodeToPNG());
             Debug.Log("TRIPO_SHADER " + (shaderName()));
         }
@@ -621,6 +694,11 @@ namespace Mumei
 
         void LateUpdate()
         {
+            if (motion)
+            {
+                RenderBody();
+                return;
+            }
             if (_cam == null || _rt == null) return;
             if (_clip != null)
             {

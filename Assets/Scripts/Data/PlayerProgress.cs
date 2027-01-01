@@ -9,7 +9,8 @@ namespace Mumei
         public string Portrait = "prisoner_base";
         public bool AshHood;
         public int Birth, Youth, Motive;
-        public int Hood, Hair = 1, Beard, Scar, Mask, Skin = 1, Cloth;
+        public int Hood, Hair, Beard, Scar, Mask, Skin = 1, Cloth;
+        public int BodyBuild;
         public bool ShadowMask = false;
         public int FistBonus;
         public string TraitZh = "無銘逃犯";

@@ -507,9 +507,9 @@ namespace Mumei
                 {
                     if (!create) { LoadRun(index); return; }
                     slot = index;
-                    if (!used) { StartRun(); return; }
+                    if (!used) { CreatePrisoner(); return; }
                     Panel($"卷宗 {index}　·　出發時會覆蓋原有旅途");
-                    Option("確認新旅途", 40, Navigate(StartRun));
+                    Option("確認新旅途", 40, Navigate(CreatePrisoner));
                     Option("返回選擇卷宗", -40, Navigate(() => Slots(true)));
                 }));
                 if (used) Portrait(save.player,143,y,42);
@@ -549,6 +549,12 @@ namespace Mumei
             slot = 0;
             for (int i = 1; i <= 4; i++)
                 if (!PlayerPrefs.HasKey(Key(i))) { slot = i; break; }
+            if (slot == 0) { Slots(true); return; }
+            CreatePrisoner();
+        }
+
+        void CreatePrisoner()
+        {
             _progress = new PlayerProgress { Birth = -1, Youth = -1, Motive = -1 };
             _progress.Weapon = EquipmentItem.Fist();
             crest = 0;
@@ -799,6 +805,8 @@ namespace Mumei
                     var delta = island.PaintedIsland ? new Vector2(to.Column-from.Column,to.Row-from.Row)*mapZoom
                         : LegacyPoint(to) - LegacyPoint(from);
                     pennant.SetParent(_mapRoot,true);
+                    var runner = pennant.GetComponentInChildren<TripoProtagonistPreview>();
+                    if (runner) runner.PlayMove(PlayerMove.Running);
                     bool follow = island.PaintedIsland && !overview;
                     var moving = follow ? mapScenery : pennant;
                     if (follow) delta = -delta;
@@ -812,10 +820,17 @@ namespace Mumei
                     }
                     if (!pennant || _map != island || _phase != GamePhase.Map) yield break;
                     moving.anchoredPosition = origin + delta;
+                    if (runner) runner.PlayMove(PlayerMove.Idle);
                     if (follow) mapFog.anchoredPosition = -moving.anchoredPosition;
-                    bool encounter = !to.Cleared && to.Type != NodeType.Chest && to.Type != NodeType.Rest;
+                    if (!to.Cleared)
+                    {
+                        if (PlayerPrefs.GetInt("mumei.motion",1) != 0)
+                            yield return FadePage(() => OnClickNode(to.Id));
+                        else OnClickNode(to.Id);
+                        yield break;
+                    }
                     OnClickNode(to.Id);
-                    if (encounter || _map != island || _phase != GamePhase.Map || !to.Cleared) yield break;
+                    if (_map != island || _phase != GamePhase.Map) yield break;
                     yield return null;
                 }
             }
@@ -922,6 +937,7 @@ namespace Mumei
             pole.raycastTarget = false;
             pennant = pole.rectTransform;
             DrawStandard(pennant, flagOffset,width);
+            TripoProtagonistPreview.CreateBodyPreview(pennant, _progress, new Vector2(-width*.55f,-width), width*2);
             void Plaque(string key, float x, float width)
             {
                 var plate = StatusImage(_mapRoot,key,new Vector2(x,321),new Vector2(width,58),"ui_card_panel",Color.white);
@@ -1023,6 +1039,7 @@ namespace Mumei
                     Frame(b.image,"wine");
                     DrawStandard(b.transform,new Vector2(50,0),30);
                     pennant = (RectTransform)b.transform.Find("Standard");
+                    TripoProtagonistPreview.CreateBodyPreview(pennant, _progress, new Vector2(-30,-24), 60);
                 }
                 else if (n.Reachable && !n.Cleared && n.Id != _map.Hunter)
                 {
@@ -1137,7 +1154,7 @@ namespace Mumei
                     DoRest(n);
                     break;
                 case NodeType.Shop:
-                    DoShop(n);
+                    MeetMerchant(n);
                     break;
                 case NodeType.Event:
                     StartEvent(n);
@@ -1178,19 +1195,77 @@ namespace Mumei
         {
             var loot = EquipmentCatalog.RandomChestLoot(_progress.NodesCleared > 3);
             _progress.AddToPack(loot, !loot.IsConsumable);
-            Toast("寶箱：" + loot.NameZh + " — " + loot.DescriptionZh);
-            _logText.text = "打開寶箱，得到【" + loot.NameZh + "】\n" + loot.DescriptionZh;
-            CompleteNode(n);
+            NodeResult(n,"打開寶箱","取得【" + loot.NameZh + "】\n" + loot.DescriptionZh,"world_badge_chest");
         }
 
         void DoRest(MapNode n)
         {
             int heal = Mathf.Max(8, _progress.MaxHp / 3);
+            int before = _progress.Hp;
             _progress.Heal(heal);
             System.Array.Clear(_progress.BodyWounds, 0, FighterActor.PartCount);
-            Toast("篝火回復 " + heal + " HP");
-            _logText.text = "你在篝火旁歇息，傷勢好轉。";
-            CompleteNode(n);
+            NodeResult(n,"篝火旁的小憩",$"生命 +{_progress.Hp-before}　　{_progress.Hp}/{_progress.MaxHp}\n" +
+                (_progress.MissingLimbs == 0 ? "傷勢已復原。" : "傷勢已復原。斷肢仍需再生藥。"),"world_badge_rest");
+        }
+
+        void NodeResult(MapNode n,string heading,string detail,string icon)
+        {
+            var panel = Dialog("NodeResult",heading,new Vector2(620,390));
+            var badge = CreateImage(panel,"Badge",new Vector2(0,56),Vector2.one*80);
+            badge.sprite = LoadSprite(icon);
+            badge.preserveAspect = true;
+            StyleParchmentLabel(CreateText(panel,"Result",20,TextAnchor.MiddleCenter,
+                new Vector2(0,-36),new Vector2(540,90),detail));
+            StyleParchmentButton(CreateButton(panel,"繼續",new Vector2(0,-125),new Vector2(200,50),() =>
+            {
+                if (panel.gameObject.activeInHierarchy) CompleteNode(n);
+            }));
+        }
+
+        void MeetMerchant(MapNode n)
+        {
+            ClearTemp(_mapRoot);
+            SetDefaultHudVisible(false);
+            _phase = GamePhase.Map;
+            var stage = CreateImage(_mapRoot, "MerchantRoad", Vector2.zero, new Vector2(1280,720));
+            stage.sprite = LoadBattleStageSprite(false,false);
+            foreach (int side in new[] {-1,1})
+                StatusImage(stage.transform,"Shadow",new Vector2(side*265,-132),new Vector2(210,38),"ui_contact_shadow",new Color(0,0,0,.65f));
+            TripoProtagonistPreview.CreateBodyPreview(stage.transform, _progress, new Vector2(-265,-142), 340);
+            var merchant = HumanoidPaperDollRig.Create(stage.transform,"Merchant",new Vector2(265,-132),1f);
+            merchant.ApplyLoadout(new PaperDollLoadout {
+                SkinTint = new Color(.79f,.59f,.44f), Hair = 2, Beard = 2,
+                UnderclothesKey = "merchant", BootsKey = "boots"
+            });
+            merchant.SetFacing(Facing.Left,1f);
+            var box = CreateImage(stage.transform,"Conversation",new Vector2(0,-247),new Vector2(1110,194));
+            Frame(box,"slate");
+            CreateText(box.transform,"Speaker",22,TextAnchor.MiddleLeft,new Vector2(-282,59),new Vector2(440,34),"流浪商人　·　老岑").color = GoldText;
+            var line = CreateText(box.transform,"Speech",20,TextAnchor.MiddleLeft,new Vector2(0,15),new Vector2(1004,48),
+                "「把刀收好，朋友。我這兒賣的是活著走到下一站的機會。」");
+            void Choice(string label,int column,UnityEngine.Events.UnityAction action)
+            {
+                CreateButton(box.transform,label,new Vector2(-375+column*250,-45),new Vector2(224,48),action);
+            }
+            Choice("查看商品",0,Navigate(() => DoShop(n)));
+            Choice("打聽消息",1,() => line.text = _progress.Turns < 8
+                ? "「第八回合，獵首就會現身。趁早備好盾，別等腳步聲追上來。」"
+                : "「遇上盜賊就替大夥清條路。名聲壞了，可不是幾枚金幣就能買回來的。」");
+            Choice("襲擊商人",2,() =>
+            {
+                if (_mapRoot.Find("MerchantWarning")) return;
+                var warning = Dialog("MerchantWarning","襲擊老岑？信用 −45",new Vector2(560,260));
+                CreateButton(warning,"取消",new Vector2(-110,-46),new Vector2(190,56),() => Destroy(warning.parent.gameObject));
+                CreateButton(warning,"確認襲擊",new Vector2(110,-46),new Vector2(190,56),() =>
+                {
+                    if (fightingMerchant) return;
+                    fightingMerchant = true;
+                    _progress.Credit = Mathf.Max(0,_progress.Credit-45);
+                    StartCombat(false,false,"bg_ruins");
+                });
+            });
+            Choice("離開",3,() => CompleteNode(n));
+            RevealPopup(box);
         }
 
         void DoShop(MapNode n)
@@ -1204,18 +1279,14 @@ namespace Mumei
             {
                 StyleParchmentButton(CreateButton(_mapRoot, label, pos, size, act), kind);
             }
-            ShopBtn("襲擊商人（信用 −45）", new Vector2(0, -200), new Vector2(360, 50), () =>
-            {
-                _progress.Credit = Mathf.Max(0, _progress.Credit - 45);
-                fightingMerchant = true;
-                StartCombat(false, false, "bg_ruins");
-            }, "crimson");
+            ShopBtn("返回對話", new Vector2(0, -200), new Vector2(360, 50), Navigate(() => MeetMerchant(n)));
             if (_progress.MissingLimbs != 0)
                 ShopBtn("再生藥（6金）", new Vector2(0, 85), new Vector2(260, 52), () =>
                 {
                     if (_progress.Gold < 6) { Toast("金幣不足"); return; }
                     _progress.Gold -= 6;
                     _progress.MissingLimbs = 0;
+                    System.Array.Clear(_progress.BodyWounds, 0, FighterActor.PartCount);
                     CompleteNode(n);
                 });
             var a = EquipmentItem.WoodenBlade();
@@ -1383,7 +1454,7 @@ namespace Mumei
                 var plateTex = Resources.Load<Texture2D>("Sprites/UOBattle/uo_battle_plate");
                 if (plateTex != null) plate = Sprite.Create(plateTex, new Rect(0, 0, plateTex.width, plateTex.height), new Vector2(0.5f, 0.5f), 100f);
             }
-            stage.sprite = plate != null ? plate : LoadBattleStageSprite(elite, boss);
+            stage.sprite = !fightingMerchant && plate != null ? plate : LoadBattleStageSprite(elite, boss);
             stage.color = Color.white;
 
             // Old command-dock art stays off the battle screen; the plate already paints the bottom panel.
@@ -1461,12 +1532,9 @@ namespace Mumei
             _playerRig.IsCombatStance = true;
             _enemyRig = HumanoidPaperDollRig.Create(_combatRoot, "EnemyRig", EnemySpot, _enemyRigScale);
             _enemyRig.IsCombatStance = true;
-            _tripoPreview = null;
-            if (TripoProtagonistPreview.IsEnabled)
-            {
-                _tripoPreview = TripoProtagonistPreview.Attach(_combatRoot, PlayerSpot, _playerRigScale);
-                if (_playerRig != null) _playerRig.Root.gameObject.SetActive(false);
-            }
+            _tripoPreview = TripoProtagonistPreview.CreateBodyPreview(_combatRoot, _progress, PlayerSpot, 400 * _playerRigScale);
+            _tripoPreview.PlayMove(PlayerMove.CombatIdle);
+            _playerRig.Root.gameObject.SetActive(false);
             _playerImg = null;
             _enemyImg = null;
             _heldWeapon = null;
@@ -1599,7 +1667,8 @@ namespace Mumei
 
             if (_playerRig != null)
             {
-                bool useTripo = TripoProtagonistPreview.IsEnabled && _tripoPreview != null;
+                bool useTripo = _tripoPreview != null;
+                if (useTripo) _tripoPreview.ShowBody(_progress);
                 _playerRig.Root.gameObject.SetActive(!useTripo);
                 _playerRig.IsCombatStance = true;
                 _playerRig.ApplyPlayer(_progress);
@@ -1643,7 +1712,7 @@ namespace Mumei
                 _enemyRig.ApplyEnemy(_combat.Enemy);
                 _enemyRig.Root.anchoredPosition = EnemySpot;
                 _enemyRig.SetFacing(Facing.Left, _enemyRigScale);
-                _enemyRig.EnableUoPaperDoll(true, false);
+                if (!fightingMerchant) _enemyRig.EnableUoPaperDoll(true, false);
             }
 
             if (_playerHpFill != null)
@@ -1777,6 +1846,8 @@ namespace Mumei
             bool heavy = _combat.PendingActions.Contains(DieFace.HeavyStrike);
             bool guard = _combat.PendingActions.Contains(DieFace.Defense) || _combat.PendingActions.Contains(DieFace.Move);
             bool playerUnarmed = _progress.IsUnarmed;
+            if (_tripoPreview && strike) _tripoPreview.PlayMove(PlayerMove.Punch);
+            else if (_tripoPreview && _combat.PendingActions.Contains(DieFace.Move)) _tripoPreview.PlayMove(PlayerMove.Jump);
 
             _combat.ResolvePlayerActionsInOrder(target, combo);
 
@@ -2006,7 +2077,7 @@ namespace Mumei
                 die.preserveAspect = true;
                 // Tripo preview draws real 3D cube dice in the same offscreen scene.
                 // Keep the hit area so rolling still works, but do not draw the flat sprite.
-                die.color = (TripoProtagonistPreview.IsEnabled && _tripoPreview != null) ? Color.clear : Color.white;
+                die.color = _tripoPreview != null ? Color.clear : Color.white;
                 die.raycastTarget = true;
                 var b = die.gameObject.AddComponent<Button>();
                 b.transition = Selectable.Transition.None;
@@ -2131,10 +2202,9 @@ namespace Mumei
                 return;
             }
 
-            // Award all part-stripped enemy gear from the battle loot pool!
+            var names = new List<string>();
             if (_combat.LootPool.Count > 0)
             {
-                var names = new List<string>();
                 foreach (var item in _combat.LootPool)
                 {
                     _progress.AddToPack(item, !item.IsConsumable);
@@ -2160,11 +2230,25 @@ namespace Mumei
             {
                 var loot = EquipmentCatalog.RandomLoot(_combat.IsBoss || _progress.NodesCleared > 2);
                 _progress.AddToPack(loot, !loot.IsConsumable);
-                Toast("戰利品：" + loot.NameZh);
+                names.Add(loot.NameZh);
             }
 
-            if (n != null) CompleteNode(n);
-            else ShowMap();
+            var panel = CreateImage(_eventRoot,"BattleRewards",Vector2.zero,new Vector2(630,320));
+            Frame(panel,"slate");
+            CreateText(panel.transform,"Victory",28,TextAnchor.MiddleCenter,new Vector2(0,102),
+                new Vector2(560,46),"戰勝 · " + _combat.Enemy.NameZh).color = GoldText;
+            CreateText(panel.transform,"Spoils",20,TextAnchor.MiddleCenter,new Vector2(0,12),
+                new Vector2(570,110),$"金幣 +{_combat.VictoryGold}　　剩餘生命 {_progress.Hp}/{_progress.MaxHp}\n" +
+                (names.Count == 0 ? "沒有額外掉落" : "取得：" + string.Join("、",names)));
+            CreateButton(panel.transform,"繼續",new Vector2(0,-98),new Vector2(218,52),() =>
+            {
+                if (!panel.gameObject.activeSelf) return;
+                panel.gameObject.SetActive(false);
+                ClearTemp(_eventRoot);
+                if (n != null) CompleteNode(n);
+                else ShowMap();
+            });
+            RevealPopup(panel);
         }
 
         void JourneySummary(float y)

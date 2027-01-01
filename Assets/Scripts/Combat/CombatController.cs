@@ -26,6 +26,7 @@ namespace Mumei
         public bool SpecialReady => IsBoss && Round % 3 == 0 && !Enemy.Disarmed && Enemy.HasActiveWeapon;
         public string Intent => !SpecialReady ? "" : Progress.CurrentAct == 1 ? "獵首斬 · 右臂" :
             Progress.CurrentAct == 2 ? "葬鐘 · 重擊左腳" : "吞兵 · 重擊軀幹";
+        public int VictoryGold => IsBoss ? 25 : IsElite ? 12 : 5;
         public Action OnCombatEnded;
         public Func<string, Sprite> LoadSprite;
 
@@ -400,8 +401,7 @@ namespace Mumei
         {
             AppendLog("勝利！");
             Progress.Hp = Player.Hp;
-            int gold = IsBoss ? 25 : IsElite ? 12 : 5;
-            Progress.Gold += gold;
+            Progress.Gold += VictoryGold;
             Progress.NodesCleared++;
             Phase = CombatPhase.CheckEnd;
             OnCombatEnded?.Invoke();

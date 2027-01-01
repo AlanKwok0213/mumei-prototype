@@ -101,35 +101,53 @@ namespace Mumei.EditorTools
                 {
                     if (type == LogType.Exception || type == LogType.Error) failed = true;
                 };
-                bool equipped = false, reloaded = false, jobVerified = false;
+                bool naturalRun = System.Environment.GetEnvironmentVariable("MUMEI_NATURAL_RUN") == "1";
+                bool equipped = naturalRun, reloaded = false, jobVerified = false;
                 int islands = 0;
                 Sprite heldFace = null;
                 bool rerolled = false;
                 int routeGoal = -1;
-                bool travelled = false;
-                for (int step = 0; step < 1800 && !failed; step++)
+                bool travelled = naturalRun;
+                float deadline = Time.realtimeSinceStartup + 300;
+                while (Time.realtimeSinceStartup < deadline && !failed)
                 {
                     yield return null;
+                    if (GameObject.Find("PageCurtain")) continue;
                     var buttons = Object.FindObjectsOfType<Button>().Where(b => b.IsInteractable()).ToArray();
                     Button Find(string prefix) => buttons.FirstOrDefault(b => b.name.StartsWith("Btn_" + prefix));
+                    if (GameObject.Find("NodeResult") && Find("繼續")) { Find("繼續").onClick.Invoke(); continue; }
+                    if (Find("日本木刀")) { Find("日本木刀").onClick.Invoke(); continue; }
                     var forward = buttons.FirstOrDefault(b => b.name == "BackstoryNext" || b.name == "PrisonUnlock");
                     if (forward) { forward.onClick.Invoke(); continue; }
-                    var answer = buttons.FirstOrDefault(b => b.transform.parent.name.StartsWith("QCol_"));
+                    var choices = buttons.Where(b => b.transform.parent.name.StartsWith("QCol_"))
+                        .OrderBy(b => b.transform.GetSiblingIndex()).ToArray();
+                    var answer = choices.FirstOrDefault();
+                    if (naturalRun && answer && answer.transform.parent.name == "QCol_入獄前身份")
+                        answer = choices[2];
                     if (answer) { answer.onClick.Invoke(); continue; }
                     if (GameObject.FindObjectsOfType<Text>().Any(t => t.text == "銘兵歸還") && islands == 3 && jobVerified)
                     {
-                        Debug.Log("Campaign passed: title, creation, job drag, reload, three islands, victory");
+                        Debug.Log(naturalRun ? "Campaign passed: natural medic run, reload, three islands, victory"
+                            : "Campaign passed: title, creation, job drag, reload, three islands, victory");
                         PlayerPrefs.DeleteKey("mumei.test.1");
                         EditorApplication.Exit(0);
                         yield break;
                     }
                     if (buttons.Length == 0) continue;
-                    if (reloaded && Find("擲骰 × 5"))
+                    if (buttons.Any(b => b.name == "RollHit"))
                     {
-                        if (!GameObject.Find("Player/worn_medic") || !GameObject.Find("Player/worn_medic").GetComponent<Image>().sprite)
-                            throw new System.Exception("Equipped profession missing from battle");
-                        jobVerified = true;
+                        buttons.First(b => b.name == "RollHit").onClick.Invoke();
+                        if (!jobVerified && reloaded)
+                        {
+                            if (GameBootstrap.Instance.Progress.Job?.Id != "medic" || GameBootstrap.Instance.Combat.PendingActions.Count != 5)
+                                throw new System.Exception("Missing profession die after reload");
+                            jobVerified = true;
+                        }
+                        continue;
                     }
+                    if (GameObject.Find("DicePanel") && !Find("依序執行")) continue;
+                    var target = buttons.FirstOrDefault(b => b.name == "Target_Torso");
+                    if (target) { target.onClick.Invoke(); continue; }
                     if (!rerolled && Find("重擲"))
                     {
                         var die = buttons.First(b => b.name == "Die_0");
@@ -182,13 +200,19 @@ namespace Mumei.EditorTools
                     }
                     if (Find("行囊"))
                     {
-                        if (!equipped) { Find("行囊").onClick.Invoke(); continue; }
+                        if (!equipped)
+                        {
+                            GameBootstrap.Instance.Progress.AddToPack(EquipmentItem.Trade(true));
+                            Find("行囊").onClick.Invoke();
+                            continue;
+                        }
                         if (!reloaded)
                         {
                             reloaded = true;
                             Find("設定").onClick.Invoke();
                             yield return new WaitForSecondsRealtime(.75f);
-                            GameObject.Find("Btn_返回").GetComponent<Button>().onClick.Invoke();
+                            GameObject.Find("Btn_載入遊戲").GetComponent<Button>().onClick.Invoke();
+                            if (naturalRun) continue;
                             var fixture = JsonUtility.FromJson<GameBootstrap.Checkpoint>(PlayerPrefs.GetString("mumei.test.1"));
                             var distances = fixture.map.StepsTo(fixture.node);
                             routeGoal = fixture.map.Nodes.First(n => distances[n.Id] == 2).Id;
@@ -216,11 +240,11 @@ namespace Mumei.EditorTools
                             GameObject.Find("MapScale").GetComponent<Button>().onClick.Invoke();
                             continue;
                         }
-                        var nodes = buttons.Where(b => b.name.StartsWith("Btn_") && b.name != "Btn_行囊" && !b.name.StartsWith("Btn_第 ")).ToList();
+                        var nodes = buttons.Where(b => b.transform.parent.name == "MapScenery").ToList();
                         var next = Find("魔王") ?? Find("世界頭目") ?? Find("殘跡") ?? Find("篝火") ?? Find("·") ?? nodes.FirstOrDefault();
                         if (next) { next.onClick.Invoke(); continue; }
                     }
-                    string[] actions = { "卷宗 1", "下一步", "出發", "離開", "擲行動骰", "繼續", "迎戰", "擲骰 ×", "兩劍連擊", "依序執行", "95%", "讀取戰前" };
+                    string[] actions = { "卷宗 1", "下一步", "出發", "離開", "擲行動骰", "繼續", "迎戰", "兩劍連擊", "依序執行", "讀取戰前" };
                     var action = actions.Select(Find).FirstOrDefault(b => b != null);
                     if (action) { action.onClick.Invoke(); continue; }
                     Debug.LogError("Unexpected UI: " + string.Join(",",buttons.Select(b => b.name)));

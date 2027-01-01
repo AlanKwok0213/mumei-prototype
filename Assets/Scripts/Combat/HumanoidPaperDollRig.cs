@@ -340,9 +340,20 @@ namespace Mumei
             return "tunic";
         }
 
+        float bodyWidth = 1f;
+
+        public void SetBodyBuild(int build)
+        {
+            bodyWidth = build switch { 1 => .86f, 2 => 1.12f, 3 => 1.23f, _ => 1f };
+            var scale = Root.localScale;
+            scale.x = Mathf.Sign(scale.x) * scale.y * bodyWidth;
+            Root.localScale = scale;
+        }
+
         public void ApplyPlayer(PlayerProgress p)
         {
             if (p == null) return;
+            SetBodyBuild(p.BodyBuild);
             int skinIdx = Mathf.Clamp(p.Skin, 0, SkinTones.Length - 1);
             var lo = new PaperDollLoadout
             {
@@ -608,7 +619,7 @@ namespace Mumei
         {
             if (Root == null) return;
             float sign = facing == Facing.Right ? 1f : -1f;
-            Root.localScale = new Vector3(sign * baseScale, baseScale, 1f);
+            Root.localScale = new Vector3(sign * baseScale * bodyWidth, baseScale, 1f);
         }
 
         public void PlayAnim(RigAnimState state, float duration = 0.45f)

@@ -9,7 +9,6 @@ namespace Mumei
         // Character creation step 1 — status-sheet layout (reference UI/UX).
         // Left: full-body prisoner on a stone floor with a warm glow, no arch.
         // Right: stacked rows (icon + label + value + thin bar + end badge).
-        // Only real options are shown: name, shadow mask, hair, beard, skin, scar.
         // =====================================================================
         static readonly Color StatusGold = new Color(0.86f, 0.74f, 0.50f, 1f);
         static readonly Color StatusCream = new Color(0.95f, 0.92f, 0.84f, 1f);
@@ -71,11 +70,11 @@ namespace Mumei
             sheet.raycastTarget = false;
             var root = sheet.transform;
 
-            var rig = BuildPrisonerPreview(root, out var name, 264);
+            var rig = BuildPrisonerPreview(root, out var name, 292);
             BuildAppearanceRows(root, rig, name);
         }
 
-        HumanoidPaperDollRig BuildPrisonerPreview(Transform root, out Text name, float nameY = 205)
+        TripoProtagonistPreview BuildPrisonerPreview(Transform root, out Text name, float nameY = 205)
         {
             var nameplate = StatusImage(root, "PrisonerNameplate", new Vector2(-318, nameY), new Vector2(338, 54), "ui_row_teal", Color.white);
             nameplate.type = Image.Type.Sliced;
@@ -85,32 +84,15 @@ namespace Mumei
             name = StatusText(nameplate.transform, "Name", 24, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(254, 42), _progress.HeroNameZh, StatusCream);
             name.supportRichText = false;
             var shadow = StatusImage(root, "FootShadow", new Vector2(-318f, -236f), new Vector2(250f, 46f), "ui_contact_shadow", new Color(0f, 0f, 0f, 0.75f));
-            var rig = HumanoidPaperDollRig.Create(root, "PrisonerPreviewRig", new Vector2(-318f, -232f), 1.22f);
-            rig.IsCombatStance = false;
-            rig.StaticPreview = true;
-            rig.ApplyPlayer(_progress);
-            rig.PlayAnim(RigAnimState.Idle);
-            UpdateAppearance(rig);
+            var rig = TripoProtagonistPreview.CreateBodyPreview(root, _progress, new Vector2(-318, -248), nameY > 220 ? 530 : 460);
+            rig.name = "PrisonerPreviewRig";
+            rig.PlayMove(PlayerMove.Idle);
             var capPlate = StatusImage(root, "PreviewCapPlate", new Vector2(-318f, -268f), new Vector2(440f, 34f), "ui_row_teal", Color.white);
             capPlate.type = Image.Type.Sliced;
             capPlate.pixelsPerUnitMultiplier = 3.2f;
             StatusText(root, "PreviewCap", 15, TextAnchor.MiddleCenter, new Vector2(-318f, -268f), new Vector2(430f, 26f),
-                "初始狀態：赤身粗布纏腰 · 斷裂鐵鐐 · 空手拳擊", new Color(0.90f, 0.82f, 0.64f, 1f));
+                "角色預覽", new Color(0.90f, 0.82f, 0.64f, 1f));
             return rig;
-        }
-
-        void UpdateAppearance(HumanoidPaperDollRig rig)
-        {
-            int skin = Mathf.Clamp(_progress.Skin, 0, 3);
-            rig.SetPaintedCombat("paint_creation_skin_" + skin);
-            int hair = Mathf.Clamp(_progress.Hair, 0, 3);
-            int beard = Mathf.Clamp(_progress.Beard, 0, 3);
-            int scar = Mathf.Clamp(_progress.Scar, 0, 3);
-            if (_progress.ShadowMask)
-                rig.SetPaintedOverlays(new[] { "feat_shadow_mask" });
-            else
-                rig.SetPaintedOverlays(new[] { "feat_hair_" + hair, "feat_beard_" + beard, "feat_scar_" + scar });
-
         }
 
         System.Collections.IEnumerator GoldSweep(RectTransform track)
@@ -127,8 +109,14 @@ namespace Mumei
             if (glint) Destroy(glint.gameObject);
         }
 
-        void BuildAppearanceRows(Transform root, HumanoidPaperDollRig rig, Text name)
+        void BuildAppearanceRows(Transform root, TripoProtagonistPreview rig, Text name)
         {
+            var moves = new[] { "待機", "跑步", "拳擊", "泰拳架勢", "跳躍", "戰鬥待機" };
+            for (int i = 0; i < moves.Length; i++)
+            {
+                var action = (PlayerMove)i;
+                CreateButton(root, moves[i], new Vector2(-318 + (i-2.5f)*80, -310), new Vector2(78, 36), () => rig.PlayMove(action)).GetComponentInChildren<Text>().fontSize = 16;
+            }
             Text detail = null;
             Image active = null;
             void FocusRow(Transform row, string message)
@@ -141,7 +129,7 @@ namespace Mumei
 
             void RefreshRow(Transform row, string value, string badge, float fraction)
             {
-                UpdateAppearance(rig);
+                rig.ShowBody(_progress);
                 var label = row.Find("Value").GetComponent<Text>();
                 label.text = value;
                 row.Find("Badge/BadgeText").GetComponent<Text>().text = badge;
@@ -154,8 +142,8 @@ namespace Mumei
             }
             const float rowL = 70f;     // row plate left edge
             const float rowR = 556f;    // row plate right edge (badge overlaps)
-            const float rowH = 54f;
-            const float pitch = 62f;
+            const float rowH = 50f;
+            const float pitch = 55f;
             float rowW = rowR - rowL;
             float rowCx = (rowL + rowR) * 0.5f;
 
@@ -173,7 +161,7 @@ namespace Mumei
             StatusImage(root, "HeaderRule", new Vector2(rowCx + 11, 208), new Vector2(528, 2), "ui_status_white", StatusGold);
             StatusImage(root, "HeaderGem", new Vector2(rowCx + 11, 208), Vector2.one * 16, "ui_status_diamond", Color.white);
 
-            float y0 = 160f;
+            float y0 = 170f;
 
             // Build one row plate + icon + label + diamond + bar + badge. Returns the row transform.
             Transform Row(int index, string key, string icon, string label, float fill, Color barColor, string badge)
@@ -276,7 +264,7 @@ namespace Mumei
                 {
                     cur = (cur + direction + options.Length) % options.Length;
                     set(cur);
-                    FocusRow(pr, _progress.ShadowMask && key != "skin"
+                    FocusRow(pr, _progress.ShadowMask && key != "skin" && key != "build"
                         ? $"{label}　·　{options[cur]}　｜　關閉暗影白瞳即可預覽。"
                         : $"{label}　·　{options[cur]}　｜　{cur + 1} / {options.Length}");
                     RefreshRow(pr, options[cur], (cur + 1).ToString(), (cur + 1f) / options.Length);
@@ -289,9 +277,10 @@ namespace Mumei
             CycleRow(2, "hair", "ui_pageico_comb", "髮型樣式", HairNames, _progress.Hair, v => { _progress.Hair = v; }, brassLight);
             CycleRow(3, "beard", "ui_pageico_razor", "鬍鬚樣式", BeardNames, _progress.Beard, v => { _progress.Beard = v; }, brass);
             CycleRow(4, "skin", "ui_pageico_profile", "膚色基調", SkinNames, _progress.Skin, v => { _progress.Skin = v; }, bronze);
-            CycleRow(5, "scar", "ui_pageico_bandage", "面部傷疤", ScarNames, _progress.Scar, v => { _progress.Scar = v; }, oxblood);
+            CycleRow(5, "build", "ui_pageico_profile", "身形", new[] { "標準", "纖瘦", "健壯", "厚實" }, _progress.BodyBuild, v => _progress.BodyBuild = v, brassLight);
+            CycleRow(6, "scar", "ui_pageico_bandage", "面部傷疤", ScarNames, _progress.Scar, v => { _progress.Scar = v; }, oxblood);
 
-            float noteY = y0 - 6 * pitch + 4f;
+            float noteY = y0 - 7 * pitch;
             var strip = StatusImage(root, "Details", new Vector2(rowCx + 10, noteY), new Vector2(542, 52), "ui_card_panel", Color.white);
             strip.type = Image.Type.Sliced;
             StatusImage(strip.transform, "DetailGem", new Vector2(-246, 0), Vector2.one * 16, "ui_status_diamond", Color.white);
