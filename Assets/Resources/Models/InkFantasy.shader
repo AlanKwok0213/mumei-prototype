@@ -22,12 +22,12 @@ Shader "Mumei/InkFantasy"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-            float _GroundShadow;
+            float _GroundShadow, _PrisonDawn;
             float4 vert(appdata_base v) : SV_POSITION
             {
                 float3 p = UnityObjectToViewPos(v.vertex);
                 float height = max(0,p.y+.5);
-                p.xy = float2(p.x-.32*height,-.5+.14*(p.z+3)-.06*height);
+                p.xy = float2(p.x-lerp(.32,.39,_PrisonDawn)*height,-.5+.14*(p.z+3)-lerp(.06,.105,_PrisonDawn)*height);
                 p.z = -4;
                 return mul(UNITY_MATRIX_P,float4(p,1));
             }
@@ -66,7 +66,7 @@ Shader "Mumei/InkFantasy"
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             float4 _SkinTint;
-            float _Face, _Finish;
+            float _Face, _Finish, _PrisonDawn;
             float4 _Pigment;
             float4 _MainTex_ST;
             struct Varyings
@@ -124,6 +124,13 @@ Shader "Mumei/InkFantasy"
                 float rim = smoothstep(.48,.89,1-saturate(n.z)) * saturate(.82*n.x+.76*n.y);
                 color += float3(1,.89,.73) * (sheen + .37*rim);
                 color += float3(.024,.017,.031);
+                if (_PrisonDawn > .5)
+                {
+                    float beam = smoothstep(.05,.9,.64*n.x+.76*n.y-.22*n.z);
+                    float3 ambient = lerp(float3(.71,.65,.60),float3(.96,.84,.68),lit);
+                    color = lerp(color,value.xxx,.12)*ambient + float3(.045,.034,.03);
+                    color += float3(.36,.235,.095)*(beam+.45*rim);
+                }
                 #ifndef UNITY_COLORSPACE_GAMMA
                 color = GammaToLinearSpace(saturate(color));
                 #endif
