@@ -7,10 +7,23 @@ namespace Mumei
         Transform[] equipmentBones;
         readonly Transform[] gear = new Transform[5];
         readonly string[] gearIds = new string[5];
+        bool twoHanded, nextLeft;
+        Transform supportHand, supportElbow, supportShoulder;
+        Vector3 supportGrip;
 
         internal void DressGear(EquipmentItem main, EquipmentItem off, bool shield, bool boots, int missing)
         {
             if (!rig) return;
+            twoHanded = main?.TwoHanded == true;
+            if (gearIds[0] != main?.TypeId || gearIds[1] != off?.TypeId) nextLeft = false;
+            if (twoHanded && !supportHand)
+            {
+                Transform Bone(string name) => System.Array.Find(equipmentBones, b => b.name == name);
+                supportHand = Bone("Left_Hand");
+                supportElbow = Bone("Left_LowerArm");
+                supportShoulder = Bone("Left_UpperArm");
+                supportGrip = supportHand.InverseTransformPoint(Bone("Left_MiddleProximal").position) * .8f;
+            }
             Set(0, BodyPart.RightArm, "Right_Hand", main?.TypeId);
             Set(1, BodyPart.LeftArm, "Left_Hand", off?.TypeId);
             Set(2, BodyPart.LeftArm, "Left_Hand", shield ? "round_shield" : null);
@@ -25,6 +38,7 @@ namespace Mumei
                 {
                     gear[slot].gameObject.SetActive(false);
                     Destroy(gear[slot].gameObject);
+                    gear[slot] = null;
                 }
                 gearIds[slot] = id;
                 if (id == null) return;
@@ -94,6 +108,45 @@ namespace Mumei
             }
         }
 
+        void AlignGrip()
+        {
+            var forward = transform.parent.TransformVector(Vector3.right).normalized;
+            var up = transform.parent.TransformVector(Vector3.up).normalized;
+            if (gear[2])
+            {
+                var normal = (forward - transform.parent.TransformVector(Vector3.forward).normalized * .48f).normalized;
+                gear[2].rotation = Quaternion.FromToRotation(gear[2].up, normal) * gear[2].rotation;
+            }
+            // Keep blades in the side-view combat plane rather than across the face or HUD.
+            for (int hand = 0; hand < 2; hand++)
+            {
+                var blade = gear[hand];
+                if (!blade) continue;
+                bool attacking = move == PlayerMove.Punch && (strike == Form.Left ? hand == 1 : hand == 0);
+                float pitch = hand == 1 ? -.48f : .65f;
+                if (attacking) pitch = Mathf.Lerp(1.2f, -.55f, Mathf.SmoothStep(0, 1, (Time.unscaledTime - started) * 3));
+                var direction = (forward + up * pitch).normalized;
+                blade.rotation = Quaternion.FromToRotation(-blade.forward, direction) * blade.rotation;
+            }
+            if (!twoHanded || !gear[0]) return;
+            var sword = gear[0];
+            var target = sword.TransformPoint(Vector3.back * .085f);
+            // Correct the support palm after sampling, without moving the striking arm.
+            void Aim(Transform joint)
+            {
+                var palm = supportHand.TransformPoint(supportGrip);
+                joint.rotation = Quaternion.FromToRotation(palm - joint.position, target - joint.position) * joint.rotation;
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                Aim(supportElbow);
+                Aim(supportShoulder);
+            }
+            // At full arm extension let the hilt follow the reachable palm.
+            var grip = supportHand.TransformPoint(supportGrip) - sword.position;
+            sword.rotation = Quaternion.FromToRotation(-sword.forward, grip) * sword.rotation;
+        }
+
         void BuildGear(Transform root, string id)
         {
             if (!featureMaterial) featureMaterial = new Material(Shader.Find("Mumei/InkFantasy"));
@@ -119,10 +172,12 @@ namespace Mumei
                 renderer.SetPropertyBlock(block);
             }
             float length = id == "hero_greatsword" ? .56f : .43f;
-            Piece("Red wrap","Cylinder",Vector3.zero,new Vector3(.033f,.145f,.033f),new Color(.68f,.08f,.05f),90);
-            Piece("Guard","Cube",Vector3.back*.07f,new Vector3(.11f,.036f,.023f),dark);
-            Piece("Blade","Cube",Vector3.back*(.08f+length*.5f),new Vector3(.046f,.024f,length),iron);
-            Piece("Tip","Sphere",Vector3.back*(.08f+length),new Vector3(.046f,.024f,.079f),iron);
+            float guard = twoHanded ? .15f : .07f;
+            Piece("Red wrap","Cylinder",twoHanded ? Vector3.back*.04f : Vector3.zero,
+                new Vector3(.033f,twoHanded ? .225f : .145f,.033f),new Color(.68f,.08f,.05f),90);
+            Piece("Guard","Cube",Vector3.back*guard,new Vector3(.11f,.036f,.023f),dark);
+            Piece("Blade","Cube",Vector3.back*(guard+.01f+length*.5f),new Vector3(.046f,.024f,length),iron);
+            Piece("Tip","Sphere",Vector3.back*(guard+.01f+length),new Vector3(.046f,.024f,.079f),iron);
         }
     }
 }

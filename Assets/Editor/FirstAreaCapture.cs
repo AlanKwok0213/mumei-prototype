@@ -262,11 +262,36 @@ namespace Mumei.EditorTools
             preview.PlayMove(PlayerMove.CombatIdle);
             yield return wait;
             Shot("04_dual_bandit");
+            IEnumerator ExchangeShot(bool player, string label, string name)
+            {
+                typeof(TripoProtagonistPreview).GetMethod("Exchange", Flags).Invoke(preview, new object[] { player, label });
+                yield return new WaitForSecondsRealtime(.25f);
+                Shot("04_" + name);
+                preview.PlayMove(PlayerMove.CombatIdle);
+                typeof(TripoProtagonistPreview).GetMethod("EnemyMove", Flags).Invoke(preview, new object[] { PlayerMove.CombatIdle });
+            }
+            yield return ExchangeShot(true, "攻擊", "right");
+            yield return ExchangeShot(true, "攻擊", "left");
             preview.ShowBody(heavy);
             yield return wait;
             Shot("04_heavy_bandit");
+            void CheckGrip()
+            {
+                var model = (GameObject)typeof(TripoProtagonistPreview).GetField("_model", Flags).GetValue(preview);
+                var bones = model.GetComponentsInChildren<Transform>(true);
+                var sword = bones.First(b => b.name == "hero_greatsword");
+                var wrist = bones.First(b => b.name == "Left_Hand");
+                var finger = bones.First(b => b.name == "Left_MiddleProximal");
+                var palm = sword.InverseTransformPoint(Vector3.Lerp(wrist.position, finger.position, .8f));
+                Require(Vector3.Distance(palm, Vector3.back * .085f) < .035f, "Support hand missed grip: " + palm);
+            }
+            CheckGrip();
+            yield return ExchangeShot(true, "攻擊", "chop");
+            CheckGrip();
             Call("RefreshCombatView");
             yield return wait;
+            yield return ExchangeShot(false, "格擋", "block");
+            yield return ExchangeShot(true, "盾反", "counter");
             int cleared = p.NodesCleared;
             int seed = BattleSeed(p);
             Debug.Log($"FIRST_AREA battle seed={seed}");
@@ -295,7 +320,14 @@ namespace Mumei.EditorTools
                 Random.InitState(seed + turn + 200);
                 GameObject.Find("Btn_依序執行").GetComponent<Button>().onClick.Invoke();
                 if (GameObject.Find("Target_Torso") is GameObject torso) torso.GetComponent<Button>().onClick.Invoke();
-                yield return new WaitForSecondsRealtime(.28f);
+                yield return new WaitForSecondsRealtime(.31f);
+                Canvas.ForceUpdateCanvases();
+                var impact = UnityEngine.Object.FindObjectOfType<CombatFlare>();
+                if (impact)
+                {
+                    var mesh = impact.canvasRenderer.GetMesh();
+                    Require(mesh && mesh.vertexCount > 0, "Empty impact mesh");
+                }
                 Shot("04_action_" + turn);
                 while (Field<bool>("animating")) yield return null;
                 Debug.Log("FIRST_AREA actions="+string.Join(",",combat.Exchanges));

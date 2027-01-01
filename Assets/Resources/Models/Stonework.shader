@@ -25,6 +25,20 @@ Shader "Mumei/Stonework"
             Output vert(appdata_full v)
             {
                 Output o;
+                // Small diamond quads carry an ember phase in red, distinct from flame tips.
+                if (abs(v.color.a-.04)<.005)
+                {
+                    float phase=frac(v.color.r+_Time.y*(.43+.18*v.color.r));
+                    v.vertex.y+=phase*.74;
+                    v.vertex.x+=phase*(.16+.09*sin(24*v.color.r+_Time.y*3));
+                    v.color.rgb=lerp(float3(1,.93,.49),float3(1,.34,.07),phase);
+                }
+                if (v.color.a < .01)
+                {
+                    float tip = saturate((v.vertex.y-.08)*3.2);
+                    v.vertex.x += tip*.036*sin(11*_Time.y+v.vertex.z*32);
+                    v.vertex.y += tip*.052*sin(8*_Time.y+v.vertex.x*26);
+                }
                 o.pos=UnityObjectToClipPos(v.vertex);
                 o.normal=UnityObjectToWorldNormal(v.normal);
                 o.local=v.vertex.xyz;
@@ -65,13 +79,20 @@ Shader "Mumei/Stonework"
                     color=lerp(color,float3(1,.82,.57),.70*smoothstep(1.5,6,i.local.z));
                 else
                 {
-                    float3 sky=lerp(float3(.69,.84,.95),float3(.27,.28,.43),_Dusk);
+                    float3 sky=lerp(float3(.69,.84,.95),float3(.33,.38,.59),_Dusk);
                     color=paint*(fill*lerp(1.19,.79,_Dusk)+lerp(float3(.85,.72,.49),float3(.32,.34,.57),_Dusk)*sun);
                     float3 delta=_Brazier-i.local;
                     float warmth=exp(-2.8*length(delta))*(.92+.08*sin(_Time.y*12.7));
                     color+=float3(1,.48,.13)*warmth*(.44+1.6*saturate(dot(n,normalize(delta))));
-                    if(i.color.a<.01) color=float3(1,.55+.38*noise(uv*16+_Time.y*4),.12);
-                    color=lerp(color,sky,.87*smoothstep(1.1,10,i.local.z));
+                    float mist=smoothstep(.55,6.5,i.local.z);
+                    float shaft=smoothstep(.48,.88,noise(float2((i.local.x-.45*i.local.y)*2.1,_Time.y*.035)));
+                    float low=1-smoothstep(.1,2.2,i.local.y);
+                    color=lerp(color,sky,mist*(.57+.26*low));
+                    color+=mist*(.055+.15*shaft)*lerp(float3(1,.94,.72),float3(.68,.74,1),_Dusk);
+                    color+=float3(1,.47,.13)*.25*exp(-1.65*length(delta));
+                    if(i.color.a<.01) color=lerp(float3(1,.94,.52),float3(1,.31,.055),
+                        saturate((i.local.y-.1)*3+.2*noise(uv*16+_Time.y*4)));
+                    if(abs(i.color.a-.04)<.005) color=i.color.rgb;
                 }
                 #ifndef UNITY_COLORSPACE_GAMMA
                 color=GammaToLinearSpace(saturate(color));

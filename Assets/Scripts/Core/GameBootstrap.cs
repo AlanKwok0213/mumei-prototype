@@ -1824,18 +1824,18 @@ namespace Mumei
             var a = PlayerSpot;
             var b = EnemySpot;
             _combat.ResolvePlayerActionsInOrder(target);
+            DrawBattleDockInventory();
             foreach (var action in _combat.Exchanges)
             {
                 bool brace = action.label == "舉盾";
                 bool dodge = action.label == "側步";
-                if (action.player) _tripoPreview.PlayMove(PlayerMove.Punch);
-                else _tripoPreview.EnemyMove(brace ? PlayerMove.MuayThai : PlayerMove.Punch);
+                _tripoPreview.Exchange(action.player, action.label);
                 var at = action.player || brace ? b : a;
                 var caption = CreateText(_combatRoot,"Damage",30,TextAnchor.MiddleCenter,at+Vector2.up*210,
                     new Vector2(260,60),action.label+(action.damage>0 ? $"  −{action.damage}" : ""));
                 caption.color = GoldText;
                 caption.enabled = false;
-                Image slash = null;
+                CombatFlare flare = null;
                 for (float t=0;t<1;t+=Mathf.Min(Time.unscaledDeltaTime,.08f)/.5f)
                 {
                     float k = Mathf.Sin(t*Mathf.PI);
@@ -1846,18 +1846,20 @@ namespace Mumei
                     if (t>=.4f && !caption.enabled)
                     {
                         caption.enabled = true;
-                        if (action.damage>0)
-                        {
-                            effects.PlayOneShot(impactSound);
-                            slash = CreateImage(_combatRoot,"Slash",at+Vector2.up*165,Vector2.one*174);
-                            slash.sprite = LoadSprite("slash");
-                        }
+                        if (action.damage>0) effects.PlayOneShot(impactSound);
+                        var contact = at + Vector2.up*178 + Vector2.right*(action.player || brace ? -28 : 28);
+                        flare = CombatFlare.Spawn(_combatRoot, contact, action.player || brace, action.label);
+                        caption.transform.SetAsLastSibling();
+                        var outline = caption.GetComponent<Outline>();
+                        outline.effectColor = new Color(.08f,.035f,.12f,.96f);
+                        outline.effectDistance = new Vector2(2,-2);
                     }
-                    if (slash) slash.color = new Color(1,.92f,.76f,k);
-                    caption.rectTransform.anchoredPosition = at+Vector2.up*(220+80*t);
+                    if (flare) flare.Advance(Mathf.InverseLerp(.4f,1,t));
+                    caption.rectTransform.anchoredPosition = at+Vector2.up*(218+60*t) +
+                        Vector2.right*(action.player || brace ? 95 : -95);
                     yield return null;
                 }
-                if (slash) Destroy(slash.gameObject);
+                if (flare) Destroy(flare.gameObject);
                 Destroy(caption.gameObject);
                 _tripoPreview.SetAnchoredPosition(a);
                 _tripoPreview.PlayMove(PlayerMove.CombatIdle);

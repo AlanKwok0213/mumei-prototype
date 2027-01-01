@@ -113,6 +113,14 @@ namespace Mumei
 
         internal void EnemyMove(PlayerMove move) => opponent.Play(move);
 
+        internal void Exchange(bool player, string label)
+        {
+            var attacker = player ? motion : opponent;
+            if (label == "舉盾") attacker.Play(PlayerMove.MuayThai);
+            else attacker.Strike(label == "盾反");
+            if (label == "格擋") (player ? opponent : motion).Play(PlayerMove.MuayThai);
+        }
+
         internal void EnemyPose(float shift, float lean)
         {
             enemyRoot.localPosition = enemyHome + Vector3.right*(shift*_units);
@@ -142,6 +150,9 @@ namespace Mumei
             _rt.Release();
             _rt.width = 1920;
             _rt.height = 1080;
+            var quality = _rt.descriptor;
+            quality.msaaSamples = 4;
+            _rt.antiAliasing = SystemInfo.GetRenderTextureSupportedMSAASampleCount(quality);
             _rt.Create();
             _image.enabled = false;
             var surface = new GameObject("LiveStage", typeof(RawImage)).GetComponent<RawImage>();

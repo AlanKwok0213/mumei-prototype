@@ -15,6 +15,22 @@ namespace Mumei
         Transform hips, skull;
         readonly AnimationClip[] clips = new AnimationClip[5];
         AnimationClip swordCut;
+        AnimationClip forms;
+        enum Form { Greatsword, Right, Left, Block, Counter }
+        Form? strike;
+
+        internal void Strike(bool counter)
+        {
+            Play(PlayerMove.Punch);
+            if (!gear[0]) return;
+            if (twoHanded) strike = Form.Greatsword;
+            else if (gear[1])
+            {
+                strike = nextLeft ? Form.Left : Form.Right;
+                nextLeft = !nextLeft;
+            }
+            else if (counter && gear[2]) strike = Form.Counter;
+        }
         Transform features;
         Material featureMaterial;
         (int, int, int, bool, string)? appearance;
@@ -100,6 +116,7 @@ namespace Mumei
 
         public void Play(PlayerMove action)
         {
+            strike = null;
             if (action != PlayerMove.Punch && action != PlayerMove.Jump) rest = action;
             move = action;
             started = Time.unscaledTime;
@@ -182,6 +199,7 @@ namespace Mumei
             rig = Instantiate(Resources.Load<GameObject>("PlayerRig"), transform, false);
             rig.GetComponent<Animation>().enabled = false;
             swordCut = Resources.LoadAll<AnimationClip>("SwordCut")[0];
+            forms = Resources.LoadAll<AnimationClip>("WeaponForms")[0];
             foreach (var clip in Resources.LoadAll<AnimationClip>("PlayerRig"))
                 clips[(int)System.Enum.Parse(typeof(PlayerMove), clip.name)] = clip;
             var source = rig.GetComponentInChildren<SkinnedMeshRenderer>();
@@ -224,10 +242,23 @@ namespace Mumei
                     combatIdle ? .66f + .07f * Mathf.Sin(elapsed * 3f) :
                     run ? 1 + elapsed % 2 : guard ? .5f + elapsed % 3 : elapsed % 3;
                 rig.transform.localPosition = Vector3.zero;
-                clip.SampleAnimation(rig, clip == swordCut ? Mathf.Min(1, elapsed * 2) * clip.length : time);
+                var form = strike;
+                float phase = Mathf.Clamp01(elapsed * 2);
+                if (combatIdle)
+                {
+                    if (twoHanded) form = Form.Greatsword;
+                    else if (gear[1]) form = Form.Right;
+                    else if (gear[2]) form = Form.Block;
+                    phase = gear[2] ? .75f : .08f;
+                }
+                else if (move == PlayerMove.MuayThai && gear[2]) form = Form.Block;
+                // The Tripo take contains five equal two-second segments.
+                if (form.HasValue) forms.SampleAnimation(rig, forms.length * ((int)form.Value + phase) / 5f);
+                else clip.SampleAnimation(rig, clip == swordCut ? phase * clip.length : time);
                 var offset = transform.InverseTransformPoint(hips.position);
                 rig.transform.localPosition -= new Vector3(offset.x, Mathf.Max(0, offset.y - .57f) * .65f, offset.z);
                 transform.localRotation = Quaternion.Euler(0, combatIdle ? -138 : guard || run ? -150 : -90, 0);
+                if (guard) AlignGrip();
                 return;
             }
             float wave = Mathf.Sin(Time.unscaledTime * (run ? 13f : guard ? 5f : 2.5f));

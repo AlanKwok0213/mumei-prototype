@@ -81,7 +81,7 @@ namespace Mumei
         void DrawInventory(Transform parent, bool battle)
         {
             _progress.ArrangeInventory();
-            bool unlocked = !battle || _combat.Phase == CombatPhase.PlayerRoll;
+            bool unlocked = !battle || (!animating && _combat.Phase == CombatPhase.PlayerRoll);
             bool dock = parent == _diceRoot;
             float step = dock ? 40 : battle ? 46 : 60;
             float top = dock ? -185 : 75;

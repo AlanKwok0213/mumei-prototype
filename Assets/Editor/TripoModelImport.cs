@@ -7,14 +7,14 @@ namespace Mumei.EditorTools
     {
         void OnPreprocessModel()
         {
-            if (assetPath == "Assets/Resources/SwordCut.fbx")
+            if (assetPath == "Assets/Resources/SwordCut.fbx" || assetPath == "Assets/Resources/WeaponForms.fbx")
             {
                 var importer = (ModelImporter)assetImporter;
                 importer.animationType = ModelImporterAnimationType.Legacy;
                 var takes = importer.defaultClipAnimations;
                 if (takes.Length == 1)
                 {
-                    takes[0].name = "SwordCut";
+                    takes[0].name = System.IO.Path.GetFileNameWithoutExtension(assetPath);
                     importer.clipAnimations = takes;
                 }
                 return;

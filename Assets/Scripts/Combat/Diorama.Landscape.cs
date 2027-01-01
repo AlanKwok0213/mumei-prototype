@@ -32,7 +32,20 @@ namespace Mumei
             float baseY = z>4 ? -.4f : 0;
             Spire(x,baseY,z,.065f*h,.027f*h,.8f*h,Oak*.64f,7);
             for (int k=0;k<5;k++)
+            {
                 Spire(x,baseY+h*(.21f+k*.14f),z,h*(.245f-k*.033f),.008f,h*.34f,Pine*(.74f+k*.12f),8);
+                var crown = new Vector3(x,baseY+h*(.21f+k*.14f),z);
+                for (int j=0;j<13;j++)
+                {
+                    float angle = j*2.4f + k*.61f + x;
+                    var ray = new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
+                    var side = Vector3.Cross(Vector3.up,ray)*h*.043f;
+                    var tip = crown + ray*h*(.285f-k*.034f+.026f*Mathf.Sin(j*31+x));
+                    var basePoint = crown + ray*h*(.17f-k*.028f);
+                    Quad(tip-Vector3.up*h*.04f,basePoint-side,crown+Vector3.up*h*.19f,
+                        basePoint+side,Pine*(.85f+.1f*k+.16f*Mathf.Cos(angle)));
+                }
+            }
         }
 
         void Tower(float x,float z,float h)
@@ -95,6 +108,13 @@ namespace Mumei
         void Brazier(float x,float z)
         {
             fire=new Vector3(x,.29f,z);
+            for (int j=0;j<26;j++)
+            {
+                var centre = new Vector3(x+.13f*Mathf.Sin(j*2.4f),.18f,z+.08f*Mathf.Cos(j*2.4f));
+                var width = Vector3.right*(.003f+.001f*(j%4));
+                var height = Vector3.up*.012f;
+                Quad(centre-width,centre+height,centre+width,centre-height,new Color(j/26f,1,0,.04f));
+            }
             for (int i=0;i<12;i++)
             {
                 float a=i*Mathf.PI/6;
@@ -111,6 +131,12 @@ namespace Mumei
             {
                 Box(x+side*.36f,.49f,z,1.28f,.046f,1.44f,cloth,-side*54);
                 Box(x+side*.36f,.49f,z-.75f,1.34f,.046f,.05f,Oak,-side*54);
+                Box(x+side*.36f,.49f,z-.78f,1.32f,.012f,.01f,Brass,-side*54);
+                Box(x+side*.51f,.5f,z-.83f,1.43f,.009f,.009f,Linen,-side*44);
+                Box(x+side*1.02f,.06f,z-.83f,.034f,.18f,.032f,Oak,side*14);
+                for (int stitch=0;stitch<8;stitch++)
+                    Box(x+side*(.12f+stitch*.068f),.82f-stitch*.092f,z-.79f,.045f,.015f,.015f,
+                        Brass,side*36);
                 Quad(new(x,.98f,z-.71f),new(x+side*.7f,0,z-.71f),
                     new(x+side*.28f,0,z-.71f),new(x,.88f,z-.71f),cloth*.88f);
             }
@@ -253,7 +279,7 @@ namespace Mumei
                     Tent(-.22f,1.74f,Linen);
                     Tent(1.65f,2.01f,Wine);
                     Standard(.69f,1.11f,Wine);
-                    Brazier(.53f,-.06f);
+                    Brazier(.53f,.72f);
                     Crate(-.58f,0,.43f,.32f);
                     break;
                 case StageKind.Treasure:
