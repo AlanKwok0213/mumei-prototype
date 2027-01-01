@@ -18,8 +18,6 @@ Shader "Mumei/InkFantasy"
         {
             Cull Off
             ZWrite Off
-            Blend One OneMinusSrcAlpha
-            Stencil { Ref 1 Comp NotEqual Pass Replace }
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -30,15 +28,15 @@ Shader "Mumei/InkFantasy"
             {
                 float3 p = UnityObjectToViewPos(v.vertex);
                 float height = max(0,p.y+.5);
-                float2 cast = lerp(float2(.32,.06),_StageSun.xy,_StageSun.w);
-                p.xy = float2(p.x,-.5+.14*(p.z+3))-cast*height;
-                p.z = lerp(-4,-3-4*(p.y+.5)+.015,_StageSun.w);
+                p.xy = float2(p.x-.32*height,-.5+.14*(p.z+3)-.06*height);
+                p.z = -4;
                 return mul(UNITY_MATRIX_P,float4(p,1));
             }
             fixed4 frag() : SV_Target
             {
                 clip(_GroundShadow-.5);
-                return lerp(fixed4(.016,.01,.025,.38),fixed4(.015,.009,.020,.42),_StageSun.w);
+                clip(.5-_StageSun.w);
+                return fixed4(.016,.01,.025,.38);
             }
             ENDCG
         }
@@ -65,10 +63,12 @@ Shader "Mumei/InkFantasy"
         {
             Tags { "LightMode"="ForwardBase" }
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _MainTex;
+            #include "StageLight.cginc"
             float4 _SkinTint;
             float _Face, _Finish;
             float4 _StageSun;
@@ -79,6 +79,7 @@ Shader "Mumei/InkFantasy"
                 float4 pos : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float3 normal : TEXCOORD1;
+                float3 world : TEXCOORD2;
             };
             Varyings vert(appdata_base v)
             {
@@ -86,6 +87,7 @@ Shader "Mumei/InkFantasy"
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = TRANSFORM_TEX(v.texcoord, _MainTex);
                 o.normal = mul((float3x3)UNITY_MATRIX_V, UnityObjectToWorldNormal(v.normal));
+                o.world = mul(unity_ObjectToWorld,v.vertex).xyz;
                 return o;
             }
             fixed4 frag(Varyings i) : SV_Target
@@ -135,6 +137,12 @@ Shader "Mumei/InkFantasy"
                     float3 ambient = lerp(float3(.71,.65,.60),float3(.96,.84,.68),lit);
                     color = lerp(color,value.xxx,.12)*ambient + float3(.045,.034,.03);
                     color += float3(.36,.235,.095)*(beam+.45*rim)*_StageSun.z;
+                    float3 worldNormal = mul((float3x3)UNITY_MATRIX_I_V,n);
+                    float direct = sunlight(i.world)*saturate(dot(worldNormal,_StageDirection));
+                    color = color*float3(.76,.79,.9)+float3(.58,.39,.19)*direct;
+                    color *= lerp(float3(1,1,1),float3(.69,.73,.93),_StageDusk);
+                    float3 fire = _StageFire-i.world;
+                    color += float3(1,.49,.16)*exp(-2.2*length(fire))*saturate(dot(worldNormal,normalize(fire)));
                 }
                 #ifndef UNITY_COLORSPACE_GAMMA
                 color = GammaToLinearSpace(saturate(color));

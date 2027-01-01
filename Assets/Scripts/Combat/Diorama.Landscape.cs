@@ -1,0 +1,326 @@
+using UnityEngine;
+
+namespace Mumei
+{
+    sealed partial class Diorama
+    {
+        static readonly Color Pine = new(.16f,.36f,.29f);
+        static readonly Color Wine = new(.59f,.105f,.105f);
+        static readonly Color Linen = new(.9f,.74f,.49f);
+        static readonly Color Slate = new(.19f,.28f,.37f);
+        Vector3 fire = new(0,-100,0);
+
+        void Spire(float x,float y,float z,float bottom,float top,float height,Color tint,int count=9)
+        {
+            var p=new Vector3(x,y,z);
+            var q=p+Vector3.up*height;
+            Vector3 Radial(int i)
+            {
+                float a=i*Mathf.PI*2/count;
+                return new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+            }
+            for (int i=0;i<count;i++)
+            {
+                Vector3 a=Radial(i), b=Radial(i+1);
+                Quad(p+a*bottom,q+a*top,q+b*top,p+b*bottom,tint*Range(.88f,1.07f));
+                Quad(q,q+b*top,q+a*top,q,tint);
+            }
+        }
+
+        void Tree(float x,float z,float h)
+        {
+            float baseY = z>4 ? -.4f : 0;
+            Spire(x,baseY,z,.065f*h,.027f*h,.8f*h,Oak*.64f,7);
+            for (int k=0;k<5;k++)
+                Spire(x,baseY+h*(.21f+k*.14f),z,h*(.245f-k*.033f),.008f,h*.34f,Pine*(.74f+k*.12f),8);
+        }
+
+        void Tower(float x,float z,float h)
+        {
+            Spire(x,-.4f,z,.44f,.39f,h+.4f,Rock,12);
+            for(int i=0;i<4;i++)
+                Spire(x,h*(i+1)/4-.08f,z,.445f,.45f,.08f,Ash,12);
+            for(int i=0;i<10;i++)
+            {
+                float a=i*Mathf.PI*.2f;
+                Box(x+.39f*Mathf.Sin(a),h+.08f,z+.39f*Mathf.Cos(a),.15f,.16f,.11f,Rock,0,i*36);
+                Box(x+.4f*Mathf.Sin(a),h-.32f,z+.4f*Mathf.Cos(a),.048f,.21f,.024f,Iron,0,i*36);
+            }
+        }
+
+        void Street(float x,float z,Color cloth)
+        {
+            Box(x,.94f,z,1.65f,1.88f,1.22f,Linen*.83f);
+            for (int i=-2;i<=2;i++)
+                Box(x+i*.39f,.96f,z-.627f,.065f,1.92f,.08f,Oak*.63f);
+            foreach (float y in new[] {.13f,.92f,1.83f}) Box(x,y,z-.64f,1.68f,.085f,.1f,Oak*.74f);
+            foreach (int side in new[]{-1,1})
+            {
+                Box(x+.42f*side,2.12f,z,1.14f,.12f,1.55f,cloth*.7f,-side*36);
+                Box(x+.4f*side,1.38f,z-.668f,.39f,.5f,.05f,Slate);
+                for (int k=-1;k<=1;k++)
+                    Box(x+.4f*side+k*.15f,1.38f,z-.705f,.024f,.5f,.04f,Oak);
+                Box(x+.4f*side,1.38f,z-.705f,.39f,.027f,.04f,Oak);
+                Box(x+.72f*side,.58f,z-1.28f,.055f,1.16f,.055f,Oak);
+            }
+            for (int j=0;j<9;j++)
+            {
+                float a=x+(j-4)*.18f;
+                var dye=j%2==0 ? cloth : Linen;
+                Quad(new(a-.09f,1.39f,z-.67f),new(a+.09f,1.39f,z-.67f),
+                    new(a+.09f,1.15f,z-1.34f),new(a-.09f,1.15f,z-1.34f),dye);
+                Box(a,1.08f,z-1.34f,.178f,.14f,.025f,dye);
+                Box(a,.18f,z-1.21f,.174f,.36f,.37f,Oak*Range(.8f,1.2f));
+                for (int k=0;k<3;k++)
+                    Spire(a+Range(-.05f,.05f),.37f,z-1.32f+.089f*k,.063f,.033f,.085f,
+                        j<3 ? Wine : j<6 ? Brass : Pine*1.6f,7);
+            }
+            Box(x,.366f,z-1.21f,1.68f,.055f,.44f,Oak*1.42f);
+        }
+
+        void Standard(float x,float z,Color cloth)
+        {
+            Spire(x,0,z,.028f,.018f,1.59f,Oak);
+            Spire(x,1.59f,z,.059f,.005f,.16f,Brass);
+            Box(x,1.46f,z,.55f,.035f,.034f,Brass);
+            for(int i=-5;i<=5;i++)
+            {
+                float h=.65f+.036f*Mathf.Abs(i);
+                float fold=z-.055f+.038f*Mathf.Sin(i*1.22f);
+                Box(x+.04f*i,1.45f-h*.5f,fold,.041f,h,.047f,Mathf.Abs(i)==5 ? Brass : cloth);
+                Box(x+.04f*i,1.1f,fold-.027f,.041f,.04f*(6-Mathf.Abs(i)),.012f,Brass);
+            }
+        }
+
+        void Brazier(float x,float z)
+        {
+            fire=new Vector3(x,.29f,z);
+            for (int i=0;i<12;i++)
+            {
+                float a=i*Mathf.PI/6;
+                Spire(x+.235f*Mathf.Cos(a),0,z+.235f*Mathf.Sin(a),.075f,.059f,Range(.065f,.125f),Rock,6);
+                Box(x,.067f,z,.31f,.049f,.045f,Oak*.6f,i%2*18,i*30);
+                Spire(x+Range(-.09f,.09f),.08f,z+Range(-.08f,.08f),.071f,.004f,Range(.11f,.36f),
+                    new Color(1,.49f,.05f,0),6);
+            }
+        }
+
+        void Tent(float x,float z,Color cloth)
+        {
+            foreach (int side in new[]{-1,1})
+            {
+                Box(x+side*.36f,.49f,z,1.28f,.046f,1.44f,cloth,-side*54);
+                Box(x+side*.36f,.49f,z-.75f,1.34f,.046f,.05f,Oak,-side*54);
+                Quad(new(x,.98f,z-.71f),new(x+side*.7f,0,z-.71f),
+                    new(x+side*.28f,0,z-.71f),new(x,.88f,z-.71f),cloth*.88f);
+            }
+            Box(x,1,z,.06f,.07f,1.64f,Oak);
+            Box(x,.38f,z+.66f,.46f,.76f,.05f,Iron);
+        }
+
+        void Coffer(float x,float z)
+        {
+            Box(x,.16f,z,.62f,.32f,.39f,Oak);
+            Box(x,.33f,z,.66f,.055f,.43f,Brass);
+            Box(x,.49f,z+.19f,.62f,.32f,.06f,Oak);
+            for (int side=-1;side<=1;side+=2)
+            {
+                Box(x+side*.25f,.16f,z,.054f,.33f,.414f,Brass);
+                Box(x+side*.25f,.49f,z+.19f,.054f,.34f,.086f,Brass);
+            }
+            Box(x,.27f,z-.215f,.092f,.11f,.025f,Brass);
+            Box(x,.27f,z-.231f,.024f,.05f,.01f,Iron);
+            for (int i=0;i<55;i++)
+                Spire(x+Range(-.26f,.26f),Range(.35f,.39f),z+Range(-.16f,.14f),.036f,.036f,.015f,Brass*1.25f,8);
+        }
+
+        void Citadel(StageKind kind)
+        {
+            bool throne=kind==StageKind.Throne;
+            for (int i=-3;i<=4;i++)
+            {
+                float x=.68f+i*1.52f;
+                Arch(x,1.12f,2.35f,.66f,.14f,.38f,Rock);
+                for(int j=0;j<7;j++)
+                    Box(x-.76f,.08f+j*.16f,2.53f,.21f,.156f,.37f,Rock*Range(.81f,1.08f));
+                Box(x-.76f,1.105f,2.53f,.35f,.095f,.47f,Rock);
+                if (throne || kind==StageKind.Sewer || kind==StageKind.Arena)
+                    Box(x,1.45f,2.96f,1.53f,3,.16f,Ash*.57f);
+                if (i%2==0) Standard(x-.76f,1.94f,throne ? Wine : Slate);
+            }
+            if (throne)
+            {
+                for(int j=0;j<4;j++) Box(.68f,j*.065f,1.72f,1.45f-j*.16f,.08f,1.42f-j*.18f,Ash);
+                Box(.68f,.73f,1.96f,.61f,.99f,.15f,Wine);
+                Box(.68f,.39f,1.74f,.62f,.3f,.45f,Oak);
+                for(int j=-3;j<=3;j++)
+                    Spire(.68f+.095f*j,.98f,1.96f,.064f,.006f,.65f-.11f*Mathf.Abs(j),Brass);
+                Box(.68f,.008f,-.65f,.72f,.01f,3.32f,Wine);
+                foreach(int side in new[]{-1,1}) Box(.68f+side*.34f,.016f,-.65f,.02f,.008f,3.32f,Brass);
+            }
+            if (kind==StageKind.Court || throne) Brazier(.71f,.67f);
+            if (kind==StageKind.Ramparts)
+            {
+                Box(.7f,.17f,1.04f,6,.34f,.29f,Ash);
+                for (int k=-5;k<=9;k++)
+                    Box(.43f*k,.47f,1.04f,.24f,.27f,.29f,Rock);
+                Standard(-.72f,.8f,Wine);
+                Standard(2.18f,.8f,Wine);
+            }
+            if (kind==StageKind.Sewer)
+            {
+                for(int k=-2;k<=3;k++)
+                {
+                    float x=.73f+k*1.57f;
+                    Arch(x,.08f,1.36f,.49f,.16f,.37f,Rock);
+                    for(int j=-4;j<=4;j++)
+                        Box(x+j*.099f,.26f,1.49f,.035f,.52f,.05f,Iron);
+                }
+                Box(.68f,.015f,1.63f,7,.025f,2.1f,Pine);
+            }
+            if (kind==StageKind.Arena)
+            {
+                for(int j=0;j<5;j++)
+                    Box(.68f,.084f+j*.17f,1.15f+j*.27f,7,.17f,.3f,j%2==0 ? Ash : Rock);
+                for (int i=-1;i<=1;i++) Standard(.7f+i*1.42f,.88f,Wine);
+            }
+            if (kind==StageKind.Chapel)
+            {
+                Box(.71f,.20f,1.1f,.62f,.4f,.35f,Ash);
+                Box(.71f,.43f,1.1f,.78f,.068f,.45f,Rock);
+                for(int i=-2;i<=2;i++)
+                {
+                    float x=.71f+i*.12f;
+                    Spire(x,.46f,1.1f,.022f,.022f,.18f,Linen);
+                    Spire(x,.64f,1.1f,.025f,.001f,.078f,new Color(1,.68f,.14f,0));
+                }
+            }
+        }
+
+        void Landscape(StageKind kind)
+        {
+            bool dock=kind==StageKind.Dock || kind==StageKind.Ferry || kind==StageKind.Bridge;
+            bool stone=kind==StageKind.Market || kind==StageKind.Street || kind==StageKind.Keep ||
+                kind==StageKind.Throne || kind==StageKind.Ramparts || kind==StageKind.Arena ||
+                kind==StageKind.Court || kind==StageKind.Sewer;
+            float shore = dock ? .96f : 3.5f;
+            Box(0,-.19f,shore-3.5f,14,.32f,7,dock ? Oak*.5f : stone ? Ash : new Color(.43f,.35f,.21f));
+            if (dock || stone)
+            {
+                for(int j=-10;j<(dock ? 5 : 15);j++)
+                for(int i=-5;i<9;i++)
+                    Box(i*.56f+(j%2)*.28f,-.04f,j*.229f,.555f,.079f,.224f,
+                        (dock ? Oak : Rock)*Range(.76f,1.22f));
+            }
+            else
+            {
+                Box(.7f,-.048f,0,12,.09f,7,kind==StageKind.Marsh ? Pine*.79f : new Color(.54f,.435f,.28f));
+                for(int i=0;i<560;i++)
+                {
+                    float x=Range(-3,5),z=Range(-2,3.35f);
+                    float size=Range(.014f,.072f);
+                    if (z>.67f || z<-.69f)
+                    {
+                        for (int blade=-2;blade<=2;blade++)
+                        {
+                            var p = new Vector3(x+blade*.009f,0,z+Range(-.018f,.018f));
+                            var tip = p+new Vector3(blade*.018f,size*Range(.8f,2.1f),.014f);
+                            Quad(p-Vector3.right*.008f,tip,tip,p+Vector3.right*.008f,
+                                Color.Lerp(Pine,Linen,Range(.08f,.52f)));
+                        }
+                    }
+                    else Spire(x,-.004f,z,size,.64f*size,size*.22f,Rock*Range(.78f,1.3f),5);
+                }
+            }
+            Box(0,-.49f,7,40,.08f,20,new Color(.19f,.46f,.57f));
+            for (int i=-10;i<=12;i++)
+            {
+                float h=Range(1.7f,4.5f);
+                Spire(i*1.17f,-.6f,Range(8,13),2.13f,.13f,h,Slate,7);
+            }
+            if (kind!=StageKind.Canyon)
+                for(int i=-9;i<14;i++) Tree(i*.63f,Range(4.5f,7.4f),Range(1.13f,2.65f));
+            switch(kind)
+            {
+                case StageKind.Market:
+                case StageKind.Street:
+                    for(int i=-1;i<4;i++) Street(-.37f+i*1.83f,2.32f+Mathf.Abs(i)*.23f,i%2==0 ? Wine : Slate);
+                    Crate(-.65f,0,.43f,.36f);
+                    Crate(2.29f,0,.71f,.51f);
+                    break;
+                case StageKind.Camp:
+                case StageKind.WarCamp:
+                    Tent(-.22f,1.74f,Linen);
+                    Tent(1.65f,2.01f,Wine);
+                    Standard(.69f,1.11f,Wine);
+                    Brazier(.53f,-.06f);
+                    Crate(-.58f,0,.43f,.32f);
+                    break;
+                case StageKind.Treasure:
+                    Coffer(.58f,-.04f);
+                    Crate(-.48f,0,.89f,.43f);
+                    Arch(.43f,.87f,1.59f,.64f,.14f,.41f,Rock);
+                    foreach (float x in new[]{-.28f,1.14f}) Box(x,.44f,1.8f,.22f,.88f,.39f,Rock);
+                    break;
+                case StageKind.Dock:
+                case StageKind.Ferry:
+                case StageKind.Bridge:
+                    for(int i=-4;i<8;i++)
+                    {
+                        Spire(i*.69f,0,.83f,.057f,.057f,.49f,Oak);
+                        Box(i*.69f,.34f,.83f,.71f,.056f,.055f,Oak*1.15f);
+                    }
+                    Tower(1.22f,5,2.51f);
+                    if (kind==StageKind.Bridge)
+                    {
+                        Tower(-.85f,4.8f,2.3f);
+                        for(int k=-2;k<4;k++) Arch(.72f+k*1.71f,-.11f,2.62f,.73f,.16f,.46f,Rock);
+                    }
+                    else if (kind==StageKind.Dock)
+                    {
+                        for(int i=0;i<4;i++)
+                            Crate(.55f+i*.36f,0,1.01f,.35f);
+                        Crate(.78f,.35f,1.01f,.32f);
+                        for (int i=0;i<3;i++)
+                        {
+                            float x=-.68f+i*.34f;
+                            Spire(x,0,.49f,.16f,.16f,.39f,Oak,12);
+                            foreach(float y in new[]{.05f,.28f}) Spire(x,y,.49f,.166f,.166f,.038f,Iron,12);
+                        }
+                    }
+                    else
+                    {
+                        Box(.3f,1.05f,3.1f,.06f,2.18f,.06f,Oak);
+                        Quad(new(.35f,.35f,3.1f),new(1.5f,.35f,3.1f),new(.35f,2.03f,3.1f),new(.35f,2.03f,3.1f),Linen);
+                        Crate(-.62f,0,.48f,.41f);
+                    }
+                    break;
+                case StageKind.Plains:
+                    for(int i=-3;i<=5;i++) Tree(i*.84f,Range(1.68f,3),Range(1.29f,2.53f));
+                    Box(.63f,.21f,1.03f,4,.07f,.06f,Oak);
+                    for(int i=-2;i<=4;i++) Box(i*.67f,.19f,1,.064f,.38f,.064f,Oak);
+                    break;
+                case StageKind.Marsh:
+                    Box(.7f,.012f,1.98f,9,.02f,3,Slate);
+                    for(int i=-6;i<=9;i++)
+                    {
+                        float x=i*.37f, z=Range(.59f,2.1f);
+                        Spire(x,0,z,.125f,.036f,Range(.24f,1.6f),Oak*.73f,6);
+                        for(int j=0;j<6;j++)
+                            Spire(x+Range(-.13f,.13f),0,z-.12f,.034f,.002f,Range(.13f,.37f),Pine*1.25f,4);
+                    }
+                    break;
+                case StageKind.Canyon:
+                    for(int i=-3;i<6;i++)
+                        Spire(i*.86f,0,Range(1.85f,3.4f),.59f,.39f,Range(.88f,2.65f),Oak*1.34f,7);
+                    break;
+                default:
+                    Citadel(kind);
+                    if(kind==StageKind.Keep || kind==StageKind.Ramparts) Tower(.8f,4.34f,2.83f);
+                    if(kind==StageKind.Ruins || kind==StageKind.Chapel)
+                        for(int i=0;i<21;i++) Box(Range(.46f,2.27f),.07f,Range(.82f,1.64f),.27f,.15f,.21f,Rock,Range(-37,37));
+                    break;
+            }
+        }
+    }
+}

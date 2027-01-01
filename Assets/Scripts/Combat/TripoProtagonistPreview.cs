@@ -68,96 +68,50 @@ namespace Mumei
         };
 
         PlayerMotion motion;
-        Mesh _scenery;
-        Material _masonry;
         Vector2 _home;
         float _units;
         Vector4 _sun;
+        Diorama _diorama;
 
-        public void SetStage(Graphic painting, bool prison = false, bool terrace = false)
+#if UNITY_EDITOR
+        public void CaptureView(float yaw)
+        {
+            _diorama.SetView(yaw);
+            RenderBody();
+        }
+#endif
+
+        internal void SetStage(Graphic backdrop, StageKind kind)
         {
             // Keep the small UI anchor for combat motion, but draw scenery and rig
             // through one off-centre camera, behind all interactive canvas layers.
             _home = Root.anchoredPosition;
             _units = 1.26f / Root.sizeDelta.y;
-            _sun = prison ? new Vector4(.39f,.105f,.94f,1) : new Vector4(.54f,.09f,.56f,1);
+            _sun = kind == StageKind.Cell ? new Vector4(.39f,0,.94f,1) : new Vector4(.54f,0,.56f,1);
             var centre = _home + Vector2.up * Root.sizeDelta.y * .5f;
             _rt.Release();
             _rt.width = 1920;
             _rt.height = 1080;
             _rt.Create();
-            _cam.farClipPlane = 12;
-            _cam.projectionMatrix = Matrix4x4.Ortho((-640-centre.x)*_units,(640-centre.x)*_units,
-                (-360-centre.y)*_units,(360-centre.y)*_units,.1f,12);
             _image.enabled = false;
-            var room = new GameObject("Stage geometry", typeof(MeshFilter), typeof(MeshRenderer));
-            room.layer = PreviewLayer;
-            room.transform.SetParent(_stage.transform,false);
-            float foot = 180 - (centre.y - .5f/_units)*.5f;
-            float horizon = prison ? 214 : foot-(terrace ? 23 : 48);
-            float rear = 320+4*(360-horizon);
-            float scale = 2*_units;
-            room.transform.localScale = Vector3.one*scale;
-            room.transform.localPosition = new Vector3(-centre.x*_units,-.5f,3-(320+4*(360-foot))*scale);
-            var vertices = new System.Collections.Generic.List<Vector3>();
-            var indices = new System.Collections.Generic.List<int>();
-            Vector3 Point(float x, float y, float z) => new Vector3(x-320,440-y-z*.25f,z);
-            void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
-            {
-                int i = vertices.Count;
-                vertices.AddRange(new[] {a,b,c,d});
-                indices.AddRange(new[] {i,i+1,i+2,i,i+2,i+3});
-            }
-            Quad(Point(0,horizon,rear),Point(640,horizon,rear),Point(640,360,320),Point(0,360,320));
-            Quad(Point(84,0,rear),Point(450,0,rear),Point(450,horizon,rear),Point(84,horizon,rear));
-            foreach (int side in new[] {0,640})
-            {
-                int back = side == 0 ? 84 : 450;
-                float edge = horizon + (side == 0 ? 18 : 36);
-                float depth = rear-4*(edge-horizon);
-                Quad(Point(side,0,depth),Point(back,0,rear),Point(back,horizon,rear),Point(side,edge,depth));
-            }
-            // Raised stone plinths indoors; timber bollards and rails outdoors.
-            int propStart = vertices.Count;
-            void Block(float x, float y, float width, float height, float z, float depth)
-            {
-                var a = new Vector3(x-320,y,z);
-                var b = a+Vector3.right*width;
-                var up = Vector3.up*height;
-                var back = Vector3.forward*depth;
-                Quad(a,b,b+up,a+up);
-                Quad(a,a+up,a+up+back,a+back);
-                Quad(b,b+up,b+up+back,b+back);
-                Quad(a+up,b+up,b+up+back,a+up+back);
-            }
-            foreach (int x in prison ? new[] {88,426} : new[] {36,90,546,600})
-            {
-                Block(x,0,prison?19:10,prison?220:53,rear-40,18);
-                Block(x-3,0,prison?25:16,12,rear-44,25);
-                Block(x-2,prison?24:49,prison?23:14,6,rear-42,22);
-            }
-            if (!prison)
-                foreach (int x in new[] {0,535}) Block(x,32,105,7,rear-32,7);
-            _scenery = new Mesh { name = "Projected stage" };
-            _scenery.SetVertices(vertices);
-            var flags = new Vector2[vertices.Count];
-            for (int i = propStart; i < flags.Length; i++) flags[i] = Vector2.right;
-            _scenery.uv = flags;
-            _scenery.SetTriangles(indices,0);
-            room.GetComponent<MeshFilter>().sharedMesh = _scenery;
-            _masonry = new Material(Resources.Load<Shader>("Models/PrisonDawn"));
-            _masonry.mainTexture = painting.mainTexture;
-            _masonry.SetFloat("_Rear",rear);
-            _masonry.SetFloat("_Indoor",prison ? 1 : 0);
-            _masonry.SetFloat("_Terrace",terrace ? 1 : 0);
-            room.GetComponent<MeshRenderer>().sharedMaterial = _masonry;
             var surface = new GameObject("LiveStage", typeof(RawImage)).GetComponent<RawImage>();
-            surface.transform.SetParent(painting.transform, false);
+            surface.transform.SetParent(backdrop.transform, false);
             surface.transform.SetAsFirstSibling();
-            surface.rectTransform.sizeDelta = painting.rectTransform.sizeDelta;
+            surface.rectTransform.sizeDelta = backdrop.rectTransform.sizeDelta;
             surface.raycastTarget = false;
             surface.texture = _rt;
+            _diorama = new Diorama(_stage.transform,_cam,centre,_units,kind);
             RenderBody();
+        }
+
+        internal static void CreateVista(Graphic backdrop, StageKind kind)
+        {
+            var go = new GameObject("Vista",typeof(RectTransform));
+            go.transform.SetParent(backdrop.transform,false);
+            var preview = go.AddComponent<TripoProtagonistPreview>();
+            preview.Build(new Vector2(-265,-180),1,true);
+            preview.Root.sizeDelta = new Vector2(288,360);
+            preview.SetStage(backdrop,kind);
         }
         public static TripoProtagonistPreview CreateBodyPreview(Transform parent, PlayerProgress player, Vector2 spot, float height)
         {
@@ -211,14 +165,21 @@ namespace Mumei
         void RenderBody()
         {
             _stage.SetActive(true);
-            motion.Sample();
-            if (_scenery)
-                _model.transform.localPosition = new Vector3(0,-.5f,3)+(Vector3)((Root.anchoredPosition-_home)*_units);
+            if (_diorama != null && _model)
+                _model.transform.localPosition = new Vector3(0,-.5f,3);
+            if (motion) motion.Sample();
+            if (_diorama != null && _model)
+                _model.transform.localPosition += (Vector3)((Root.anchoredPosition-_home)*_units);
             Shader.SetGlobalVector("_StageSun", _sun);
-            try { _cam.Render(); }
+            try
+            {
+                _diorama?.RenderShadows();
+                _cam.Render();
+            }
             finally
             {
                 Shader.SetGlobalVector("_StageSun", Vector4.zero);
+                if (_diorama != null) Shader.SetGlobalTexture("_StageDepth",null);
                 _stage.SetActive(false);
             }
         }
@@ -251,7 +212,8 @@ namespace Mumei
                 _rt.height = 960;
                 _rt.Create();
                 _stage.transform.position = new Vector3(0, -400, 0);
-                _cam = _stage.AddComponent<Camera>();
+                _cam = new GameObject("Stage eye",typeof(Camera)).GetComponent<Camera>();
+                _cam.transform.SetParent(_stage.transform,false);
                 _cam.enabled = false;
                 _cam.orthographic = true;
                 _cam.orthographicSize = .63f;
@@ -805,6 +767,7 @@ namespace Mumei
 
         void LateUpdate()
         {
+            if (_diorama != null && !motion) return;
             if (motion)
             {
                 RenderBody();
@@ -890,8 +853,7 @@ namespace Mumei
 
         void OnDestroy()
         {
-            if (_scenery) Destroy(_scenery);
-            if (_masonry) Destroy(_masonry);
+            _diorama?.Dispose();
             if (_cam != null) _cam.targetTexture = null;
             if (_rt != null)
             {

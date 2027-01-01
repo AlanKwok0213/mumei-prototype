@@ -121,11 +121,31 @@ namespace Mumei.EditorTools
             m.Invoke(o, args);
         }
 
+        static void CaptureGeometry(string name)
+        {
+            var surface = GameObject.Find("LiveStage").GetComponent<RawImage>();
+            var source = (RenderTexture)surface.texture;
+            var previous = RenderTexture.active;
+            var pixels = new Texture2D(source.width,source.height,TextureFormat.RGB24,false);
+            try
+            {
+                RenderTexture.active = source;
+                pixels.ReadPixels(new Rect(0,0,source.width,source.height),0,0);
+                pixels.Apply();
+                File.WriteAllBytes(Path.Combine(OutDir,name+".png"),pixels.EncodeToPNG());
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                Object.Destroy(pixels);
+            }
+        }
+
         static void Shot(string name)
         {
             if (GameObject.Find("CreateBg") is GameObject backdrop)
             {
-                if (backdrop.GetComponent<RawImage>().texture?.name != "PrisonCellDawn")
+                if (backdrop.GetComponent<RawImage>().texture != null)
                     throw new System.Exception("Unexpected creation background: " + name);
                 var surface = backdrop.transform.Find("LiveStage")?.GetComponent<RawImage>();
                 if (!surface || !surface.isActiveAndEnabled || surface.raycastTarget ||
@@ -196,6 +216,12 @@ namespace Mumei.EditorTools
             var nameField = GameObject.Find("NameBox").GetComponent<InputField>();
             if (nameField.text != "無銘") throw new System.Exception("Wrong default character name");
             Shot("02_name");
+            CaptureGeometry("CellFront");
+            var stageRig = GameObject.Find("PrisonerPreviewRig").GetComponent<TripoProtagonistPreview>();
+            stageRig.CaptureView(-24);
+            Shot("02_side");
+            CaptureGeometry("CellSide");
+            stageRig.CaptureView(0);
             if (!Resources.FindObjectsOfTypeAll<GameObject>()
                 .Any(go => go.name == "Characters/AnimeA" && go.scene.IsValid()))
                 throw new System.Exception("Default build must use first-set AnimeA");
@@ -490,6 +516,18 @@ namespace Mumei.EditorTools
             g.TestOpenBattleBagEquipped();
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
             Shot("17_battle_bag");
+
+            foreach (var key in new[] {"stage_01_ashwood_ferry","stage_08_plains_road","stage_06_ruined_chapel",
+                "stage_10_swamp_marsh","stage_15_war_camp","stage_02_coldbell_keep","stage_07_harbor_dock",
+                "stage_04_city_street","stage_05_sewer","stage_11_castle_ramparts","stage_03_molten_court",
+                "stage_09_desert_canyon","stage_14_cliff_bridge","stage_13_colosseum","stage_12_throne_hall"})
+            {
+                bool boss = key.EndsWith("war_camp") || key.EndsWith("castle_ramparts") || key.EndsWith("throne_hall");
+                g.TestShowStage(key,false,boss,boss ? "boss" : "bandit");
+                yield return null;
+                yield return new WaitForSecondsRealtime(.35f);
+                Shot("17_" + key);
+            }
 
             Call(g, "GameOver");
             yield return null; yield return new WaitForSecondsRealtime(0.7f);

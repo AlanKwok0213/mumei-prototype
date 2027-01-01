@@ -472,7 +472,7 @@ namespace Mumei
         void Panel(string heading)
         {
             ClearTemp(_mapRoot);
-            PaintedBackdrop("PanelBg");
+            TripoProtagonistPreview.CreateVista(StageSurface("PanelBg",.26f),StageKind.Keep);
             var panel = CreateImage(_mapRoot, "Panel", Vector2.zero, new Vector2(940, 610));
             OrnatePanel(panel, "parchment");
             var headingText = CreateText(_mapRoot, "Heading", 30, TextAnchor.MiddleCenter, new Vector2(0, 245), new Vector2(900, 60), heading);
@@ -1204,7 +1204,14 @@ namespace Mumei
 
         void NodeResult(MapNode n,string heading,string detail,string icon)
         {
+            ClearTemp(_mapRoot);
+            SetDefaultHudVisible(false);
+            var scene = StageSurface("NodeScene");
+            TripoProtagonistPreview.CreateBodyPreview(scene.transform,_progress,new Vector2(-406,-193),398)
+                .SetStage(scene,n.Type == NodeType.Rest ? StageKind.Camp : StageKind.Treasure);
             var panel = Dialog("NodeResult",heading,new Vector2(620,390));
+            ((RectTransform)panel).anchoredPosition = new Vector2(265,0);
+            panel.parent.GetComponent<Image>().color = new Color(.01f,.025f,.06f,.12f);
             var badge = CreateImage(panel,"Badge",new Vector2(0,56),Vector2.one*80);
             badge.sprite = LoadSprite(icon);
             badge.preserveAspect = true;
@@ -1221,9 +1228,9 @@ namespace Mumei
             ClearTemp(_mapRoot);
             SetDefaultHudVisible(false);
             _phase = GamePhase.Map;
-            var stage = PaintedBackdrop("MerchantRoad", town: true, veilOpacity: 0);
+            var stage = StageSurface("MerchantRoad");
             StatusImage(stage.transform,"Shadow",new Vector2(265,-139),new Vector2(210,38),"ui_contact_shadow",new Color(0,0,0,.85f));
-            TripoProtagonistPreview.CreateBodyPreview(stage.transform, _progress, new Vector2(-265,-174), 340).SetStage(stage,terrace: true);
+            TripoProtagonistPreview.CreateBodyPreview(stage.transform, _progress, new Vector2(-265,-174), 340).SetStage(stage,StageKind.Market);
             var merchant = HumanoidPaperDollRig.Create(stage.transform,"Merchant",new Vector2(265,-153),1f);
             merchant.ApplyLoadout(new PaperDollLoadout {
                 SkinTint = new Color(.79f,.59f,.44f), Hair = 2, Beard = 2,
@@ -1408,20 +1415,22 @@ namespace Mumei
             "stage_13_colosseum", "stage_12_throne_hall"
         };
 
-        Sprite LoadBattleStageSprite(bool elite, bool boss)
+        static readonly StageKind[] BattleStages =
         {
+            StageKind.Ferry, StageKind.Plains, StageKind.Chapel, StageKind.Marsh, StageKind.WarCamp,
+            StageKind.Keep, StageKind.Dock, StageKind.Street, StageKind.Sewer, StageKind.Ramparts,
+            StageKind.Court, StageKind.Canyon, StageKind.Bridge, StageKind.Arena, StageKind.Throne
+        };
+
+        StageKind BattleStage(bool elite, bool boss, string key)
+        {
+            int requested = System.Array.IndexOf(StageNames,key);
+            if (requested >= 0) return BattleStages[requested];
+            if (fightingMerchant) return StageKind.Market;
             int actBase = Mathf.Clamp(_progress.CurrentAct - 1, 0, 2) * 5;
             int node = _currentNodeId < 0 ? 0 : _currentNodeId;
-            int offset = boss ? 4 : elite ? 2 : Mathf.Abs(node) % 3;
-            string stageKey = StageNames[Mathf.Clamp(actBase + offset, 0, StageNames.Length - 1)];
-            var sp = Resources.Load<Sprite>("Sprites/Stages/" + stageKey);
-            if (sp == null)
-            {
-                var tex = Resources.Load<Texture2D>("Sprites/Stages/" + stageKey);
-                if (tex != null) sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
-            }
-            if (sp != null) return sp;
-            return LoadSprite("stage_" + Mathf.Clamp(_progress.CurrentAct, 1, 3));
+            int offset = boss ? 4 : elite ? 2 : node % 4;
+            return BattleStages[actBase+offset];
         }
 
         void StartCombat(bool elite, bool boss, string bg)
@@ -1437,17 +1446,8 @@ namespace Mumei
             _playerRig = null;
             _enemyRig = null;
 
-            // 1. Full ~80% Painted Oil-Canvas Battle Stage (y: +360 down to -212, height 576)
-            // Latest UO battle plate (grid_cells_v4): full 1280x720 background + leather inventory dock.
             var stage = CreateImage(_combatRoot, "Stage", Vector2.zero, new Vector2(1280, 720));
-            var plate = Resources.Load<Sprite>("Sprites/UOBattle/uo_battle_plate");
-            if (plate == null)
-            {
-                var plateTex = Resources.Load<Texture2D>("Sprites/UOBattle/uo_battle_plate");
-                if (plateTex != null) plate = Sprite.Create(plateTex, new Rect(0, 0, plateTex.width, plateTex.height), new Vector2(0.5f, 0.5f), 100f);
-            }
-            stage.sprite = !fightingMerchant && plate != null ? plate : LoadBattleStageSprite(elite, boss);
-            stage.color = Color.white;
+            stage.enabled = false;
 
             var dock = CreateImage(_combatRoot, "WarTable", new Vector2(0,-245), new Vector2(1016,228));
             dock.raycastTarget = false;
@@ -1527,7 +1527,7 @@ namespace Mumei
             _enemyRig = HumanoidPaperDollRig.Create(_combatRoot, "EnemyRig", EnemySpot, _enemyRigScale);
             _enemyRig.IsCombatStance = true;
             _tripoPreview = TripoProtagonistPreview.CreateBodyPreview(_combatRoot, _progress, PlayerSpot, 400 * _playerRigScale);
-            _tripoPreview.SetStage(stage);
+            _tripoPreview.SetStage(stage,BattleStage(elite,boss,bg));
             _tripoPreview.PlayMove(PlayerMove.CombatIdle);
             _playerRig.Root.gameObject.SetActive(false);
             _playerImg = null;
@@ -2358,28 +2358,8 @@ namespace Mumei
             _progress.Weapon = EquipmentItem.Fist();
             _progress.ShadowMask = false;
             _progress.MissingLimbs = 0;
-            StartCombat(elite, boss, "bg_forest");
+            StartCombat(elite, boss, stageKey);
             if (!string.IsNullOrEmpty(preset)) _combat.SetupEnemyLoadout(preset);
-            Transform stage = null;
-            if (_combatRoot != null)
-            {
-                for (int i = _combatRoot.transform.childCount - 1; i >= 0; i--)
-                {
-                    var child = _combatRoot.transform.GetChild(i);
-                    if (child.name == "Stage" && child.gameObject.activeSelf) { stage = child; break; }
-                }
-            }
-            if (stage != null)
-            {
-                var img = stage.GetComponent<Image>();
-                var sp = Resources.Load<Sprite>("Sprites/Stages/" + stageKey);
-                if (sp == null)
-                {
-                    var tex = Resources.Load<Texture2D>("Sprites/Stages/" + stageKey);
-                    if (tex != null) sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
-                }
-                if (img != null && sp != null) img.sprite = sp;
-            }
             RefreshCombatView();
         }
 

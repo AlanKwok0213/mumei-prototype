@@ -150,14 +150,14 @@ namespace Mumei
             }
         }
 
-        RawImage _creationPainting;
+        RawImage _creationStage;
 
-        RawImage PaintedBackdrop(string name, bool town = false, float veilOpacity = .58f, string artwork = null)
+        RawImage StageSurface(string name, float veilOpacity = 0)
         {
             var art = new GameObject(name, typeof(RawImage)).GetComponent<RawImage>();
             art.transform.SetParent(_mapRoot, false);
             art.rectTransform.sizeDelta = new Vector2(1280, 720);
-            art.texture = Resources.Load<Texture2D>(artwork ?? (town ? "MarketSquare" : "DawnValley"));
+            art.enabled = false;
             art.raycastTarget = false;
             var veil = CreateImage(_mapRoot, name + "Veil", Vector2.zero, art.rectTransform.sizeDelta);
             veil.color = new Color(.025f, .095f, .19f, veilOpacity);
@@ -168,7 +168,7 @@ namespace Mumei
         Image ParchmentScene(string heading, Vector2 panelSize, bool town = false)
         {
             ClearTemp(_mapRoot);
-            PaintedBackdrop("ParchBg", town, town ? .24f : .34f);
+            StageSurface("ParchBg", town ? .06f : .12f);
             var panel = CreateImage(_mapRoot, "ParchPanel", Vector2.zero, panelSize);
             OrnatePanel(panel, "parchment");
             if (!string.IsNullOrEmpty(heading))
@@ -221,7 +221,7 @@ namespace Mumei
         void Page(int number, UnityAction back, UnityAction next = null)
         {
             ClearTemp(_mapRoot);
-            PaintedBackdrop("V16_" + number, veilOpacity: .22f);
+            TripoProtagonistPreview.CreateVista(StageSurface("V16_" + number,.19f),StageKind.Keep);
             var panel = CreateImage(_mapRoot, "MenuPanel", new Vector2(0, 4), new Vector2(920, 690));
             OrnatePanel(panel, "parchment");
             panel.raycastTarget = false;
@@ -403,7 +403,7 @@ namespace Mumei
             SetDefaultHudVisible(false);
             ClearTemp(_mapRoot);
 
-            _creationPainting = PaintedBackdrop("CreateBg", veilOpacity: 0, artwork: "PrisonCellDawn");
+            _creationStage = StageSurface("CreateBg");
 
             var header = CreateImage(_mapRoot, "CreateHeader", new Vector2(0, 296), new Vector2(1210, 96));
             OrnatePanel(header, "parchment");

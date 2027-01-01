@@ -394,9 +394,11 @@ namespace Mumei
                 var art = scenic.GetComponent<RawImage>();
                 var preview = TripoProtagonistPreview.CreateBodyPreview(scenic,_progress,
                     new Vector2(shop ? -344 : -454,-238),shop ? 466 : 376);
-                preview.SetStage(art,terrace: !shop);
+                preview.SetStage(art,shop ? StageKind.Market :
+                    _phase == GamePhase.Victory ? StageKind.Throne : StageKind.Ruins);
                 preview.PlayMove(PlayerMove.Idle);
             }
+            else if (scenic) TripoProtagonistPreview.CreateVista(scenic.GetComponent<RawImage>(),StageKind.WarCamp);
         }
 
         static readonly System.Collections.Generic.Dictionary<Surface, Sprite> Surfaces = new();
