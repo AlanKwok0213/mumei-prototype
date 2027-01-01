@@ -547,7 +547,7 @@ namespace Mumei
             slot = 0;
             for (int i = 1; i <= 4; i++)
                 if (!PlayerPrefs.HasKey(Key(i))) { slot = i; break; }
-            _progress = new PlayerProgress();
+            _progress = new PlayerProgress { Birth = -1, Youth = -1, Motive = -1 };
             _progress.Weapon = EquipmentItem.Fist();
             crest = 0;
             Identity();
@@ -672,6 +672,8 @@ namespace Mumei
 
         bool overview;
         RectTransform pennant;
+        RectTransform mapScenery;
+        RectTransform mapFog;
         float mapZoom;
 
         System.Collections.IEnumerator Travel(int destination)
@@ -693,15 +695,20 @@ namespace Mumei
                     var delta = island.PaintedIsland ? new Vector2(to.Column-from.Column,to.Row-from.Row)*mapZoom
                         : LegacyPoint(to) - LegacyPoint(from);
                     pennant.SetParent(_mapRoot,true);
-                    var origin = pennant.anchoredPosition;
+                    bool follow = island.PaintedIsland && !overview;
+                    var moving = follow ? mapScenery : pennant;
+                    if (follow) delta = -delta;
+                    var origin = moving.anchoredPosition;
                     for (float t=0;t<1;t+=Time.unscaledDeltaTime/.42f)
                     {
                         if (!pennant || _map != island || _phase != GamePhase.Map) yield break;
-                        pennant.anchoredPosition = origin + delta*Mathf.SmoothStep(0,1,t);
+                        moving.anchoredPosition = origin + delta*Mathf.SmoothStep(0,1,t);
+                        if (follow) mapFog.anchoredPosition = -moving.anchoredPosition;
                         yield return null;
                     }
                     if (!pennant || _map != island || _phase != GamePhase.Map) yield break;
-                    pennant.anchoredPosition = origin + delta;
+                    moving.anchoredPosition = origin + delta;
+                    if (follow) mapFog.anchoredPosition = -moving.anchoredPosition;
                     bool encounter = !to.Cleared && to.Type != NodeType.Chest && to.Type != NodeType.Rest;
                     OnClickNode(to.Id);
                     if (encounter || _map != island || _phase != GamePhase.Map || !to.Cleared) yield break;
@@ -714,18 +721,23 @@ namespace Mumei
         void DrawWorld()
         {
             var here = _map.Nodes[_currentNodeId];
-            // Only choosing the detail view moves its center, never taking a step.
-            if (_map.DetailFocus == null) _map.DetailFocus = here;
+            float width = overview ? 28 : 38;
+            var flagOffset = new Vector2(width*.5f,width*.2f);
             float zoom = overview ? .25f : .6f;
             mapZoom = zoom;
             Vector2 Point(MapNode n) => new Vector2(n.Column,n.Row)*zoom;
-            var focus = overview ? Vector2.zero : Point(_map.DetailFocus);
+            var focus = overview ? Vector2.zero : Point(here) + Vector2.up*width + flagOffset;
             Vector2 At(MapNode n) => Point(n)-focus;
-            var terrain = CreateImage(_mapRoot,"Island",-focus,Vector2.one*3440*zoom);
+            mapScenery = new GameObject("MapScenery", typeof(RectTransform)).GetComponent<RectTransform>();
+            mapScenery.SetParent(_mapRoot,false);
+            mapScenery.sizeDelta = new Vector2(1280,720);
+            var terrain = CreateImage(mapScenery,"Island",-focus,Vector2.one*3440*zoom);
             terrain.sprite = LoadSprite("world_island");
             terrain.color = _progress.CurrentAct == 1 ? Color.white : _progress.CurrentAct == 2
                 ? new Color(.72f,.83f,1) : new Color(1,.69f,.54f);
-            var fog = CreateImage(_mapRoot,"Fog",At(here),new Vector2(1280,720)*(zoom/.56f));
+            var fog = CreateImage(mapScenery,"Fog",overview ? At(here) : Vector2.zero,new Vector2(1280,720)*(zoom/.56f));
+            mapFog = fog.rectTransform;
+            fog.raycastTarget = false;
             if (overview)
             {
                 fog.rectTransform.sizeDelta = new Vector2(1920,1280);
@@ -734,7 +746,7 @@ namespace Mumei
             else fog.sprite = LoadSprite("world_fog");
             bool spotted = _map.Hunter >= 0 && _map.InSight(here.Id,_map.Hunter);
             var trails = new GameObject("Routes",typeof(RectTransform),typeof(CanvasRenderer)).AddComponent<WorldTrails>();
-            trails.transform.SetParent(_mapRoot,false);
+            trails.transform.SetParent(mapScenery,false);
             trails.rectTransform.anchoredPosition = Vector2.zero;
             trails.rectTransform.sizeDelta = new Vector2(1280,720);
             trails.raycastTarget = false;
@@ -757,7 +769,7 @@ namespace Mumei
                     float length = Vector2.Distance(start,end);
                     for (float distance=overview ? 9 : 20;distance<length-(overview ? 9 : 18);distance+=overview ? 6 : 9)
                     {
-                        var dot = CreateImage(_mapRoot,"Trail",Vector2.Lerp(start,end,distance/length),Vector2.one*5);
+                        var dot = CreateImage(mapScenery,"Trail",Vector2.Lerp(start,end,distance/length),Vector2.one*5);
                         dot.color = Color.white;
                         dot.raycastTarget = false;
                     }
@@ -766,7 +778,7 @@ namespace Mumei
             foreach (var n in _map.Nodes)
             {
                 var pos = At(n);
-                if (Mathf.Abs(pos.x)>607 || Mathf.Abs(pos.y)>239) continue;
+                if (!n.Available && (Mathf.Abs(pos.x)>607 || Mathf.Abs(pos.y)>239)) continue;
                 bool boss = spotted && n.Id == _map.Hunter;
                 bool hero = _map.Revive == 0 && n.Id == _map.Hero && _map.InSight(here.Id,n.Id);
                 string label = boss ? (_progress.CurrentAct==3 ? "魔王" : "世界頭目") :
@@ -774,14 +786,14 @@ namespace Mumei
                 if (hero) label += " 勇者";
                 if (!overview && (boss || n.Available || n==here))
                 {
-                    var glow = CreateImage(_mapRoot,"Beacon",pos,Vector2.one*(boss ? 105 : 81));
+                    var glow = CreateImage(mapScenery,"Beacon",pos,Vector2.one*(boss ? 105 : 81));
                     glow.sprite = LoadSprite("world_halo");
                     glow.color = boss ? new Color(1,.12f,.04f) : n==here ? new Color(.55f,.85f,1) : Color.white;
                     glow.raycastTarget = false;
                 }
                 string icon = boss ? "boss_dragon_close" : !n.Reachable ? "unknown" :
                     n.Id==_map.StartId ? "start" : n.Type.ToString().ToLowerInvariant();
-                var button = CreateButton(_mapRoot,label,pos,Vector2.one*(overview ? 30 : boss ? 72 : 64),()=>
+                var button = CreateButton(mapScenery,label,pos,Vector2.one*(overview ? 30 : boss ? 72 : 64),()=>
                 {
                     if (n==here) OnClickNode(n.Id);
                     else if (overview || n.Available) StartCoroutine(Travel(n.Id));
@@ -801,13 +813,22 @@ namespace Mumei
                 text.fontStyle = FontStyle.Bold;
                 if (boss) text.color = new Color(1,.54f,.35f);
             }
-            float width = overview ? 28 : 38;
             var pole = CreateImage(_mapRoot,"Pennant",At(here)+Vector2.up*width,new Vector2(3,width*2));
             pole.color = new Color(1,.8f,.43f);
             pole.raycastTarget = false;
             pennant = pole.rectTransform;
-            DrawStandard(pennant, new Vector2(width*.5f,width*.2f),width);
-            Frame(CreateImage(_mapRoot,"Ribbon",new Vector2(0,321),new Vector2(1250,59)),"slate");
+            DrawStandard(pennant, flagOffset,width);
+            void Plaque(string key, float x, float width)
+            {
+                var plate = StatusImage(_mapRoot,key,new Vector2(x,321),new Vector2(width,58),"ui_card_panel",Color.white);
+                plate.type = Image.Type.Sliced;
+                foreach (int edge in new[] { -1, 1 })
+                    StatusImage(plate.transform,"Finial",new Vector2(edge*(width/2-12),0),Vector2.one*12,"ui_status_diamond",Color.white);
+            }
+            Plaque("RegionPlate",-442,366);
+            Plaque("ThreatPlate",-75,258);
+            Plaque("PartyPlate",371,508);
+            DrawCondition(_mapRoot, "MapBody", new Vector2(546, 202), _progress.BodyWounds, _progress.MissingLimbs, true);
             string warning = spotted ? "頭目進入視野！" : _map.Day<8 ? $"頭目倒數　{8-_map.Day}" : "頭目正在追蹤";
             Text Stat(string key, string name, float x, float span, string value)
             {
@@ -820,24 +841,38 @@ namespace Mumei
                 label.resizeTextMaxSize = 18;
                 return label;
             }
-            Stat("region","Region",-600,274,RegionName);
-            Stat("explore","Turns",-326,165,$"探索第 {_map.Day} 回合");
-            var status = Stat("boss","Warning",-161,226,warning);
-            if (spotted) status.color = new Color(1,.49f,.34f);
-            Stat("hp","Vitals",65,205,$"生命 {_progress.Hp}/{_progress.MaxHp}");
-            Stat("gold","Gold",270,165,$"金 {_progress.Gold}");
-            Stat("credit","Credit",435,165,$"信用 {_progress.Credit}");
+            Stat("region","Region",-600,176,RegionName).color = GoldText;
+            Stat("explore","Turns",-420,140,$"第 {_map.Day} 回合");
+            var status = Stat("boss","Warning",-172,206,warning);
+            status.color = spotted || _map.Day >= 8 ? new Color(1,.49f,.34f) : GoldText;
+            Stat("hp","Vitals",145,176,$"生命 {_progress.Hp}/{_progress.MaxHp}");
+            Stat("gold","Gold",326,130,$"金 {_progress.Gold}").color = GoldText;
+            Stat("credit","Credit",460,145,$"信用 {_progress.Credit}").color =
+                _progress.Credit < 30 ? new Color(1,.49f,.34f) : StatusCream;
             var heroState = _map.Revive>0 ? $"勇者復活：{_map.Revive}" : _progress.Credit<30 ? "勇者追殺中" :
                 _map.Hunter<0 ? "勇者探索中" : _progress.CurrentAct==3 ? "勇者守望中" : "勇者正追擊頭目";
-            CreateButton(_mapRoot,overview ? "近景" : "全島",new Vector2(-318,-305),new Vector2(130,48),()=>
+            int explored = _map.Nodes.FindAll(node => node.Cleared).Count;
+            float fraction = (float)explored / _map.Nodes.Count;
+            var scale = CreateButton(_mapRoot,overview ? "近景" : "全島",new Vector2(-318,-305),new Vector2(130,48),()=>
             {
                 overview = !overview;
-                if (!overview) _map.DetailFocus = here;
                 ShowMap();
-            }).name="MapScale";
+            });
+            scale.name = "MapScale";
+            var meter = StatusImage(scale.transform,"SurveyTrack",new Vector2(0,43),new Vector2(126,32),"ui_card_panel",Color.white);
+            meter.type = Image.Type.Sliced;
+            var progress = StatusImage(meter.transform,"SurveyFill",new Vector2(-56,-12),new Vector2(112*fraction,3),"ui_status_white",GoldText);
+            progress.rectTransform.pivot = new Vector2(0,.5f);
+            CreateText(meter.transform,"Survey",16,TextAnchor.MiddleCenter,new Vector2(0,2),new Vector2(122,26),
+                $"探索率 {fraction*100:0.#}%").raycastTarget = false;
             Frame(CreateImage(_mapRoot,"MapHint",new Vector2(55,-305),new Vector2(590,48)),"slate");
-            CreateText(_mapRoot,"News",17,TextAnchor.MiddleCenter,new Vector2(55,-305),new Vector2(570,43),
-                heroState+"　｜　"+(!string.IsNullOrEmpty(_map.News) ? _map.News : overview ? "點遠處盾徽自動行軍，每站一回合" : "點相鄰盾徽移動，返回全島可遠行"));
+            CreateText(_mapRoot,"HeroState",17,TextAnchor.MiddleCenter,new Vector2(-148,-305),new Vector2(174,42),heroState).color = GoldText;
+            StatusImage(_mapRoot,"NewsDivider",new Vector2(-55,-305),Vector2.one*12,"ui_status_diamond",Color.white);
+            var news = CreateText(_mapRoot,"News",17,TextAnchor.MiddleCenter,new Vector2(145,-305),new Vector2(380,42),
+                !string.IsNullOrEmpty(_map.News) ? _map.News : overview ? "點盾徽自動行軍，每站一回合" : "點相鄰盾徽移動，每步一回合");
+            news.resizeTextForBestFit = true;
+            news.resizeTextMinSize = 13;
+            news.resizeTextMaxSize = 17;
         }
 
         void DrawIsland()
@@ -1048,6 +1083,7 @@ namespace Mumei
         {
             int heal = Mathf.Max(8, _progress.MaxHp / 3);
             _progress.Heal(heal);
+            System.Array.Clear(_progress.BodyWounds, 0, FighterActor.PartCount);
             Toast("篝火回復 " + heal + " HP");
             _logText.text = "你在篝火旁歇息，傷勢好轉。";
             CompleteNode(n);
@@ -1466,7 +1502,7 @@ namespace Mumei
                 _playerRig.Root.anchoredPosition = PlayerSpot;
                 _playerRig.SetFacing(Facing.Right, _playerRigScale);
                 bool sevArm = (_progress.MissingLimbs & (1 << (int)BodyPart.RightArm)) != 0;
-                bool sevLeg = (_progress.MissingLimbs & (1 << (int)BodyPart.Legs)) != 0;
+                bool sevLeg = (_progress.MissingLimbs & (1 << (int)BodyPart.LeftLeg)) != 0;
                 bool pMissing = sevArm || sevLeg;
                 bool hasTunic = _progress.Underclothes != null;
                 bool hasArmor = _progress.Armor != null;
@@ -1514,6 +1550,8 @@ namespace Mumei
             string pStyle = _progress.IsUnarmed ? "拳" : _progress.Weapon.NameZh;
             string eStyle = _combat.Enemy.HasActiveWeapon ? _combat.Enemy.EquipWeapon.NameZh : "空手拳";
             string pFocus = _combat.Player.FocusBonus > 0 ? $" · 蓄+{_combat.Player.FocusBonus}" : "";
+            DrawCondition(_combatRoot, "PlayerBody", new Vector2(-532,67), _combat.Player.Wounds, _combat.Player.MissingLimbs);
+            DrawCondition(_combatRoot, "EnemyBody", new Vector2(546,67), _combat.Enemy.Wounds, _combat.Enemy.MissingLimbs);
             _playerHpText.text = $"{_combat.Player.Hp}/{_combat.Player.MaxHp}";
             _enemyHpText.text = $"{_combat.Enemy.Hp}/{_combat.Enemy.MaxHp}";
             if (_playerBlockText != null) _playerBlockText.text = _combat.Player.Block.ToString();
@@ -1525,72 +1563,92 @@ namespace Mumei
 
         static readonly string[] DieIcons = { "attack", "defense", "heal", "move", "turn", "blank", "heavy" };
 
-        void DrawBody(FighterActor actor, float x, bool targeting = false, bool combo = false)
+        void DrawCondition(Transform parent, string key, Vector2 at, int[] wounds, int missing, bool map = false)
         {
-            // Unified-canvas slender copperplate anatomical figure (140x240) from preview_04_limb_severing_v3:
-            // All parts share exact coordinates -> ZERO neck gap, ZERO shoulder/hip gap!
-            float figW = targeting ? 210f : 78f;
-            float figH = targeting ? 360f : 134f;
-            float centerY = targeting ? -2f : 66f;
+            var plate = parent.Find(key);
+            if (plate == null || !plate.gameObject.activeSelf)
+            {
+                plate = new GameObject(key, typeof(RectTransform)).transform;
+                plate.SetParent(parent,false);
+                ((RectTransform)plate).anchoredPosition = at;
+            }
+            else ClearTemp(plate);
+            DrawBody(plate, wounds, missing, map ? 142 : 200);
+        }
 
+        void DrawBody(Transform parent, int[] injuries, int missing, float figH, FighterActor actor = null, bool combo = false)
+        {
+            bool targeting = actor != null;
+            float figW = figH * 1.08f;
             void RenderPart(BodyPart part)
             {
-                int wounds = actor.Wounds[(int)part];
-                bool severed = actor.Missing(part);
-                var pos = new Vector2(x, centerY);
-                var size = new Vector2(figW, figH);
-
-                // Single-side arm severing: omit ONLY that arm + show crisp diagonal crimson cut at shoulder
-                if (severed && (part == BodyPart.RightArm || part == BodyPart.LeftArm))
-                {
-                    float sx = (part == BodyPart.RightArm ? -0.22f : 0.22f) * figW;
-                    float sy = 0.24f * figH;
-                    var slash = CreateImage(_diceRoot, "Sever_" + part, new Vector2(x + sx, centerY + sy),
-                        new Vector2(targeting ? 46f : 26f, targeting ? 22f : 13f));
-                    var sevSp = HumanoidPaperDollRig.LoadPartSprite("inj_sever_mark");
-                    if (sevSp != null) slash.sprite = sevSp;
-                    else slash.color = new Color(.90f, .16f, .14f, 1f);
-                    if (part == BodyPart.RightArm) slash.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
-                    slash.raycastTarget = false;
-                    return;
-                }
-
-                // Single-side leg severing: keep intact right leg + left thigh above knee, omit ONLY left lower leg below knee!
-                string spriteKey = (severed && part == BodyPart.Legs) ? "inj_Legs_cut" : ("inj_" + part);
-                var image = CreateImage(_diceRoot, part.ToString(), pos, size);
-                var sp = HumanoidPaperDollRig.LoadPartSprite(spriteKey) ?? LoadSprite("injury_" + part);
-                image.sprite = sp;
-                image.preserveAspect = true;
+                int wounds = injuries[(int)part];
+                bool severed = (missing & (1 << (int)part)) != 0;
+                bool leg = part == BodyPart.LeftLeg || part == BodyPart.RightLeg;
+                float side = part == BodyPart.LeftLeg || part == BodyPart.LeftArm || part == BodyPart.Torso ? 1 : -1;
+                var image = CreateImage(parent, part.ToString(), Vector2.zero, new Vector2(figW,figH));
+                image.sprite = LoadSprite("condition_" + part);
                 image.raycastTarget = false;
-                // A severed leg keeps the remaining leg and thigh in bone tone; only the cut is crimson.
-                if (severed && part == BodyPart.Legs)
-                    image.color = new Color(.96f, .93f, .88f, 1f);
-                else
-                    image.color = wounds == 0 ? new Color(.96f, .93f, .88f, 1f) :
-                        wounds == 1 ? new Color(.96f, .64f, .20f, 1f) : new Color(.92f, .22f, .20f, 1f);
+                // The battle plate already contains the healthy translucent silhouettes.
+                image.color = severed ? new Color(.36f,.03f,.08f) :
+                    wounds >= 2 ? new Color(1,.12f,.08f) :
+                    wounds == 1 ? new Color(1,.65f,.1f) :
+                    targeting || parent.parent == _mapRoot ? StatusCream : Color.clear;
 
                 if (targeting)
                 {
-                    Vector2 hitOff = part == BodyPart.Head ? new Vector2(0, 0.38f * figH) :
+                    Vector2 point = part == BodyPart.Head ? new Vector2(0, 0.43f * figH) :
                         part == BodyPart.Torso ? new Vector2(0, 0.10f * figH) :
-                        part == BodyPart.RightArm ? new Vector2(-0.32f * figW, 0.12f * figH) :
-                        part == BodyPart.LeftArm ? new Vector2(0.32f * figW, 0.12f * figH) :
-                        new Vector2(0, -0.26f * figH);
-                    Vector2 hitSz = part == BodyPart.Head ? new Vector2(74, 62) :
-                        part == BodyPart.Torso ? new Vector2(82, 112) :
-                        part == BodyPart.Legs ? new Vector2(96, 128) : new Vector2(58, 120);
+                        leg ? new Vector2(side*16, -0.26f * figH) :
+                        new Vector2(side*0.25f * figW, 0.20f * figH);
+                    var card = new Vector2(side*119, leg ? -102 : part == BodyPart.Head || part == BodyPart.Torso ? 136 : -5);
+                    var delta = card - point;
+                    var line = StatusImage(parent,"Leader",(point+card)/2,new Vector2(delta.magnitude,1.5f),"ui_status_white",GoldText);
+                    line.rectTransform.localRotation = Quaternion.Euler(0,0,Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg);
+                    StatusImage(parent,"Pin",point,Vector2.one*10,"ui_status_diamond",Color.white);
                     var gear = actor.GearOnPart(part);
-                    string lbl = FighterActor.Accuracy(part) + "%" + (gear != null ? "\n" + gear.NameZh : "");
-                    var btn = CreateButton(_diceRoot, lbl, new Vector2(x, centerY) + hitOff, hitSz, () => ResolveRound(part, combo));
-                    btn.image.sprite = null;
-                    btn.image.color = new Color(0, 0, 0, 0.01f);
-                    var bt = btn.GetComponentInChildren<Text>();
-                    bt.fontSize = 13;
-                    bt.color = GoldText;
+                    string partName = part == BodyPart.Head ? "頭" : part == BodyPart.Torso ? "身" :
+                        part == BodyPart.LeftArm ? "左手" : part == BodyPart.RightArm ? "右手" :
+                        part == BodyPart.LeftLeg ? "左腳" : "右腳";
+                    var btn = CreateButton(parent, "", card, new Vector2(116,62), () => ResolveRound(part, combo));
+                    btn.name = "Target_" + part;
+                    btn.image.sprite = LoadUiSprite("ui_card_panel");
+                    btn.image.type = Image.Type.Sliced;
+                    btn.image.color = Color.white;
+                    btn.interactable = !severed;
+                    var highlight = CreateImage(btn.transform,"Amber",Vector2.zero,new Vector2(105,52));
+                    highlight.color = new Color(.55f,.22f,.06f,.9f);
+                    highlight.raycastTarget = false;
+                    highlight.enabled = false;
+                    var label = CreateText(btn.transform,"Part",17,TextAnchor.MiddleCenter,new Vector2(0,12),
+                        new Vector2(110,26),partName + (severed ? "　斷肢" : $"　{FighterActor.Accuracy(part)}%"));
+                    label.color = GoldText;
+                    var detail = CreateText(btn.transform,"Gear",15,TextAnchor.MiddleCenter,new Vector2(0,-12),
+                        new Vector2(104,23),severed ? "不可瞄準" : gear?.NameZh ?? "無裝備");
+                    detail.resizeTextForBestFit = true;
+                    detail.resizeTextMinSize = 10;
+                    detail.resizeTextMaxSize = 15;
+                    if (severed) return;
+                    var original = image.color;
+                    var trigger = btn.gameObject.AddComponent<EventTrigger>();
+                    void Highlight(EventTriggerType type, bool on)
+                    {
+                        var entry = new EventTrigger.Entry { eventID = type };
+                        entry.callback.AddListener(_ =>
+                        {
+                            image.color = on ? new Color(1,.56f,.1f) : original;
+                            line.color = on ? image.color : GoldText;
+                            highlight.enabled = on;
+                        });
+                        trigger.triggers.Add(entry);
+                    }
+                    Highlight(EventTriggerType.PointerEnter,true);
+                    Highlight(EventTriggerType.PointerExit,false);
                 }
             }
 
-            RenderPart(BodyPart.Legs);
+            RenderPart(BodyPart.LeftLeg);
+            RenderPart(BodyPart.RightLeg);
             RenderPart(BodyPart.Torso);
             RenderPart(BodyPart.Head);
             RenderPart(BodyPart.RightArm);
@@ -1711,14 +1769,29 @@ namespace Mumei
                 return;
             }
             BuildDiceButtons(true);
-            var aim = CreateImage(_diceRoot, "Aim", new Vector2(0, 14), new Vector2(380, 490));
-            OrnatePanel(aim, "parchment");
-            var title = CreateText(_diceRoot, "AimTitle", 20, TextAnchor.MiddleCenter, new Vector2(0, 214),
-                new Vector2(340, 38), combo ? "連擊瞄準 · 命中率與可擊落裝備" : "部位瞄準 · 擊中機率掉落裝備");
+            var aim = CreateImage(_diceRoot, "Aim", Vector2.zero, new Vector2(410, 500));
+            aim.sprite = LoadUiSprite("ui_card_panel");
+            aim.type = Image.Type.Sliced;
+            var brass = new Color(.81f, .66f, .39f, .68f);
+            foreach (int side in new[] {-1,1})
+            {
+                foreach (int end in new[] {-1,1})
+                {
+                    StatusImage(aim.transform,"Border",new Vector2(side*157,end*236),new Vector2(42,1),"ui_status_white",brass);
+                    StatusImage(aim.transform,"Rail",new Vector2(side*191,end*202),new Vector2(1,42),"ui_status_white",brass);
+                    var corner = StatusImage(aim.transform,"Corner",new Vector2(side*184.5f,end*229.5f),
+                        new Vector2(19,1),"ui_status_white",brass);
+                    corner.rectTransform.localRotation = Quaternion.Euler(0,0,-45*side*end);
+                    StatusImage(aim.transform,"Stud",new Vector2(side*184.5f,end*229.5f),Vector2.one*9,"ui_status_diamond",brass);
+                }
+            }
+            var title = CreateText(_diceRoot, "AimTitle", 23, TextAnchor.MiddleCenter, new Vector2(0, 208),
+                new Vector2(300, 38), combo ? "◆　連擊瞄準　◆" : "◆　部位瞄準　◆");
             title.color = GoldText;
-            DrawBody(_combat.Enemy, 0, true, combo);
+            DrawBody(_diceRoot, _combat.Enemy.Wounds, _combat.Enemy.MissingLimbs, 286, _combat.Enemy, combo);
+            CreateText(_diceRoot,"AimHint",15,TextAnchor.MiddleCenter,new Vector2(0,-160),new Vector2(350,26),"點選部位攻擊，命中有機會擊落裝備");
             var backDice = CreateButton(_diceRoot, "返回骰盤", new Vector2(0, -198), new Vector2(180, 46), ShowRoll);
-            OrnateButton(backDice.image, "parchment");
+            Frame(backDice.image, "slate");
         }
 
         void OpenBattleBagOverlay()
@@ -2052,7 +2125,7 @@ namespace Mumei
 
         public void TestOpenCreation(int step)
         {
-            _progress = new PlayerProgress();
+            _progress = new PlayerProgress { Birth = -1, Youth = -1, Motive = -1 };
             _progress.Weapon = EquipmentItem.Fist();
             _progress.ShadowMask = false;
             crest = 1;
@@ -2132,10 +2205,10 @@ namespace Mumei
             _combat.SyncPlayerEquipment();
 
             // Player loses RightArm (falls back to left-hand fist!) and Legs
-            _progress.MissingLimbs = (1 << (int)BodyPart.RightArm) | (1 << (int)BodyPart.Legs);
+            _progress.MissingLimbs = (1 << (int)BodyPart.RightArm) | (1 << (int)BodyPart.LeftLeg);
             _combat.Player.MissingLimbs = _progress.MissingLimbs;
             _combat.Player.Wounds[(int)BodyPart.RightArm] = 3;
-            _combat.Player.Wounds[(int)BodyPart.Legs] = 3;
+            _combat.Player.Wounds[(int)BodyPart.LeftLeg] = 3;
             _combat.Player.Wounds[(int)BodyPart.Torso] = 1;
 
             // Enemy gets RightArm weapon & Head helmet stripped!

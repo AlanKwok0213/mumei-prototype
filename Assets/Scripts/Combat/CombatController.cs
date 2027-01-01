@@ -25,7 +25,7 @@ namespace Mumei
 
         public bool SpecialReady => IsBoss && Round % 3 == 0 && !Enemy.Disarmed && Enemy.HasActiveWeapon;
         public string Intent => !SpecialReady ? "" : Progress.CurrentAct == 1 ? "獵首斬 · 右臂" :
-            Progress.CurrentAct == 2 ? "葬鐘 · 重擊雙腿" : "吞兵 · 重擊軀幹";
+            Progress.CurrentAct == 2 ? "葬鐘 · 重擊左腳" : "吞兵 · 重擊軀幹";
         public Action OnCombatEnded;
         public Func<string, Sprite> LoadSprite;
 
@@ -43,6 +43,7 @@ namespace Mumei
             {
                 NameZh = progress.HeroNameZh,
                 MissingLimbs = progress.MissingLimbs,
+                Wounds = progress.BodyWounds,
                 IsPlayer = true,
                 RigPreset = "prisoner",
                 MaxHp = progress.Hp > 0 ? progress.MaxHp : 30,
@@ -205,7 +206,7 @@ namespace Mumei
             else if (SpecialReady)
             {
                 AppendLog(Intent);
-                var part = Progress.CurrentAct == 1 ? BodyPart.RightArm : Progress.CurrentAct == 2 ? BodyPart.Legs : BodyPart.Torso;
+                var part = Progress.CurrentAct == 1 ? BodyPart.RightArm : Progress.CurrentAct == 2 ? BodyPart.LeftLeg : BodyPart.Torso;
                 ResolveFace(Enemy, Player, DieFace.HeavyStrike, false, part);
             }
             else if (roll < 0.25f)
@@ -214,7 +215,7 @@ namespace Mumei
             }
             else
             {
-                ResolveFace(Enemy, Player, DieFace.Attack, false, (BodyPart)UnityEngine.Random.Range(0, 5));
+                ResolveFace(Enemy, Player, DieFace.Attack, false, (BodyPart)UnityEngine.Random.Range(0, FighterActor.PartCount));
             }
 
             if (!Player.IsAlive)
@@ -270,7 +271,8 @@ namespace Mumei
                         enemy.EquipUnderclothes = null;
                     }
                     break;
-                case BodyPart.Legs:
+                case BodyPart.RightLeg:
+                case BodyPart.LeftLeg:
                     if (enemy.EquipBoots != null && (guaranteed || UnityEngine.Random.value < 0.42f))
                     {
                         stripped = enemy.EquipBoots;
@@ -376,7 +378,7 @@ namespace Mumei
                 }
                 case DieFace.Move: // 閃避 (Agile Evade Guard — no tile movement!)
                 {
-                    int evadeBlk = self.Missing(BodyPart.Legs) ? 2 : 3;
+                    int evadeBlk = self.Missing(BodyPart.LeftLeg) || self.Missing(BodyPart.RightLeg) ? 2 : 3;
                     self.GainBlock(evadeBlk);
                     AppendLog(self.NameZh + "側身閃避，獲得 " + evadeBlk + " 靈巧格擋。");
                     break;

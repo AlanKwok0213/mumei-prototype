@@ -2,11 +2,12 @@ using UnityEngine;
 
 namespace Mumei
 {
-    public enum BodyPart { Head, Torso, RightArm, LeftArm, Legs }
+    public enum BodyPart { Head, Torso, RightArm, LeftArm, LeftLeg, RightLeg }
 
     public class FighterActor
     {
-        public readonly int[] Wounds = new int[5];
+        public const int PartCount = 6;
+        public int[] Wounds = new int[PartCount];
         public int MissingLimbs;
         public bool Disarmed;
         public bool Missing(BodyPart part) => (MissingLimbs & (1 << (int)part)) != 0;
@@ -37,7 +38,8 @@ namespace Mumei
                 case BodyPart.Torso: return EquipArmor ?? EquipUnderclothes;
                 case BodyPart.RightArm: return HasActiveWeapon ? EquipWeapon : null;
                 case BodyPart.LeftArm: return HasActiveShield ? EquipShield : null;
-                case BodyPart.Legs: return EquipBoots;
+                case BodyPart.RightLeg:
+                case BodyPart.LeftLeg: return EquipBoots;
                 default: return null;
             }
         }
@@ -48,7 +50,8 @@ namespace Mumei
             {
                 case BodyPart.Head: return 45;
                 case BodyPart.Torso: return 95;
-                case BodyPart.Legs: return 80;
+                case BodyPart.RightLeg:
+                case BodyPart.LeftLeg: return 80;
                 default: return 70;
             }
         }

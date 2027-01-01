@@ -21,12 +21,13 @@ namespace Mumei
             var shade = CreateImage(_mapRoot, "MapBagPopup", Vector2.zero, new Vector2(1280, 720));
             shade.color = new Color(.02f, .03f, .06f, .58f);
             shade.raycastTarget = true;
-            var panel = CreateImage(shade.transform, "BagPanel", Vector2.zero, new Vector2(1160, 416));
+            var panel = CreateImage(shade.transform, "BagPanel", Vector2.zero, new Vector2(1210, 540));
             panel.sprite = LoadUiSprite("ui_card_panel");
             panel.type = Image.Type.Sliced;
-            var title = CreateImage(panel.transform, "Title", new Vector2(0, 161), new Vector2(320, 64));
-            title.sprite = LoadUiSprite("ui_banner_crimson");
-            CreateText(title.transform, "Label", 23, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(280, 44), "裝備與行囊").color = Color.white;
+            CreateText(panel.transform,"Title",28,TextAnchor.MiddleLeft,new Vector2(-411,212),new Vector2(300,46),"裝備與行囊").color = GoldText;
+            StatusImage(panel.transform,"Rule",new Vector2(0,174),new Vector2(1118,2),"ui_status_white",GoldText);
+            foreach (int x in new[] {-558,0,558})
+                StatusImage(panel.transform,"Stud",new Vector2(x,174),Vector2.one*14,"ui_status_diamond",Color.white);
             var close = CreateButton(panel.transform, "收起行囊", new Vector2(522, 164), new Vector2(56, 56), () =>
             {
                 SaveMapCheckpoint();
@@ -37,7 +38,7 @@ namespace Mumei
             close.image.preserveAspect = true;
             close.image.rectTransform.sizeDelta = Vector2.one * 66;
             close.transform.Find("Label").gameObject.SetActive(false);
-            close.image.rectTransform.anchoredPosition = new Vector2(522, 164);
+            close.image.rectTransform.anchoredPosition = new Vector2(539, 212);
             DrawInventory(panel.transform, false);
         }
 
@@ -45,9 +46,9 @@ namespace Mumei
         {
             _progress.ArrangeInventory();
             bool unlocked = !battle || _combat.Phase == CombatPhase.PlayerRoll;
-            float step = battle ? 40 : 48;
-            float top = 66;
-            float left = battle ? -304 : -444;
+            float step = battle ? 40 : 52;
+            float top = battle ? 66 : 84;
+            float left = battle ? -304 : -454;
             float right = left + 6 * step + 28;
             string role = _progress.HasJob ? (_progress.Job.Id == "warden" ? "守衛" : "藥師") : (_progress.IsUnarmed ? "空手拳擊" : "無銘之徒");
             int weapons = _progress.Positions.FindAll(p => p.Area == Storage.Gear && p.Id != _progress.Job?.Id).Count;
@@ -60,7 +61,42 @@ namespace Mumei
             var hint = CreateText(parent, "PackHint", 14, TextAnchor.MiddleCenter, new Vector2(right + 7.2f * step, top + 38), new Vector2(520, 30),
                 unlocked ? "拖曳換裝　·　點擊消耗品立即使用　·　無武器自動轉空手拳擊" : "擲骰後鎖定　·　下回合可調整");
             StyleParchmentLabel(hint);
-            if (!battle) gt.color = pt.color = hint.color = Color.white;
+            if (!battle)
+            {
+                gt.color = pt.color = GoldText;
+                gt.rectTransform.sizeDelta = new Vector2(330, 32);
+                gt.rectTransform.anchoredPosition = new Vector2(-348, top + 38);
+                int capacity = 0;
+                for (int y = 0; y < PlayerProgress.Rows; y++)
+                    for (int x = 0; x < PlayerProgress.Columns(Storage.Pack); x++)
+                        if (PlayerProgress.IsCell(Storage.Pack, x, y)) capacity++;
+                int used = 0;
+                foreach (var location in _progress.Positions)
+                {
+                    if (location.Area != Storage.Pack) continue;
+                    var stored = _progress.Inventory.Find(i => i.Id == location.Id);
+                    if (stored != null) used += stored.Width * stored.Height;
+                }
+                pt.rectTransform.sizeDelta = new Vector2(300, 32);
+                pt.rectTransform.anchoredPosition = new Vector2(right + 130, top + 38);
+                pt.text = $"行囊　·　已用 {used} / {capacity} 格";
+                CreateText(parent,"Loadout",19,TextAnchor.MiddleRight,new Vector2(143,212),new Vector2(690,36),
+                    $"{_progress.HeroNameZh}　 /　生命 {_progress.Hp}/{_progress.MaxHp}　·　骰子 {_progress.DiceCount}　·　金 {_progress.Gold}").color = StatusCream;
+                var strip = StatusImage(parent,"ItemDetails",new Vector2(0,-201),new Vector2(1120,68),"ui_card_panel",Color.white);
+                strip.type = Image.Type.Sliced;
+                strip.pixelsPerUnitMultiplier = 2.6f;
+                StatusImage(strip.transform,"Gem",new Vector2(-519,0),Vector2.one*18,"ui_status_diamond",Color.white);
+                hint.transform.SetAsLastSibling();
+                hint.rectTransform.anchoredPosition = new Vector2(14,-201);
+                hint.rectTransform.sizeDelta = new Vector2(946,48);
+                hint.alignment = TextAnchor.MiddleLeft;
+                hint.color = StatusCream;
+                hint.resizeTextForBestFit = true;
+                hint.resizeTextMinSize = 14;
+                hint.resizeTextMaxSize = 18;
+                hint.text = "移到物品上查看詳情　·　拖放換裝　·　點擊消耗品立即使用";
+            }
+            string defaultHint = hint.text;
 
             ItemPosition moving = null;
             Image dragged = null;
@@ -115,7 +151,7 @@ namespace Mumei
                 divider.color = new Color(.99f,.77f,.37f);
                 divider.raycastTarget = false;
             }
-            var cellSprite = battle ? LoadUiSprite("ui_leather_cell") : null;
+            var cellSprite = LoadUiSprite("ui_leather_cell");
             Vector2 Cell(Storage area, float x, float y) => new Vector2((area == Storage.Pack ? right : left) + x * step, top - y * step);
             foreach (var area in new[] { Storage.Gear, Storage.Pack })
                 for (int y = 0; y < PlayerProgress.Rows; y++)
@@ -126,7 +162,12 @@ namespace Mumei
                         if (!battle)
                         {
                             cell.rectTransform.sizeDelta = Vector2.one * (step - 2);
-                            cell.color = area == Storage.Gear ? new Color(.18f,.34f,.49f) : new Color(.12f,.35f,.32f);
+                            cell.sprite = LoadUiSprite("ui_card_panel");
+                            cell.type = Image.Type.Sliced;
+                            cell.pixelsPerUnitMultiplier = 3;
+                            var inset = CreateImage(cell.transform,"Inset",Vector2.zero,Vector2.one*(step-9));
+                            inset.raycastTarget = false;
+                            inset.color = area == Storage.Gear ? new Color(.14f,.24f,.29f) : new Color(.09f,.16f,.22f);
                         }
                         else if (cellSprite != null)
                         {
@@ -166,7 +207,7 @@ namespace Mumei
                 if (!battle)
                 {
                     slot.rectTransform.sizeDelta = Vector2.one * (step - 2);
-                    slot.color = new Color(.45f,.26f,.42f);
+                    slot.color = new Color(.14f,.24f,.29f);
                     Target(slot, area, 0, 0);
                     continue;
                 }
@@ -186,8 +227,7 @@ namespace Mumei
                 var size = grid ? new Vector2(item.Width * step - 4, item.Height * step - 4) : slotSize;
                 var tile = CreateImage(parent, "Item_" + item.Id, pos, size);
                 if (battle) OrnateButton(tile, item.IsConsumable ? "parchment" : item.IsJob ? "crimson" : "iron");
-                else tile.color = item.IsConsumable ? new Color(.22f,.68f,.49f) :
-                    item.IsJob ? new Color(.83f,.31f,.31f) : new Color(.32f,.54f,.8f);
+                else tile.color = new Color(.19f,.16f,.15f);
                 bool wide = size.x > size.y * 1.5f;
                 float iconSize = wide ? size.y - 8 : size.y - 18;
                 var icon = CreateImage(tile.transform, "Insignia", wide ? new Vector2((iconSize - size.x) * .5f + 12, 0) : new Vector2(0, 6), Vector2.one * iconSize);
@@ -211,9 +251,16 @@ namespace Mumei
 
                 Bind(tile, EventTriggerType.PointerEnter, _ =>
                 {
-                    if (moving == null && unlocked) hint.text = item.NameZh + "　·　" + item.DescriptionZh;
+                    if (moving != null || !unlocked) return;
+                    if (!battle) tile.color = new Color(.45f,.33f,.13f);
+                    hint.text = item.NameZh + "　·　" + item.DescriptionZh;
                 });
 
+                if (!battle) Bind(tile, EventTriggerType.PointerExit, _ =>
+                {
+                    tile.color = new Color(.19f,.16f,.15f);
+                    if (moving == null) hint.text = defaultHint;
+                });
                 if (!unlocked) continue;
 
                 if (item.IsConsumable)

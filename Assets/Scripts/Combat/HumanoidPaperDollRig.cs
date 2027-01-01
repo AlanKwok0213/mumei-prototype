@@ -395,7 +395,8 @@ namespace Mumei
 
             bool sevR = lo.Missing(BodyPart.RightArm);
             bool sevL = lo.Missing(BodyPart.LeftArm);
-            bool sevLeg = lo.Missing(BodyPart.Legs);
+            bool missingRightLeg = lo.Missing(BodyPart.RightLeg);
+            bool sevLeg = lo.Missing(BodyPart.LeftLeg);
 
             bool hasBodyCover = !string.IsNullOrEmpty(lo.UnderclothesKey) || !string.IsNullOrEmpty(lo.ArmorKey);
             bool hasFootCover = hasBodyCover || !string.IsNullOrEmpty(lo.BootsKey);
@@ -407,7 +408,7 @@ namespace Mumei
             SetLayer(_imgArmLU, "Base", hasBodyCover ? "" : "base_ArmL_Upper", skin);
             SetLayer(_imgArmLL, "Base", sevL ? "base_ArmL_Severed" : (hasBodyCover ? "" : "base_ArmL_Lower"), sevL ? white : skin);
             SetLayer(_imgLegRU, "Base", hasBodyCover ? "" : "base_LegR_Upper", skin);
-            SetLayer(_imgLegRL, "Base", hasFootCover ? "" : "base_LegR_Lower", skin);
+            SetLayer(_imgLegRL, "Base", missingRightLeg ? "" : hasFootCover ? "" : "base_LegR_Lower", skin);
             SetLayer(_imgLegLU, "Base", hasBodyCover ? "" : "base_LegL_Upper", skin);
             SetLayer(_imgLegLL, "Base", sevLeg ? "base_LegL_Severed" : (hasFootCover ? "" : "base_LegL_Lower"), sevLeg ? white : skin);
 
@@ -438,7 +439,7 @@ namespace Mumei
             SetLayer(_imgArmLUUnder, "Armor", string.IsNullOrEmpty(u) ? "" : u + "_ArmL_Upper", white);
             SetLayer(_imgArmLLUnder, "Armor", string.IsNullOrEmpty(u) || sevL ? "" : u + "_ArmL_Lower", white);
             SetLayer(_imgLegRUUnder, "Armor", string.IsNullOrEmpty(u) ? "" : u + "_LegR_Upper", white);
-            SetLayer(_imgLegRLUnder, "Armor", string.IsNullOrEmpty(u) ? "" : u + "_LegR_Lower", white);
+            SetLayer(_imgLegRLUnder, "Armor", missingRightLeg ? "" : string.IsNullOrEmpty(u) ? "" : u + "_LegR_Lower", white);
             SetLayer(_imgLegLUUnder, "Armor", string.IsNullOrEmpty(u) ? "" : u + "_LegL_Upper", white);
             SetLayer(_imgLegLLUnder, "Armor", string.IsNullOrEmpty(u) || sevLeg ? "" : u + "_LegL_Lower", white);
 
@@ -451,7 +452,7 @@ namespace Mumei
             SetLayer(_imgArmLUArmor, "Armor", string.IsNullOrEmpty(a) ? "" : a + "_ArmL_Upper", white);
             SetLayer(_imgArmLLArmor, "Armor", string.IsNullOrEmpty(a) || sevL ? "" : a + "_ArmL_Lower", white);
             SetLayer(_imgLegRUArmor, "Armor", string.IsNullOrEmpty(a) ? "" : a + "_LegR_Upper", white);
-            SetLayer(_imgLegRLArmor, "Armor", string.IsNullOrEmpty(a) ? "" : a + "_LegR_Lower", white);
+            SetLayer(_imgLegRLArmor, "Armor", missingRightLeg ? "" : string.IsNullOrEmpty(a) ? "" : a + "_LegR_Lower", white);
             SetLayer(_imgLegLUArmor, "Armor", string.IsNullOrEmpty(a) ? "" : a + "_LegL_Upper", white);
             SetLayer(_imgLegLLArmor, "Armor", string.IsNullOrEmpty(a) || sevLeg ? "" : a + "_LegL_Lower", white);
 
@@ -461,7 +462,7 @@ namespace Mumei
             TryResolve(_resHelmet, "Helmet", hKey);
 
             // Boots (hidden on severed leg!)
-            SetLayer(_imgBootsR, "Boots", string.IsNullOrEmpty(lo.BootsKey) ? "" : "boots_LegR_Lower", white);
+            SetLayer(_imgBootsR, "Boots", missingRightLeg ? "" : string.IsNullOrEmpty(lo.BootsKey) ? "" : "boots_LegR_Lower", white);
             SetLayer(_imgBootsL, "Boots", string.IsNullOrEmpty(lo.BootsKey) || sevLeg ? "" : "boots_LegL_Lower", white);
 
             // Right-hand Weapon (hidden when unarmed or right arm severed)

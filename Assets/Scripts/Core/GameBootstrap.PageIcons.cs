@@ -316,13 +316,11 @@ namespace Mumei
                         new Vector2(31, -14), new Vector2(254, 24), detail);
                     effect.color = selected ? CreamText : Ink;
                     effect.raycastTarget = false;
-                    if (selected)
-                    {
-                        var check = CreateText(b.transform, "Selected", 21, TextAnchor.MiddleCenter,
-                            new Vector2(145, 13), new Vector2(32, 30), "✓");
-                        check.color = GoldText;
-                        check.raycastTarget = false;
-                    }
+                    var check = CreateText(b.transform, "Selected", 21, TextAnchor.MiddleCenter,
+                        new Vector2(145, 13), new Vector2(32, 30), "✓");
+                    check.color = GoldText;
+                    check.raycastTarget = false;
+                    check.gameObject.SetActive(selected);
                 }
             }
 

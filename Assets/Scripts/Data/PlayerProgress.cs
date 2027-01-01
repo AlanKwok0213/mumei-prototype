@@ -27,6 +27,16 @@ namespace Mumei
         public int ArmorBlock => (Helmet?.DefenseBonus ?? 0) + (Armor?.DefenseBonus ?? 0) +
                                  (Underclothes?.DefenseBonus ?? 0) + (Boots?.DefenseBonus ?? 0);
         public int MissingLimbs;
+        [SerializeField] int[] bodyWounds;
+        public int[] BodyWounds
+        {
+            get
+            {
+                if (bodyWounds == null || bodyWounds.Length != FighterActor.PartCount)
+                    System.Array.Resize(ref bodyWounds, FighterActor.PartCount);
+                return bodyWounds;
+            }
+        }
         public bool BothArmsMissing =>
             (MissingLimbs & (1 << (int)BodyPart.RightArm)) != 0 &&
             (MissingLimbs & (1 << (int)BodyPart.LeftArm)) != 0;
@@ -83,7 +93,11 @@ namespace Mumei
             var item = Inventory.Find(i => i.Id == id && i.IsConsumable);
             if (item == null) return false;
             if (item.HealAmount > 0) Heal(item.HealAmount);
-            if (item.RestoresLimbs) MissingLimbs = 0;
+            if (item.RestoresLimbs)
+            {
+                MissingLimbs = 0;
+                System.Array.Clear(BodyWounds, 0, FighterActor.PartCount);
+            }
             Inventory.Remove(item);
             Positions.RemoveAll(p => p.Id == id);
             return true;

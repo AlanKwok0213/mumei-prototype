@@ -388,7 +388,7 @@ namespace Mumei
         // =========================================================================
         // UNICORN OVERLORD ORNATE 3-STEP NAMELESS PRISONER CHARACTER CREATION
         // =========================================================================
-        void CreationFrame(int step, string title, string subtitle, UnityAction back, string nextLabel, UnityAction next)
+        Button CreationFrame(int step, string title, string subtitle, UnityAction back, string nextLabel, UnityAction next)
         {
             SetDefaultHudVisible(false);
             ClearTemp(_mapRoot);
@@ -409,10 +409,11 @@ namespace Mumei
             var backBtn = CreateButton(_mapRoot, "返回", new Vector2(-505, -312), new Vector2(178, 54), Navigate(back));
             MakeBackIconButton(backBtn);
 
-            if (next == null) return;
+            if (next == null) return null;
             var nextBtn = CreateButton(_mapRoot, nextLabel, new Vector2(492, -312), new Vector2(228, 56), Navigate(next));
             if (step == 3) StyleParchmentButton(nextBtn, "crimson");
             else MakeStepIcon(nextBtn, true);
+            return nextBtn;
         }
 
         // STEP 1: Independent Head Appearance Swapping inside Gothic Stone & Gold Arch
@@ -441,15 +442,26 @@ namespace Mumei
 
         void ShowBackstoryQuestion(int question)
         {
-            CreationFrame(2, "入獄前身世問答",
-                $"身世抉擇  {question + 1} / 3　·　選擇答案後自動前進，可返回修改。",
-                () => { if (question == 0) Identity(); else ShowBackstoryQuestion(question - 1); }, null, null);
+            int selected = question == 0 ? _progress.Birth : question == 1 ? _progress.Youth : _progress.Motive;
+            var next = CreationFrame(2, "入獄前身世問答",
+                $"身世抉擇  {question + 1} / 3　·　選好答案後，按右下角箭嘴繼續。",
+                () => { if (question == 0) Identity(); else ShowBackstoryQuestion(question - 1); }, "下一步", () =>
+                {
+                    if (selected < 0) return;
+                    if (question == 2) BannerStep();
+                    else ShowBackstoryQuestion(question + 1);
+                });
+            next.name = "BackstoryNext";
+            next.interactable = selected >= 0;
+            var arrow = next.GetComponent<CanvasGroup>();
+            if (!arrow) arrow = next.gameObject.AddComponent<CanvasGroup>();
+            arrow.alpha = next.interactable ? 1f : .32f;
             _mapRoot.Find("CreateBgVeil").gameObject.SetActive(false);
             BuildPrisonerPreview(_mapRoot);
 
             var frame = LoadUiSprite("ui_banner_crimson");
 
-            void QuestionColumn(string header, string intro, string[] options, int selected, System.Action<int> pick)
+            void QuestionColumn(string header, string intro, string[] options, System.Action<int> pick)
             {
                 const float bottomExtension = 40f;
                 var col = CreateImage(_mapRoot, "QCol_" + header, new Vector2(300, -14 - bottomExtension / 2), new Vector2(460, 496 + bottomExtension));
@@ -463,15 +475,29 @@ namespace Mumei
                     new Vector2(0, 119 + bottomExtension / 2), new Vector2(430, 60), intro);
                 story.color = new Color(1f, .94f, .82f);
                 story.raycastTarget = false;
+                var choices = new Button[options.Length];
+                void Mark(int index, bool active)
+                {
+                    var choice = choices[index];
+                    choice.image.overrideSprite = LoadUiSprite(active ? "ui_card_active" : "ui_card_light");
+                    foreach (var text in choice.GetComponentsInChildren<Text>())
+                        if (text.name == "Label" || text.name == "Effect") text.color = active ? CreamText : Ink;
+                    PutPageIcon(choice.transform, "ChoiceIcon", BackstoryIcon(options[index]), new Vector2(-135,0), 56, !active);
+                    choice.transform.Find("Selected")?.gameObject.SetActive(active);
+                }
                 for (int i = 0; i < options.Length; i++)
                 {
                     int idx = i;
-                    var b = CreateButton(col.transform, options[i], new Vector2(0, 46 + bottomExtension / 2 - i * 82), new Vector2(348, 72), Navigate(() =>
+                    var b = choices[i] = CreateButton(col.transform, options[i], new Vector2(0, 46 + bottomExtension / 2 - i * 82), new Vector2(348, 72), () =>
                     {
+                        if (_changingPage) return;
+                        if (selected >= 0) Mark(selected, false);
+                        selected = idx;
                         pick(idx);
-                        if (question == 2) BannerStep();
-                        else ShowBackstoryQuestion(question + 1);
-                    }));
+                        Mark(idx, true);
+                        next.interactable = true;
+                        arrow.alpha = 1f;
+                    });
                     OrnateButton(b.image, selected == idx ? "crimson" : "parchment");
                     var txt = b.GetComponentInChildren<Text>();
                     txt.fontSize = 15;
@@ -482,13 +508,13 @@ namespace Mumei
 
             if (question == 0)
                 QuestionColumn("入獄前身份", "獄卒只記得你的囚號。你低頭看著掌心的繭，\n還記得戴上鐵鐐以前，這雙手靠甚麼謀生？",
-                    Q1Options, _progress.Birth, v => _progress.Birth = v);
+                    Q1Options, v => _progress.Birth = v);
             else if (question == 1)
                 QuestionColumn("入罪緣由", "那天，書記官讀完判詞，便合上了卷宗。\n沒人問過你，那紙罪狀背後究竟發生了甚麼？",
-                    Q2Options, _progress.Youth, v => _progress.Youth = v);
+                    Q2Options, v => _progress.Youth = v);
             else
                 QuestionColumn("越獄之夜", "濃煙鑽進牢房，獄卒腰間的鑰匙叮噹作響。\n火光中，他背向你轉過身去。你如何脫身？",
-                    Q3Options, _progress.Motive, v => _progress.Motive = v);
+                    Q3Options, v => _progress.Motive = v);
             QueueRichPage();
         }
 

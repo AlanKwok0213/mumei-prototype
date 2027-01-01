@@ -202,12 +202,12 @@ namespace Mumei.EditorTools
             var prog = Get(g, "_progress") as PlayerProgress;
             if (prog != null)
             {
-                prog.MissingLimbs |= 1 << (int)BodyPart.Legs;
+                prog.MissingLimbs |= 1 << (int)BodyPart.LeftLeg;
                 Call(g, "RefreshCombatView");
                 player.PlayAnim(RigAnimState.Move, 0.80f);
                 yield return new WaitForSeconds(0.20f);
                 Shot(Path.Combine(OutDir, "motion_stump_limp.png"));
-                prog.MissingLimbs &= ~(1 << (int)BodyPart.Legs);
+                prog.MissingLimbs &= ~(1 << (int)BodyPart.LeftLeg);
                 Call(g, "RefreshCombatView");
             }
 

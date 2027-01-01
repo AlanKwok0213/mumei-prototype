@@ -193,7 +193,17 @@ namespace Mumei.EditorTools
                 var column = GameObject.Find("QCol_" + heading);
                 if (!column || !GameObject.Find("PrisonerPreviewRig"))
                     throw new System.Exception("Missing backstory question or preview: " + heading);
-                column.GetComponentsInChildren<Button>()[1].onClick.Invoke();
+                var advance = GameObject.Find("BackstoryNext").GetComponent<Button>();
+                if (advance.interactable) throw new System.Exception("Unanswered question allowed advance.");
+                var answers = column.GetComponentsInChildren<Button>();
+                answers[0].onClick.Invoke();
+                answers[1].onClick.Invoke();
+                yield return new WaitForSecondsRealtime(.5f);
+                if (!column || !advance.interactable || answers[0].transform.Find("Selected").gameObject.activeSelf ||
+                    !answers[1].transform.Find("Selected").gameObject.activeSelf)
+                    throw new System.Exception("Selection must stay on the current question and allow changes.");
+                if (heading == "入獄前身份") Shot("07a_selected");
+                advance.onClick.Invoke();
                 yield return new WaitForSecondsRealtime(.7f);
                 if (heading == "入獄前身份") Shot("07b_reason");
                 if (heading == "入罪緣由") Shot("07c_escape");
@@ -212,11 +222,34 @@ namespace Mumei.EditorTools
             Call(g, "NextRegion", "");
             yield return null; yield return new WaitForSecondsRealtime(0.45f);
             Shot("09_map");
+            void CheckFlagCenter()
+            {
+                var pole = (RectTransform)Get(g, "pennant");
+                var flag = pole.Find("Standard");
+                if (pole.parent.InverseTransformPoint(flag.position).sqrMagnitude > 1f)
+                    throw new System.Exception("Detail camera lost the player flag.");
+            }
+            CheckFlagCenter();
+            prog.BodyWounds[(int)BodyPart.LeftLeg] = 2;
+            prog.BodyWounds[(int)BodyPart.RightArm] = 1;
+            var restored = JsonUtility.FromJson<PlayerProgress>(JsonUtility.ToJson(prog));
+            if (restored.BodyWounds[(int)BodyPart.LeftLeg] != 2 || restored.BodyWounds[(int)BodyPart.RightLeg] != 0)
+                throw new System.Exception("Leg wounds did not round-trip independently.");
 
             Set(g, "overview", true);
             Call(g, "ShowMap");
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
             Shot("09b_map_overview");
+            var figure = GameObject.Find("MapBody").transform;
+            if (figure.Find("LeftLeg").GetComponent<Image>().color ==
+                figure.Find("RightLeg").GetComponent<Image>().color)
+                throw new System.Exception("Map leg wound colors should differ.");
+            prog.Equip(EquipmentItem.PeasantHood());
+            prog.Equip(EquipmentItem.PeasantTunic());
+            prog.AddToPack(EquipmentItem.BanditBlade());
+            prog.AddToPack(EquipmentItem.RoundShield());
+            prog.AddToPack(EquipmentItem.HealingPotion());
+            prog.AddToPack(EquipmentItem.Bandage());
             Set(g, "overview", false);
             Call(g, "ShowMap");
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
@@ -236,6 +269,17 @@ namespace Mumei.EditorTools
             var map = Get(g, "_map") as MapGenerator;
             if (map != null && map.Nodes != null)
             {
+                var destination = map.Nodes.First(n => n.Available && n.Id != (int)Get(g, "_currentNodeId"));
+                destination.Cleared = true;
+                Call(g, "ShowMap");
+                yield return null;
+                g.StartCoroutine("Travel", destination.Id);
+                yield return new WaitForSecondsRealtime(.2f);
+                CheckFlagCenter();
+                yield return new WaitForSecondsRealtime(.6f);
+                if ((int)Get(g,"_currentNodeId") != destination.Id) throw new System.Exception("Travel failed.");
+                CheckFlagCenter();
+                Shot("10b_arrival");
                 MapNode shop = null, rest = null, ev = null, chest = null;
                 foreach (var n in map.Nodes)
                 {
@@ -278,6 +322,19 @@ namespace Mumei.EditorTools
             Call(g, "ShowRoll");
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
             Shot("16_battle_roll");
+            var duel = (CombatController)Get(g, "_combat");
+            duel.PendingActions[0] = DieFace.Attack;
+            Call(g, "ChooseTarget", false);
+            yield return null;
+            yield return new WaitForSecondsRealtime(.5f);
+            foreach (BodyPart part in System.Enum.GetValues(typeof(BodyPart)))
+                if (!GameObject.Find("Target_" + part)) throw new System.Exception("Missing target: " + part);
+            var armCard = GameObject.Find("Target_RightArm");
+            var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+            UnityEngine.EventSystems.ExecuteEvents.Execute(armCard, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+            yield return new WaitForSecondsRealtime(.25f);
+            Shot("16b_targets");
+            UnityEngine.EventSystems.ExecuteEvents.Execute(armCard, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerExitHandler);
 
             g.TestOpenBattleBagEquipped();
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
