@@ -544,7 +544,7 @@ namespace Mumei
             if (_mapRoot.Find("FieldGuide")) return;
             var guide = Dialog("FieldGuide","旅途指南",new Vector2(820,430));
             const string instructions =
-                "【戰鬥】每回合擲行動骰，持武器或裝備職業道具可重擲一次。\n" +
+                "【戰鬥】每回合可重擲一次，只會重擲未鎖定的骰子。\n" +
                 "面向重要：正擊×1、側擊×1.35、背擊×1.75。\n" +
                 "【探索】事件要求特定行動面，成功有獎，失敗受傷或戰鬥。\n" +
                 "【裝備】戰鬥與寶箱取得，改變骰面與數值。";
@@ -1751,7 +1751,7 @@ namespace Mumei
             DrawBody(plate, wounds, missing, map ? 142 : 200);
         }
 
-        void DrawBody(Transform parent, int[] injuries, int missing, float figH, FighterActor actor = null, bool combo = false)
+        void DrawBody(Transform parent, int[] injuries, int missing, float figH, FighterActor actor = null)
         {
             bool targeting = actor != null;
             float figW = figH * 1.08f;
@@ -1764,11 +1764,10 @@ namespace Mumei
                 var image = CreateImage(parent, part.ToString(), Vector2.zero, new Vector2(figW,figH));
                 image.sprite = LoadSprite("condition_" + part);
                 image.raycastTarget = false;
-                // The battle plate already contains the healthy translucent silhouettes.
                 image.color = severed ? new Color(.36f,.03f,.08f) :
                     wounds >= 2 ? new Color(1,.12f,.08f) :
                     wounds == 1 ? new Color(1,.65f,.1f) :
-                    targeting || parent.parent == _mapRoot ? StatusCream : Color.clear;
+                    StatusCream;
 
                 if (targeting)
                 {
@@ -1785,7 +1784,7 @@ namespace Mumei
                     string partName = part == BodyPart.Head ? "頭" : part == BodyPart.Torso ? "身" :
                         part == BodyPart.LeftArm ? "左手" : part == BodyPart.RightArm ? "右手" :
                         part == BodyPart.LeftLeg ? "左腳" : "右腳";
-                    var btn = CreateButton(parent, "", card, new Vector2(116,62), () => ResolveRound(part, combo));
+                    var btn = CreateButton(parent, "", card, new Vector2(116,62), () => ResolveRound(part));
                     btn.name = "Target_" + part;
                     btn.image.sprite = LoadUiSprite("ui_card_panel");
                     btn.image.type = Image.Type.Sliced;
@@ -1830,12 +1829,12 @@ namespace Mumei
             RenderPart(BodyPart.LeftArm);
         }
 
-        void ResolveRound(BodyPart target, bool combo)
+        void ResolveRound(BodyPart target)
         {
-            if (!animating) StartCoroutine(PlayRound(target, combo));
+            if (!animating) StartCoroutine(PlayRound(target));
         }
 
-        System.Collections.IEnumerator PlayRound(BodyPart target, bool combo)
+        System.Collections.IEnumerator PlayRound(BodyPart target)
         {
             animating = true;
             ClearTemp(_diceRoot);
@@ -1845,13 +1844,13 @@ namespace Mumei
             int enemyLimbsBefore = _combat.Enemy.MissingLimbs;
             int playerLimbsBefore = _combat.Player.MissingLimbs;
             bool strike = _combat.NeedsTarget;
-            bool heavy = _combat.PendingActions.Contains(DieFace.HeavyStrike);
-            bool guard = _combat.PendingActions.Contains(DieFace.Defense) || _combat.PendingActions.Contains(DieFace.Move);
+            bool heavy = _combat.ActiveCount(DieFace.HeavyStrike)>0;
+            bool guard = _combat.ActiveCount(DieFace.Defense)>0 || _combat.ActiveCount(DieFace.Move)>0;
             bool playerUnarmed = _progress.IsUnarmed;
             if (_tripoPreview && strike) _tripoPreview.PlayMove(PlayerMove.Punch);
-            else if (_tripoPreview && _combat.PendingActions.Contains(DieFace.Move)) _tripoPreview.PlayMove(PlayerMove.Jump);
+            else if (_tripoPreview && _combat.ActiveCount(DieFace.Move)>0) _tripoPreview.PlayMove(PlayerMove.Jump);
 
-            _combat.ResolvePlayerActionsInOrder(target, combo);
+            _combat.ResolvePlayerActionsInOrder(target);
 
             bool hit = enemyHp > _combat.Enemy.Hp;
             bool hurt = hp > _combat.Player.Hp;
@@ -1863,7 +1862,7 @@ namespace Mumei
             if (_playerRig != null)
             {
                 if (playerSevered) _playerRig.PlayAnim(RigAnimState.Sever_Disarm, 0.5f);
-                else if (strike) _playerRig.PlayAnim(playerUnarmed ? RigAnimState.Punch : (heavy || combo ? RigAnimState.Heavy : RigAnimState.Attack), 0.50f);
+                else if (strike) _playerRig.PlayAnim(playerUnarmed ? RigAnimState.Punch : (heavy ? RigAnimState.Heavy : RigAnimState.Attack), 0.50f);
                 else if (guard) _playerRig.PlayAnim(RigAnimState.Block, 0.48f);
                 else _playerRig.PlayAnim(RigAnimState.Move, 0.42f);
             }
@@ -1938,11 +1937,11 @@ namespace Mumei
             BuildDiceButtons();
         }
 
-        void ChooseTarget(bool combo)
+        void ChooseTarget()
         {
             if (!_combat.NeedsTarget)
             {
-                ResolveRound(BodyPart.Torso, false);
+                ResolveRound(BodyPart.Torso);
                 return;
             }
             BuildDiceButtons(true);
@@ -1963,9 +1962,9 @@ namespace Mumei
                 }
             }
             var title = CreateText(aim.transform, "AimTitle", 23, TextAnchor.MiddleCenter, new Vector2(0, 208),
-                new Vector2(300, 38), combo ? "◆　連擊瞄準　◆" : "◆　部位瞄準　◆");
+                new Vector2(300, 38), "◆　部位瞄準　◆");
             title.color = GoldText;
-            DrawBody(aim.transform, _combat.Enemy.Wounds, _combat.Enemy.MissingLimbs, 286, _combat.Enemy, combo);
+            DrawBody(aim.transform, _combat.Enemy.Wounds, _combat.Enemy.MissingLimbs, 286, _combat.Enemy);
             CreateText(aim.transform,"AimHint",15,TextAnchor.MiddleCenter,new Vector2(0,-160),new Vector2(350,26),"點選部位攻擊，命中有機會擊落裝備");
             var backDice = CreateButton(aim.transform, "返回骰盤", new Vector2(0, -198), new Vector2(180, 46), ShowRoll);
             Frame(backDice.image, "slate");
@@ -2006,7 +2005,6 @@ namespace Mumei
                 lbl.fontStyle = FontStyle.Bold;
                 lbl.raycastTarget = false;
             }
-            // Old injury-body diagrams are not part of the new battle plate.
 
             // 2. Top Center Compact Embossed Antique-Gold Circular Turn Medallion
             var emblem = CreateImage(_diceRoot, "RoundEmblem", new Vector2(0, 318), new Vector2(84, 84));
@@ -2049,6 +2047,7 @@ namespace Mumei
 
         void DrawDiceCluster(Transform parent,float scale)
         {
+            LoadDiceArt();
             var shadow = CreateImage(parent,"DiceShadow",new Vector2(0,-32)*scale,new Vector2(202,36)*scale);
             shadow.sprite = LoadUiSprite("ui_contact_shadow");
             shadow.color = new Color(0,0,0,.87f);
@@ -2056,10 +2055,12 @@ namespace Mumei
             for (int i=-1;i<=1;i++)
             {
                 var die = CreateImage(parent,"IdleDie_"+(i+1),new Vector2(i*60,i==0 ? 15 : -12)*scale,Vector2.one*(62*scale));
-                die.sprite = LoadSprite(i<0 ? "die_attack" : i==0 ? "die_defense" : "die_heal");
-                die.rectTransform.localRotation = Quaternion.Euler(0,0,-i*13);
-                die.preserveAspect = true;
+                die.color = Color.clear;
                 die.raycastTarget = false;
+                die.transform.localScale = Vector3.one*(.57f*scale);
+                var view = die.gameObject.AddComponent<BattleDieView>();
+                view.Build(_combat.Dice,i+1,i==0 ? DieFace.Defense : DieFace.Attack,diceArt);
+                view.Pose(Quaternion.Euler(-22,26,-i*13));
             }
         }
 
@@ -2100,28 +2101,42 @@ namespace Mumei
 
         Sprite[] diceArt;
         AudioClip diceClack;
+        Vector2[] dieStops;
+        Quaternion[] dieAngles;
+        readonly System.Random tossRandom = new System.Random();
 
-        void DrawRoll(bool animate)
+        void LoadDiceArt()
         {
             if (diceArt == null)
             {
                 diceArt = System.Array.ConvertAll(DieIcons, key => LoadSprite("rune_" + key));
                 diceClack = Resources.Load<AudioClip>("dice_clack");
             }
+        }
+
+        void DrawRoll(bool animate)
+        {
+            LoadDiceArt();
             var panel = DiceCurtain();
             var tray = panel.gameObject.AddComponent<CanvasGroup>();
             var title = CreateText(panel.transform,"RollTitle",28,TextAnchor.MiddleCenter,new Vector2(0,277),
                 new Vector2(800,52),"擲骰中…");
             title.color = GoldText;
-            var rolling = new List<Image>();
-
-            float startX = -(_combat.PendingActions.Count - 1) * 72f;
-            for (int i = 0; i < _combat.PendingActions.Count; i++)
+            int count = _combat.PendingActions.Count;
+            if (animate && !_combat.Dice.RerollUsed)
+            {
+                dieStops = new Vector2[count];
+                dieAngles = new Quaternion[count];
+                for (int i=0;i<count;i++) dieAngles[i] = Quaternion.identity;
+            }
+            var models = new BattleDieView[count];
+            var badges = new Image[count];
+            var locked = _combat.Dice.Locked;
+            for (int i = 0; i < count; i++)
             {
                 var face = _combat.PendingActions[i];
                 int index = i;
-                var locked = _combat.Dice.Locked;
-                var button = CreateButton(panel.transform, "", new Vector2(startX + i * 144, 24), Vector2.one*104, () =>
+                var button = CreateButton(panel.transform, "", dieStops[i], Vector2.one*110, () =>
                 {
                     if (!tray || !tray.isActiveAndEnabled || !tray.interactable) return;
                     if (!locked.Add(index)) locked.Remove(index);
@@ -2130,16 +2145,26 @@ namespace Mumei
                 button.name = "Die_" + i;
                 button.transition = Selectable.Transition.None;
                 button.image.sprite = diceArt[(int)face];
+                button.image.color = Color.clear;
+                var shadow = CreateImage(button.transform,"Shadow",new Vector2(0,-47),new Vector2(154,42));
+                shadow.sprite = LoadUiSprite("ui_contact_shadow");
+                shadow.raycastTarget = false;
+                models[i] = button.gameObject.AddComponent<BattleDieView>();
+                var gear = i<3 ? null : i>=3+_combat.Dice.WeaponFaces.Count ? _progress.Job :
+                    i==3 ? _progress.Weapon : _progress.SecondWeapon;
+                models[i].Build(_combat.Dice,i,face,diceArt,gear);
+                models[i].Pose(dieAngles[i]);
                 string source = i < 3 ? "base" : i < 3 + _combat.Dice.WeaponFaces.Count ? "weapon" : "job";
-                Badge(source, new Vector2(0, -51));
+                badges[i] = Badge(source, new Vector2(0, -54));
+                badges[i].enabled = !animate || locked.Contains(i);
                 if (locked.Contains(i)) Badge("lock", new Vector2(45, 45));
-                else if (animate) rolling.Add(button.image);
 
-                void Badge(string key, Vector2 position)
+                Image Badge(string key, Vector2 position)
                 {
                     var badge = CreateImage(button.transform, key, position, Vector2.one * 32);
                     badge.sprite = LoadSprite("rune_" + key);
                     badge.raycastTarget = false;
+                    return badge;
                 }
             }
 
@@ -2147,7 +2172,7 @@ namespace Mumei
             controls.transform.SetParent(panel.transform,false);
             Button Control(string label, float x, UnityEngine.Events.UnityAction click)
             {
-                var b = CreateButton(controls.transform,label,new Vector2(x,-233),new Vector2(184,56),() =>
+                var b = CreateButton(controls.transform,label,new Vector2(x,-277),new Vector2(184,56),() =>
                 {
                     if (tray && tray.isActiveAndEnabled && tray.interactable) click();
                 });
@@ -2155,102 +2180,96 @@ namespace Mumei
                 b.GetComponentInChildren<Text>().color = CreamText;
                 return b;
             }
-            Control("重擲", -309, () =>
+            Control("重擲", -206, () =>
             {
                 if (_combat.TryReroll()) DrawRoll(true);
             }).interactable = _combat.Dice.CanReroll;
-            Control("依序執行", -103, () => ChooseTarget(false));
-            Control("兩劍連擊", 103, () => ChooseTarget(true))
-                .interactable = _combat.SwordCount >= 2;
-            Control("收起", 309, () => BuildDiceButtons());
+            Control("依序執行", 0, ChooseTarget);
+            Control("收起", 206, () => BuildDiceButtons());
             void Ready()
             {
+                foreach (var badge in badges) badge.enabled = true;
                 tray.interactable = true;
                 controls.SetActive(true);
                 title.text = $"第 {_combat.Round} 回合　·　點選骰子鎖定或解鎖";
             }
-            if (rolling.Count == 0) Ready();
+            if (!animate) Ready();
             else
             {
                 controls.SetActive(false);
                 tray.interactable = false;
-                StartCoroutine(TossDice(tray,rolling,Ready));
+                StartCoroutine(TossDice(tray,models,Ready));
             }
         }
 
-        System.Collections.IEnumerator TossDice(CanvasGroup tray, List<Image> dice, System.Action ready)
+        System.Collections.IEnumerator TossDice(CanvasGroup tray, BattleDieView[] dice, System.Action ready)
         {
-            var slots = dice.ConvertAll(d => d.rectTransform.anchoredPosition);
-            var cubes = new RectTransform[dice.Count];
-            var faces = new Image[dice.Count,6];
-            var shadows = new Image[dice.Count];
-            for (int i=0;i<dice.Count;i++)
+            var locked = _combat.Dice.Locked;
+            var starts = (Vector2[])dieStops.Clone();
+            var travel = new Vector2[dice.Length];
+            var angles = (Quaternion[])dieAngles.Clone();
+            int held = 0;
+            float bottom = locked.Count>0 ? -6 : -165;
+            const float top = 170;
+            Vector2 Track(Vector2 p) => new Vector2(Mathf.PingPong(p.x+518,1036)-518,
+                bottom+Mathf.PingPong(p.y-bottom,top-bottom));
+            for (int i=0;i<dice.Length;i++)
             {
-                dice[i].gameObject.SetActive(false);
-                var shadow = shadows[i] = CreateImage(tray.transform,"Cast_"+i,slots[i],new Vector2(150,48));
-                shadow.sprite = LoadUiSprite("ui_contact_shadow");
-                shadow.raycastTarget = false;
-                shadow.transform.SetAsFirstSibling();
-                var cube = cubes[i] = new GameObject("Tumbling_"+i,typeof(RectTransform)).GetComponent<RectTransform>();
-                cube.SetParent(tray.transform,false);
-                for (int j=0;j<6;j++)
+                if (locked.Contains(i))
                 {
-                    var face = faces[i,j] = CreateImage(cube,"Face",Vector2.zero,Vector2.one*104);
-                    face.raycastTarget = false;
-                    face.sprite = j==0 ? dice[i].sprite : diceArt[(i+j+_combat.Round)%diceArt.Length];
-                    var turn = j<4 ? Quaternion.Euler(0,j*90,0) : Quaternion.Euler(j==4 ? 90 : -90,0,0);
-                    face.rectTransform.localRotation = turn;
-                    face.rectTransform.localPosition = turn*Vector3.back*51;
+                    dieStops[i] = new Vector2((held++-(locked.Count-1)*.5f)*138,-155);
+                    continue;
                 }
+                // Choose a reflected path whose natural endpoint leaves every die clickable.
+                float best = -1;
+                for (int trial=0;trial<96;trial++)
+                {
+                    var path = new Vector2(tossRandom.Next(1150,2450)*(i%2==0 ? -1 : 1),tossRandom.Next(-980,981));
+                    var end = Track(starts[i]+path);
+                    float gap = float.MaxValue;
+                    for (int j=0;j<i;j++)
+                        if (!locked.Contains(j)) gap = Mathf.Min(gap,Vector2.Distance(end,dieStops[j]));
+                    if (gap<=best) continue;
+                    best = gap;
+                    travel[i] = path;
+                    dieStops[i] = end;
+                    if (gap>164) break;
+                }
+                dieAngles[i] = Quaternion.Euler(24,10,tossRandom.Next(-7,8));
             }
-            // Visual paths never consume gameplay RNG. Reflect at the screen edges,
-            // then reduce travel and spin on each impact before snapping to the real face.
             const float duration = 1.42f;
             int impact = 0;
             for (float elapsed = 0; tray && tray.isActiveAndEnabled; elapsed += Time.unscaledDeltaTime)
             {
-                for (int i = 0; i < dice.Count; i++)
+                for (int i = 0; i < dice.Length; i++)
                 {
-                    float t = Mathf.Clamp01(elapsed/(duration+i*.047f));
-                    float travel = 1-(1-t)*(1-t);
-                    float direction = i%2==0 ? -1 : 1;
-                    float angle = (i+1)*2.39996f+_combat.Round*.43f;
-                    float x = Mathf.PingPong(534+direction*travel*(1600+430*Mathf.Cos(angle)),1068)-534;
-                    float y = Mathf.PingPong(173+travel*930*Mathf.Sin(angle),346)-173;
-                    float hop = Mathf.Abs(Mathf.Sin(t*Mathf.PI*4))*Mathf.Pow(1-t,1.35f);
-                    var ground = Vector2.Lerp(new Vector2(x,y),slots[i],Mathf.SmoothStep(0,1,Mathf.InverseLerp(.44f,1,t)));
-                    var cube = cubes[i];
-                    // Keep the near corners behind the canvas clipping plane.
-                    cube.anchoredPosition3D = new Vector3(ground.x,ground.y+hop*88,108);
-                    cube.localScale = Vector3.one*(1+.18f*hop);
-                    cube.localRotation = Quaternion.Euler((1-travel)*720*direction,(1-travel)*(1080+i*90),(1-travel)*540);
-                    shadows[i].rectTransform.anchoredPosition = ground-Vector2.up*50;
-                    shadows[i].color = new Color(0,0,0,.95f-hop*.6f);
-                    for(int j=0;j<6;j++)
+                    var rect = (RectTransform)dice[i].transform;
+                    if (locked.Contains(i))
                     {
-                        var face = faces[i,j];
-                        float facing = (cube.localRotation*face.rectTransform.localRotation*Vector3.forward).z;
-                        face.enabled = facing>0;
-                        float brightness = .56f+.44f*Mathf.Max(0,facing);
-                        face.color = new Color(brightness,brightness,brightness);
+                        rect.anchoredPosition = Vector2.Lerp(starts[i],dieStops[i],Mathf.SmoothStep(0,1,elapsed/.34f));
+                        continue;
                     }
+                    float t = Mathf.Clamp01(elapsed/(duration+i*.047f));
+                    float progress = 1-(1-t)*(1-t);
+                    float direction = i%2==0 ? -1 : 1;
+                    float hop = Mathf.Abs(Mathf.Sin(t*Mathf.PI*4))*Mathf.Pow(1-t,1.35f);
+                    var ground = Track(starts[i]+travel[i]*progress);
+                    rect.anchoredPosition = Vector2.Lerp(starts[i],ground,Mathf.Clamp01(t*10));
+                    var model = (RectTransform)rect.Find("Model");
+                    model.anchoredPosition = Vector2.up*(hop*62);
+                    model.localScale = Vector3.one*(1+.15f*hop);
+                    var spin = Quaternion.Euler(720*direction*progress,1080*progress,720*progress);
+                    dice[i].Pose(spin*Quaternion.Slerp(angles[i],dieAngles[i],progress));
                 }
                 if (elapsed >= (impact+1)*duration/4 && impact<4)
                 {
                     if (diceClack) effects.PlayOneShot(diceClack,.74f-impact*.12f);
                     impact++;
                 }
-                if (elapsed >= duration+(dice.Count-1)*.047f) break;
+                if (elapsed >= duration+(dice.Length-1)*.047f) break;
                 yield return null;
             }
             if (!tray || !tray.isActiveAndEnabled) yield break;
-            for (int i=0;i<dice.Count;i++)
-            {
-                cubes[i].gameObject.SetActive(false);
-                Destroy(cubes[i].gameObject);
-                Destroy(shadows[i].gameObject);
-                dice[i].gameObject.SetActive(true);
-            }
             ready();
         }
 

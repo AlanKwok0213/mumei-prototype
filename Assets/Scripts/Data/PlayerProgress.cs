@@ -52,7 +52,7 @@ namespace Mumei
         public bool HasShield => !HasSecondWeapon && (MissingLimbs & (1 << (int)BodyPart.LeftArm)) == 0 && Shield != null && Shield.IsShield;
         public bool HasJob => Job != null && !string.IsNullOrEmpty(Job.Id);
         public int DiceCount => 3 + (HasWeapon ? 1 : 0) + (HasSecondWeapon ? 1 : 0) + (HasJob ? 1 : 0);
-        public EquipmentItem Weapon = EquipmentItem.WoodenBlade();
+        public EquipmentItem Weapon = EquipmentItem.Fist();
         public EquipmentItem Shield;
         public List<EquipmentItem> Inventory = new List<EquipmentItem>();
         public int CurrentAct = 1;

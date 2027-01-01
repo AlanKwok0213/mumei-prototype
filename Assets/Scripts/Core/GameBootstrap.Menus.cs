@@ -677,28 +677,7 @@ namespace Mumei
             _progress.Hp = _progress.MaxHp;
             _progress.Credit = Mathf.Clamp(_progress.Credit, 0, 100);
             _progress.ArrangeInventory();
-            var rack = Dialog("EscapeRack", "牢門外，挑一件防身之物", new Vector2(780, 380));
-            void Take(int index, string label, EquipmentItem weapon)
-            {
-                float x = (index - 1) * 226;
-                var button = CreateButton(rack, label, new Vector2(x, -40), new Vector2(206, 54), () =>
-                {
-                    if (!rack.gameObject.activeInHierarchy) return;
-                    rack.gameObject.SetActive(false);
-                    _progress.Equip(weapon);
-                    _progress.ArrangeInventory();
-                    Depart(Crests[Mathf.Clamp(crest, 0, Crests.Length - 1)]);
-                });
-                StyleParchmentButton(button);
-                var icon = CreateImage(rack, weapon.Id, new Vector2(x, 45), Vector2.one * 84);
-                icon.sprite = LoadSprite("gear_" + BaseIconKey(weapon.Id));
-                icon.preserveAspect = true;
-                StyleParchmentLabel(CreateText(rack, "Face", 18, TextAnchor.MiddleCenter,
-                    new Vector2(x,-102), new Vector2(212,40), "武器骰 · " + DiceRoller.FaceNameZh(weapon.UpgradeFace)));
-            }
-            Take(0,"日本木刀",EquipmentItem.Starter("japanese"));
-            Take(1,"歐洲木棍",EquipmentItem.Starter("european"));
-            Take(2,"中國木杖",EquipmentItem.Starter("chinese"));
+            Depart(Crests[Mathf.Clamp(crest, 0, Crests.Length - 1)]);
         }
     }
 }

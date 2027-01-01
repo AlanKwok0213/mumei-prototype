@@ -5,28 +5,24 @@ namespace Mumei
 {
     public class DiceRoller
     {
-        public List<DieFace> Faces = new List<DieFace>();
         public List<DieFace> CurrentRoll = new List<DieFace>();
         public bool RerollUsed;
-        public bool RerollGranted;
-        public bool CanReroll => RerollGranted && !RerollUsed && Locked.Count < CurrentRoll.Count;
+        public bool CanReroll => !RerollUsed && Locked.Count < CurrentRoll.Count;
         public readonly HashSet<int> Locked = new HashSet<int>();
         public DieFace? TradeFace;
         public readonly List<DieFace> WeaponFaces = new List<DieFace>();
 
-        DieFace Sample(int index)
+        public DieFace Side(int index, int side)
         {
+            if (index < 3) return side % 2 == 0 ? DieFace.Attack : DieFace.Defense;
             if (index >= 3 && index < 3 + WeaponFaces.Count)
-                return Random.value < .5f ? WeaponFaces[index - 3] : DieFace.Attack;
+                return side < 3 ? WeaponFaces[index - 3] : DieFace.Blank;
             if (index == 3 + WeaponFaces.Count && TradeFace.HasValue)
-                return Random.value < .75f ? TradeFace.Value : DieFace.Move;
-            return Faces[Random.Range(0, Faces.Count)];
+                return side < 3 ? TradeFace.Value : DieFace.Blank;
+            throw new System.ArgumentOutOfRangeException(nameof(index));
         }
 
-        public void SetFaces(List<DieFace> faces)
-        {
-            Faces = new List<DieFace>(faces);
-        }
+        DieFace Sample(int index) => Side(index, Random.Range(0,6));
 
         public List<DieFace> Roll(int count)
         {

@@ -116,7 +116,6 @@ namespace Mumei.EditorTools
                     var buttons = Object.FindObjectsOfType<Button>().Where(b => b.IsInteractable()).ToArray();
                     Button Find(string prefix) => buttons.FirstOrDefault(b => b.name.StartsWith("Btn_" + prefix));
                     if (GameObject.Find("NodeResult") && Find("繼續")) { Find("繼續").onClick.Invoke(); continue; }
-                    if (Find("日本木刀")) { Find("日本木刀").onClick.Invoke(); continue; }
                     var forward = buttons.FirstOrDefault(b => b.name == "BackstoryNext" || b.name == "PrisonUnlock");
                     if (forward) { forward.onClick.Invoke(); continue; }
                     var choices = buttons.Where(b => b.transform.parent.name.StartsWith("QCol_"))
@@ -144,7 +143,7 @@ namespace Mumei.EditorTools
                         Find("擲骰子").onClick.Invoke();
                         if (!jobVerified && reloaded)
                         {
-                            if (GameBootstrap.Instance.Progress.Job?.Id != "medic" || GameBootstrap.Instance.Combat.PendingActions.Count != 5)
+                            if (GameBootstrap.Instance.Progress.Job?.Id != "medic" || GameBootstrap.Instance.Combat.PendingActions.Count != GameBootstrap.Instance.Progress.DiceCount)
                                 throw new System.Exception("Missing profession die after reload");
                             jobVerified = true;
                         }
@@ -183,7 +182,7 @@ namespace Mumei.EditorTools
                         if (Find("擲骰 ×")) Capture("Battle" + islands);
                         if (Find("收起行囊")) Capture("Wardrobe");
                         if (Find("行囊")) Capture("Map" + islands);
-                        if (Find("兩劍連擊")) Capture("Dice");
+                        if (Find("依序執行")) Capture("Dice");
                     }
                     var menu = buttons.FirstOrDefault(b => b.name == (reloaded ? "TitleBtn_1" : "TitleBtn_0"));
                     if (menu) { menu.onClick.Invoke(); continue; }
@@ -249,7 +248,7 @@ namespace Mumei.EditorTools
                         var next = Find("魔王") ?? Find("世界頭目") ?? Find("殘跡") ?? Find("篝火") ?? Find("·") ?? nodes.FirstOrDefault();
                         if (next) { next.onClick.Invoke(); continue; }
                     }
-                    string[] actions = { "卷宗 1", "下一步", "出發", "離開", "擲行動骰", "繼續", "迎戰", "兩劍連擊", "依序執行", "讀取戰前" };
+                    string[] actions = { "卷宗 1", "下一步", "出發", "離開", "擲行動骰", "繼續", "迎戰", "依序執行", "讀取戰前" };
                     var action = actions.Select(Find).FirstOrDefault(b => b != null);
                     if (action) { action.onClick.Invoke(); continue; }
                     Debug.LogError("Unexpected UI: " + string.Join(",",buttons.Select(b => b.name)));

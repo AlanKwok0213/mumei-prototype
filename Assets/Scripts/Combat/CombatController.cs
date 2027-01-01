@@ -13,8 +13,15 @@ namespace Mumei
         public CombatPhase Phase = CombatPhase.PlayerRoll;
         public List<DieFace> PendingActions => Dice.CurrentRoll;
         public int Round { get; private set; }
-        public int SwordCount => PendingActions.FindAll(f => f == DieFace.Attack).Count;
-        public bool NeedsTarget => (SwordCount > 0 || PendingActions.Contains(DieFace.HeavyStrike)) && Player != null && Player.CanAttack;
+        public int ActiveCount(DieFace face)
+        {
+            int count = 0;
+            for (int i=0;i<PendingActions.Count;i++)
+                if ((i<3 || Dice.Locked.Contains(i)) && PendingActions[i]==face) count++;
+            return count;
+        }
+        public int SwordCount => ActiveCount(DieFace.Attack);
+        public bool NeedsTarget => (SwordCount > 0 || ActiveCount(DieFace.HeavyStrike)>0) && Player != null && Player.CanAttack;
         public string LogZh = "";
         public PlayerProgress Progress;
         public bool IsElite;
@@ -79,7 +86,6 @@ namespace Mumei
 
             SetupEnemyLoadout(boss ? "boss" : elite ? "sentinel" : "bandit");
 
-            Dice.SetFaces(progress.BuildDieFaces());
             Phase = CombatPhase.PlayerRoll;
             PendingActions.Clear();
             Round = 1;
@@ -149,15 +155,13 @@ namespace Mumei
             Player.ResetBlock();
             Player.FocusBonus = 0;
             SyncPlayerEquipment();
-            Dice.SetFaces(Progress.BuildDieFaces());
             Dice.WeaponFaces.Clear();
             if (Progress.HasWeapon) Dice.WeaponFaces.Add(Progress.Weapon.UpgradeFace);
             if (Progress.HasSecondWeapon) Dice.WeaponFaces.Add(Progress.SecondWeapon.UpgradeFace);
             Dice.TradeFace = Progress.HasJob ? Progress.Job.UpgradeFace : (DieFace?)null;
-            Dice.RerollGranted = Progress.HasWeapon || Progress.HasJob;
             var roll = Dice.Roll(Progress.DiceCount);
             Phase = CombatPhase.PlayerAssign;
-            AppendLog("擲骰：" + DescribeRoll(roll) + (Dice.RerollGranted ? "（可重擲一次）" : "（無重擲）"));
+            AppendLog("擲骰：" + DescribeRoll(roll) + "（可重擲一次）");
         }
 
         public bool TryReroll()
@@ -167,21 +171,17 @@ namespace Mumei
             return true;
         }
 
-        public void ResolvePlayerActionsInOrder(BodyPart target, bool combo)
+        public void ResolvePlayerActionsInOrder(BodyPart target)
         {
             if (Phase != CombatPhase.PlayerAssign) return;
             Phase = CombatPhase.PlayerResolve;
             LastStrippedZh = "";
-            int paired = combo && SwordCount >= 2 ? 2 : 0;
-            foreach (var face in PendingActions)
+            for (int i=0;i<PendingActions.Count;i++)
             {
+                if (i>=3 && !Dice.Locked.Contains(i)) continue;
+                var face = PendingActions[i];
                 if (!Enemy.IsAlive) break;
-                if (face == DieFace.Attack && paired > 0)
-                {
-                    if (paired-- == 1) continue;
-                    ResolveFace(Player, Enemy, face, true, target, true);
-                }
-                else ResolveFace(Player, Enemy, face, true, target);
+                ResolveFace(Player, Enemy, face, true, target);
             }
             PendingActions.Clear();
 
@@ -295,7 +295,7 @@ namespace Mumei
         }
 
         void ResolveFace(FighterActor self, FighterActor other, DieFace face, bool isPlayer,
-            BodyPart target = BodyPart.Torso, bool combo = false)
+            BodyPart target = BodyPart.Torso)
         {
             switch (face)
             {
@@ -330,7 +330,6 @@ namespace Mumei
                         dmg = ActionResolver.ComputeAttackDamage(self, other, heavy, weaponBonus);
                     }
                     self.FocusBonus = 0;
-                    if (combo) dmg = dmg * 2 + 2;
 
                     int lost = other.ApplyDamage(dmg);
                     if (lost > 0)
@@ -346,7 +345,6 @@ namespace Mumei
                             {
                                 Progress.MissingLimbs = other.MissingLimbs;
                                 SyncPlayerEquipment();
-                                Dice.SetFaces(Progress.BuildDieFaces());
                             }
                         }
                         if (!other.IsPlayer)
@@ -354,7 +352,7 @@ namespace Mumei
                             TryStripEnemyGear(other, target, severedNow);
                         }
                     }
-                    string style = unarmed ? "空手拳擊" : (combo ? "連擊" : heavy ? "重擊" : "斬擊");
+                    string style = unarmed ? "空手拳擊" : heavy ? "重擊" : "斬擊";
                     AppendLog(self.NameZh + "衝刺發動" + style + "，造成 " + lost + " 傷害" +
                               (lost < dmg ? "（擋去 " + (dmg - lost) + "）" : "") + "。");
                     break;

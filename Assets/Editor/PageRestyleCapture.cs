@@ -350,8 +350,8 @@ namespace Mumei.EditorTools
             var crestSprite = symbol.sprite;
             unlock.onClick.Invoke();
             yield return new WaitForSecondsRealtime(.9f);
-            Shot("08b_weapons");
-            GameObject.Find("Btn_日本木刀").GetComponent<Button>().onClick.Invoke();
+            if (!g.Progress.IsUnarmed || GameObject.Find("EscapeRack") || g.Progress.Inventory.Any(item => item.IsWeapon))
+                throw new System.Exception("Unexpected starting weapon");
             yield return null;
             var standard = ((Transform)Get(g,"pennant")).Find("Standard");
             if (standard.GetComponent<Image>().sprite != clothSprite || standard.Find("Crest").GetComponent<Image>().sprite != crestSprite)
@@ -526,21 +526,25 @@ namespace Mumei.EditorTools
             if (!result.SequenceEqual(duel.PendingActions) || !DiceButton("Btn_依序執行").IsInteractable())
                 throw new System.Exception("Dice failed to settle");
             Shot("16_battle_roll");
-            duel.Dice.RerollGranted = true;
+            if (result.Length != 3 || result.Any(face => face != DieFace.Attack && face != DieFace.Defense))
+                throw new System.Exception("Invalid unarmed dice");
+            var held = DiceButton("Die_0").image.rectTransform.anchoredPosition;
+            if (!DiceButton("Btn_重擲").IsInteractable()) throw new System.Exception("Unarmed reroll disabled");
             DiceButton("Die_0").onClick.Invoke();
             yield return null;
-            var held = DiceButton("Die_0").image.rectTransform.anchoredPosition;
+            if (DiceButton("Die_0").image.rectTransform.anchoredPosition != held)
+                throw new System.Exception("Lock changed landing position");
             DiceButton("Btn_重擲").onClick.Invoke();
             yield return new WaitForSecondsRealtime(.4f);
-            if (DiceButton("Die_0").image.rectTransform.anchoredPosition != held || duel.PendingActions[0] != result[0])
-                throw new System.Exception("Locked die moved");
+            if (DiceButton("Die_0").image.rectTransform.anchoredPosition != new Vector2(0,-155) || duel.PendingActions[0] != result[0])
+                throw new System.Exception("Locked die failed to dock");
             Shot("16a_locked");
             yield return new WaitForSecondsRealtime(1.8f);
             if (duel.Dice.CanReroll || duel.PendingActions[0] != result[0])
                 throw new System.Exception("Reroll limit or lock failed");
             DiceButton("Die_0").onClick.Invoke();
             duel.PendingActions[0] = DieFace.Attack;
-            Call(g, "ChooseTarget", false);
+            Call(g, "ChooseTarget");
             yield return null;
             yield return new WaitForSecondsRealtime(.5f);
             foreach (BodyPart part in System.Enum.GetValues(typeof(BodyPart)))
