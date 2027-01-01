@@ -435,7 +435,7 @@ namespace Mumei
 
         void TitleMenu(int index, float x, float y, float w, float h, float phase, UnityEngine.Events.UnityAction action)
         {
-            var button = CreateButton(_mapRoot, "", new Vector2(x, y), new Vector2(w, h), action);
+            var button = CreateButton(_mapRoot, "", new Vector2(x, y), new Vector2(w, h), Navigate(action));
             button.image.color = Color.clear;
             button.transition = Selectable.Transition.None;
             button.gameObject.name = "TitleBtn_" + index;
@@ -500,15 +500,15 @@ namespace Mumei
                 var save = used ? JsonUtility.FromJson<Checkpoint>(PlayerPrefs.GetString(Key(index))) : null;
                 int y = 90 + (i - 1) * 61;
                 string detail = used ? $"{save.player.HeroNameZh}　　第 {save.player.CurrentAct} 區　　{save.player.Turns} 回合" : create ? "空白　·　開始新旅途" : "空白　·　尚未存檔";
-                var row = Tab($"卷宗 {index}　　　" + detail,320,y,406,49,used,() =>
+                var row = Tab($"卷宗 {index}　　　" + detail,320,y,406,49,used,Navigate(() =>
                 {
                     if (!create) { LoadRun(index); return; }
                     slot = index;
                     if (!used) { StartRun(); return; }
                     Panel($"卷宗 {index}　·　出發時會覆蓋原有旅途");
-                    Option("確認新旅途", 40, StartRun);
-                    Option("返回選擇卷宗", -40, () => Slots(true));
-                });
+                    Option("確認新旅途", 40, Navigate(StartRun));
+                    Option("返回選擇卷宗", -40, Navigate(() => Slots(true)));
+                }));
                 if (used) Portrait(save.player,143,y,42);
                 row.interactable = create || used;
             }
@@ -520,7 +520,7 @@ namespace Mumei
             if (!PlayerPrefs.HasKey(Key(index)))
             {
                 Panel("未有存檔");
-                Option("選擇其他卷宗", 0, () => Slots(false));
+                Option("選擇其他卷宗", 0, Navigate(() => Slots(false)));
                 return;
             }
             var save = JsonUtility.FromJson<Checkpoint>(PlayerPrefs.GetString(Key(index)));

@@ -134,8 +134,12 @@ namespace Mumei.EditorTools
             yield return new WaitForSecondsRealtime(0.6f);
             Shot("01_title");
 
-            Call(g, "Slots", true);
+            GameObject.Find("TitleBtn_0").GetComponent<Button>().onClick.Invoke();
+            if (PlayerPrefs.GetInt("mumei.motion", 1) != 0 && !GameObject.Find("PageCurtain"))
+                throw new System.Exception("Missing title transition");
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            if (GameObject.Find("PageCurtain") || !GameObject.Find("V16_2"))
+                throw new System.Exception("Title transition did not reach slots");
             Shot("02_slots_new");
 
             Call(g, "Slots", false);
@@ -156,6 +160,20 @@ namespace Mumei.EditorTools
             g.TestOpenCreation(1);
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
             Shot("06_creation_identity");
+            var previewRig = GameObject.Find("PrisonerPreviewRig");
+            var mapGroup = GameObject.Find("MapRoot").GetComponent<CanvasGroup>();
+            foreach (var control in new[] { "Next_hair", "Next_hair", "Prev_hair", "Next_beard", "Next_skin", "Next_scar", "MaskToggle", "MaskToggle" })
+            {
+                var button = GameObject.Find(control).GetComponent<Button>();
+                var value = button.transform.parent.Find("Value").GetComponent<Text>();
+                string previous = value.text;
+                button.onClick.Invoke();
+                yield return null;
+                if (!value || value.text == previous || !previewRig || mapGroup.alpha < .999f || GameObject.Find("PageCurtain"))
+                    throw new System.Exception("Appearance change failed or replayed page transition: " + control);
+            }
+            yield return new WaitForSecondsRealtime(.4f);
+            if (GameObject.Find("GoldSweep")) throw new System.Exception("Selection effect did not finish.");
 
             g.TestOpenCreation(2);
             yield return null; yield return new WaitForSecondsRealtime(0.7f);

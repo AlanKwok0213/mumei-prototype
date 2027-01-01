@@ -363,7 +363,7 @@ namespace Mumei
 
             var entrance = _mapRoot.GetComponent<UiEntranceFx>();
             if (entrance == null) entrance = _mapRoot.gameObject.AddComponent<UiEntranceFx>();
-            if (PlayerPrefs.GetInt("mumei.motion", 1) != 0) entrance.Replay();
+            if (_changingPage && PlayerPrefs.GetInt("mumei.motion", 1) != 0) entrance.Replay();
             else entrance.Finish();
 
         }

@@ -104,6 +104,49 @@ namespace Mumei
         }
 
         /// <summary>Warm title landscape + parchment dialog plate for shop / ending / simple overlays.</summary>
+        bool _changingPage;
+
+        UnityAction Navigate(UnityAction open) => () =>
+        {
+            if (_changingPage) return;
+            if (PlayerPrefs.GetInt("mumei.motion", 1) == 0) open();
+            else StartCoroutine(FadePage(open));
+        };
+
+        System.Collections.IEnumerator FadePage(UnityAction open)
+        {
+            var curtain = CreateImage(_canvas.transform, "PageCurtain", Vector2.zero, Vector2.zero);
+            var rect = curtain.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            curtain.raycastTarget = true;
+            _changingPage = true;
+            try
+            {
+                yield return Fade(0, 1, .16f);
+                open();
+                rect.SetAsLastSibling();
+                yield return null;
+                yield return Fade(1, 0, .26f);
+            }
+            finally
+            {
+                _changingPage = false;
+                if (curtain) Destroy(curtain.gameObject);
+            }
+
+            System.Collections.IEnumerator Fade(float from, float to, float duration)
+            {
+                for (float elapsed = 0; elapsed < duration; elapsed += Time.unscaledDeltaTime)
+                {
+                    curtain.color = new Color(.035f, .026f, .032f, Mathf.SmoothStep(from, to, elapsed / duration));
+                    yield return null;
+                }
+                curtain.color = new Color(.035f, .026f, .032f, to);
+            }
+        }
+
         void PaintedBackdrop(string name, bool town = false, float veilOpacity = .58f)
         {
             var art = new GameObject(name, typeof(RawImage)).GetComponent<RawImage>();
@@ -176,11 +219,11 @@ namespace Mumei
             var panel = CreateImage(_mapRoot, "MenuPanel", new Vector2(0, 4), new Vector2(920, 690));
             OrnatePanel(panel, "parchment");
             panel.raycastTarget = false;
-            var backBtn = CreateButton(_mapRoot, "返回", AtPage(67, 328), new Vector2(164, 60), back);
+            var backBtn = CreateButton(_mapRoot, "返回", AtPage(67, 328), new Vector2(164, 60), Navigate(back));
             MakeBackIconButton(backBtn);
             if (next != null)
             {
-                var nextBtn = CreateButton(_mapRoot, number == 6 ? "出發" : "下一步", AtPage(573, 330), new Vector2(164, 60), next);
+                var nextBtn = CreateButton(_mapRoot, number == 6 ? "出發" : "下一步", AtPage(573, 330), new Vector2(164, 60), Navigate(next));
                 if (number == 6) StyleParchmentButton(nextBtn, "crimson");
                 else MakeStepIcon(nextBtn, true);
             }
@@ -363,11 +406,11 @@ namespace Mumei
 
             if (step > 1) CreationIcons(header.transform, step, new Vector2(403, 0));
 
-            var backBtn = CreateButton(_mapRoot, "返回", new Vector2(-505, -312), new Vector2(178, 54), back);
+            var backBtn = CreateButton(_mapRoot, "返回", new Vector2(-505, -312), new Vector2(178, 54), Navigate(back));
             MakeBackIconButton(backBtn);
 
             if (next == null) return;
-            var nextBtn = CreateButton(_mapRoot, nextLabel, new Vector2(492, -312), new Vector2(228, 56), next);
+            var nextBtn = CreateButton(_mapRoot, nextLabel, new Vector2(492, -312), new Vector2(228, 56), Navigate(next));
             if (step == 3) StyleParchmentButton(nextBtn, "crimson");
             else MakeStepIcon(nextBtn, true);
         }
@@ -423,12 +466,12 @@ namespace Mumei
                 for (int i = 0; i < options.Length; i++)
                 {
                     int idx = i;
-                    var b = CreateButton(col.transform, options[i], new Vector2(0, 46 + bottomExtension / 2 - i * 82), new Vector2(348, 72), () =>
+                    var b = CreateButton(col.transform, options[i], new Vector2(0, 46 + bottomExtension / 2 - i * 82), new Vector2(348, 72), Navigate(() =>
                     {
                         pick(idx);
                         if (question == 2) BannerStep();
                         else ShowBackstoryQuestion(question + 1);
-                    });
+                    }));
                     OrnateButton(b.image, selected == idx ? "crimson" : "parchment");
                     var txt = b.GetComponentInChildren<Text>();
                     txt.fontSize = 15;
@@ -558,6 +601,8 @@ namespace Mumei
                 BannerStep();
             });
             QueueRichPage();
+            if (!_changingPage && PlayerPrefs.GetInt("mumei.motion", 1) != 0)
+                StartCoroutine(GoldSweep(preview.rectTransform));
             OrnateButton(rndBtn.image, "parchment");
             StyleParchmentLabel(rndBtn.GetComponentInChildren<Text>());
         }

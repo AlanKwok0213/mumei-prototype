@@ -71,17 +71,27 @@ namespace Mumei
             sheet.raycastTarget = false;
             var root = sheet.transform;
 
-            BuildPrisonerPreview(root);
-            BuildAppearanceRows(root);
+            BuildAppearanceRows(root, BuildPrisonerPreview(root));
         }
 
-        void BuildPrisonerPreview(Transform root)
+        HumanoidPaperDollRig BuildPrisonerPreview(Transform root)
         {
             var shadow = StatusImage(root, "FootShadow", new Vector2(-318f, -236f), new Vector2(250f, 46f), "ui_contact_shadow", new Color(0f, 0f, 0f, 0.75f));
             var rig = HumanoidPaperDollRig.Create(root, "PrisonerPreviewRig", new Vector2(-318f, -232f), 1.22f);
             rig.IsCombatStance = false;
             rig.ApplyPlayer(_progress);
             rig.PlayAnim(RigAnimState.Idle);
+            UpdateAppearance(rig);
+            var capPlate = StatusImage(root, "PreviewCapPlate", new Vector2(-318f, -268f), new Vector2(440f, 34f), "ui_row_teal", Color.white);
+            capPlate.type = Image.Type.Sliced;
+            capPlate.pixelsPerUnitMultiplier = 3.2f;
+            StatusText(root, "PreviewCap", 15, TextAnchor.MiddleCenter, new Vector2(-318f, -268f), new Vector2(430f, 26f),
+                "初始狀態：赤身粗布纏腰 · 斷裂鐵鐐 · 空手拳擊", new Color(0.90f, 0.82f, 0.64f, 1f));
+            return rig;
+        }
+
+        void UpdateAppearance(HumanoidPaperDollRig rig)
+        {
             int skin = Mathf.Clamp(_progress.Skin, 0, 3);
             rig.SetPaintedCombat("paint_creation_skin_" + skin);
             int hair = Mathf.Clamp(_progress.Hair, 0, 3);
@@ -92,16 +102,37 @@ namespace Mumei
             else
                 rig.SetPaintedOverlays(new[] { "feat_hair_" + hair, "feat_beard_" + beard, "feat_scar_" + scar });
 
-            var capPlate = StatusImage(root, "PreviewCapPlate", new Vector2(-318f, -268f), new Vector2(440f, 34f), "ui_row_teal", Color.white);
-            capPlate.type = Image.Type.Sliced;
-            capPlate.pixelsPerUnitMultiplier = 3.2f;
-            StatusText(root, "PreviewCap", 15, TextAnchor.MiddleCenter, new Vector2(-318f, -268f), new Vector2(430f, 26f),
-                "初始狀態：赤身粗布纏腰 · 斷裂鐵鐐 · 空手拳擊", new Color(0.90f, 0.82f, 0.64f, 1f));
-
         }
 
-        void BuildAppearanceRows(Transform root)
+        System.Collections.IEnumerator GoldSweep(RectTransform track)
         {
+            var glint = StatusImage(track, "GoldSweep", Vector2.zero, new Vector2(16, 16),
+                "ui_status_diamond", Color.white);
+            glint.raycastTarget = false;
+            for (float t = 0; glint && t < 1; t += Time.unscaledDeltaTime / .32f)
+            {
+                glint.rectTransform.anchoredPosition = new Vector2(Mathf.SmoothStep(-.48f, .48f, t) * track.rect.width, 0);
+                glint.color = new Color(1f, .92f, .62f, Mathf.Sin(t * Mathf.PI));
+                yield return null;
+            }
+            if (glint) Destroy(glint.gameObject);
+        }
+
+        void BuildAppearanceRows(Transform root, HumanoidPaperDollRig rig)
+        {
+            void RefreshRow(Transform row, string value, string badge, float fraction)
+            {
+                UpdateAppearance(rig);
+                var label = row.Find("Value").GetComponent<Text>();
+                label.text = value;
+                row.Find("Badge/BadgeText").GetComponent<Text>().text = badge;
+                var track = row.Find("BarTrack").GetComponent<RectTransform>();
+                row.Find("BarFill").GetComponent<RectTransform>().sizeDelta = new Vector2(track.rect.width * fraction, 5);
+                if (PlayerPrefs.GetInt("mumei.motion", 1) == 0) return;
+                label.canvasRenderer.SetColor(new Color(1f, .72f, .32f));
+                label.CrossFadeColor(Color.white, .32f, true, false);
+                StartCoroutine(GoldSweep(track));
+            }
             const float rowL = 70f;     // row plate left edge
             const float rowR = 556f;    // row plate right edge (badge overlaps)
             const float rowH = 54f;
@@ -196,24 +227,27 @@ namespace Mumei
                 var btn = hit.gameObject.AddComponent<Button>();
                 btn.targetGraphic = hit;
                 btn.onClick.AddListener(() => { if (effects != null && clickSound != null) effects.PlayOneShot(clickSound); });
-                btn.onClick.AddListener(() => { _progress.ShadowMask = !_progress.ShadowMask; Identity(); });
+                btn.onClick.AddListener(() =>
+                {
+                    bool enabledMask = _progress.ShadowMask = !_progress.ShadowMask;
+                    RefreshRow(pr, enabledMask ? "開啟（黑面白瞳）" : "關閉（顯示面容）",
+                        enabledMask ? "開" : "關", enabledMask ? 1f : 0f);
+                });
             }
 
             void CycleRow(int index, string key, string icon, string label, string[] options, int current, System.Action<int> set, Color bar)
             {
                 int cur = Mathf.Clamp(current, 0, options.Length - 1);
                 var pr = Row(index, key, icon, label, (cur + 1f) / options.Length, bar, (cur + 1).ToString());
-                StatusChevron(pr, "Prev_" + key, new Vector2(-rowW * 0.5f + 292f, 4f), true, () =>
+                void Change(int direction)
                 {
-                    set((cur + options.Length - 1) % options.Length);
-                    Identity();
-                });
+                    cur = (cur + direction + options.Length) % options.Length;
+                    set(cur);
+                    RefreshRow(pr, options[cur], (cur + 1).ToString(), (cur + 1f) / options.Length);
+                }
+                StatusChevron(pr, "Prev_" + key, new Vector2(-rowW * 0.5f + 292f, 4f), true, () => Change(-1));
                 StatusText(pr, "Value", 23, TextAnchor.MiddleCenter, new Vector2(-rowW * 0.5f + 372f, 4f), new Vector2(130f, 34f), options[cur], StatusValue);
-                StatusChevron(pr, "Next_" + key, new Vector2(-rowW * 0.5f + 452f, 4f), false, () =>
-                {
-                    set((cur + 1) % options.Length);
-                    Identity();
-                });
+                StatusChevron(pr, "Next_" + key, new Vector2(-rowW * 0.5f + 452f, 4f), false, () => Change(1));
             }
 
             CycleRow(2, "hair", "ui_pageico_comb", "髮型樣式", HairNames, _progress.Hair, v => { _progress.Hair = v; }, brassLight);
