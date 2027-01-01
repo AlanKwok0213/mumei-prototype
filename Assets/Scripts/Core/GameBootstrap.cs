@@ -1539,7 +1539,7 @@ namespace Mumei
 
             _combat.OnGearStripped = (actor, part, item) =>
             {
-                if (!actor.IsPlayer) _tripoPreview.ShowEnemy(actor,EnemySpot.x-PlayerSpot.x);
+                if (!actor.IsPlayer) _tripoPreview.ShowEnemy(actor,EnemySpot.x-PlayerSpot.x,_progress.CurrentAct);
                 Toast("擊落裝備：【" + item.NameZh + "】已入戰利品池！");
             };
 
@@ -1698,20 +1698,15 @@ namespace Mumei
                 }
                 _playerRig.SetPaintedOverlays(System.Array.Empty<string>());
             }
-            _tripoPreview.ShowEnemy(_combat.Enemy,EnemySpot.x-PlayerSpot.x);
+            _tripoPreview.ShowEnemy(_combat.Enemy,EnemySpot.x-PlayerSpot.x,_progress.CurrentAct);
 
-            if (_playerHpFill != null)
-                _playerHpFill.rectTransform.localScale = new Vector3(Mathf.Clamp01((float)_combat.Player.Hp / Mathf.Max(1, _combat.Player.MaxHp)), 1, 1);
-            if (_enemyHpFill != null)
-                _enemyHpFill.rectTransform.localScale = new Vector3(Mathf.Clamp01((float)_combat.Enemy.Hp / Mathf.Max(1, _combat.Enemy.MaxHp)), 1, 1);
+            ShowCombatHp(_combat.Player.Hp, _combat.Enemy.Hp);
 
             string pStyle = _progress.IsUnarmed ? "拳" : _progress.Weapon.NameZh;
             string eStyle = _combat.Enemy.HasActiveWeapon ? _combat.Enemy.EquipWeapon.NameZh : "空手拳";
             string pFocus = _combat.Player.FocusBonus > 0 ? $" · 蓄+{_combat.Player.FocusBonus}" : "";
             DrawCondition(_combatRoot, "PlayerBody", new Vector2(-532,67), _combat.Player.Wounds, _combat.Player.MissingLimbs);
             DrawCondition(_combatRoot, "EnemyBody", new Vector2(546,67), _combat.Enemy.Wounds, _combat.Enemy.MissingLimbs);
-            _playerHpText.text = $"{_combat.Player.Hp}/{_combat.Player.MaxHp}";
-            _enemyHpText.text = $"{_combat.Enemy.Hp}/{_combat.Enemy.MaxHp}";
             if (_playerBlockText != null) _playerBlockText.text = _combat.Player.Block.ToString();
             if (_enemyBlockText != null) _enemyBlockText.text = _combat.Enemy.Block.ToString();
             _logText.text = _combat.LogZh;
@@ -1817,12 +1812,24 @@ namespace Mumei
             if (!animating) StartCoroutine(PlayRound(target));
         }
 
+        void ShowCombatHp(int player, int enemy)
+        {
+            void SetHp(Image fill, Text label, int hp, int max)
+            {
+                label.text = $"{hp}/{max}";
+                if (fill) fill.rectTransform.localScale = new Vector3(Mathf.Clamp01((float)hp / Mathf.Max(1, max)), 1, 1);
+            }
+            SetHp(_playerHpFill, _playerHpText, player, _combat.Player.MaxHp);
+            SetHp(_enemyHpFill, _enemyHpText, enemy, _combat.Enemy.MaxHp);
+        }
+
         System.Collections.IEnumerator PlayRound(BodyPart target)
         {
             animating = true;
             ClearTemp(_diceRoot);
             var a = PlayerSpot;
             var b = EnemySpot;
+            int playerHp = _combat.Player.Hp, enemyHp = _combat.Enemy.Hp;
             _combat.ResolvePlayerActionsInOrder(target);
             DrawBattleDockInventory();
             foreach (var action in _combat.Exchanges)
@@ -1830,7 +1837,8 @@ namespace Mumei
                 bool brace = action.label == "舉盾";
                 bool dodge = action.label == "側步";
                 _tripoPreview.Exchange(action.player, action.label);
-                var at = action.player || brace ? b : a;
+                bool onEnemy = action.player != brace;
+                var at = onEnemy ? b : a;
                 var caption = CreateText(_combatRoot,"Damage",30,TextAnchor.MiddleCenter,at+Vector2.up*210,
                     new Vector2(260,60),action.label+(action.damage>0 ? $"  −{action.damage}" : ""));
                 caption.color = GoldText;
@@ -1840,15 +1848,24 @@ namespace Mumei
                 {
                     float k = Mathf.Sin(t*Mathf.PI);
                     float recoil = Mathf.Sin(Mathf.InverseLerp(.42f,1,t)*Mathf.PI);
-                    _tripoPreview.SetAnchoredPosition(a+Vector2.right*(action.player ? 265*k : dodge ? -90*k : -16*recoil));
-                    _tripoPreview.EnemyPose(action.player ? 18*recoil : brace ? 0 : -265*k,
-                        brace ? 8*k : action.player && action.damage>0 ? -12*recoil : 0);
+                    _tripoPreview.SetAnchoredPosition(a+Vector2.right*(brace ? 0 : action.player ? 265*k : dodge ? -90*k : -16*recoil));
+                    _tripoPreview.EnemyPose(brace ? 0 : action.player ? 18*recoil : -265*k,
+                        brace ? (action.player ? 0 : 8*k) : action.player && action.damage>0 ? -12*recoil : 0);
                     if (t>=.4f && !caption.enabled)
                     {
                         caption.enabled = true;
-                        if (action.damage>0) effects.PlayOneShot(impactSound);
-                        var contact = at + Vector2.up*178 + Vector2.right*(action.player || brace ? -28 : 28);
-                        flare = CombatFlare.Spawn(_combatRoot, contact, action.player || brace, action.label);
+                        if (_playerBlockText) _playerBlockText.text = action.playerBlock.ToString();
+                        if (_enemyBlockText) _enemyBlockText.text = action.enemyBlock.ToString();
+                        if (action.damage > 0)
+                        {
+                            if (action.player) enemyHp = Mathf.Max(0, enemyHp - action.damage);
+                            else playerHp = Mathf.Max(0, playerHp - action.damage);
+                            ShowCombatHp(playerHp, enemyHp);
+                            effects.PlayOneShot(impactSound);
+                        }
+                        var contact = at + Vector2.up*178 + Vector2.right*(onEnemy ? -28 : 28);
+                        int bossAct = !action.player && _combat.IsBoss ? _progress.CurrentAct : 0;
+                        flare = CombatFlare.Spawn(_combatRoot, contact, onEnemy, action.label, bossAct);
                         caption.transform.SetAsLastSibling();
                         var outline = caption.GetComponent<Outline>();
                         outline.effectColor = new Color(.08f,.035f,.12f,.96f);
@@ -1856,7 +1873,7 @@ namespace Mumei
                     }
                     if (flare) flare.Advance(Mathf.InverseLerp(.4f,1,t));
                     caption.rectTransform.anchoredPosition = at+Vector2.up*(218+60*t) +
-                        Vector2.right*(action.player || brace ? 95 : -95);
+                        Vector2.right*(onEnemy ? 95 : -95);
                     yield return null;
                 }
                 if (flare) Destroy(flare.gameObject);
@@ -1984,10 +2001,11 @@ namespace Mumei
             if (popup) return;
 
             DrawBattleDockInventory();
-            var entry = CreateButton(_diceRoot,"",new Vector2(0,-48),new Vector2(194,106),ShowRoll);
+            var entry = CreateButton(_diceRoot, _combat.Phase == CombatPhase.PlayerAssign ? "查看骰盤" : "骰子",
+                new Vector2(0,-48),new Vector2(194,64),ShowRoll);
             entry.name = "RollHit";
-            entry.image.color = Color.clear;
-            DrawDiceCluster(entry.transform,1);
+            Plate(entry.image, Surface.Focus);
+            entry.GetComponentInChildren<Text>().color = Color.white;
         }
 
         void DrawDiceCluster(Transform parent,float scale)

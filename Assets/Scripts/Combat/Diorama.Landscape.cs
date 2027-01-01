@@ -160,6 +160,32 @@ namespace Mumei
                 Spire(x+Range(-.26f,.26f),Range(.35f,.39f),z+Range(-.16f,.14f),.036f,.036f,.015f,Brass*1.25f,8);
         }
 
+        void Water(float y, float near, float far, Color tint)
+        {
+            tint.a = .08f;
+            Quad(new(-12,y,near),new(-12,y,far),new(12,y,far),new(12,y,near),tint);
+        }
+
+        void RoseWindow(float x, float y, float z, float radius)
+        {
+            var centre = new Vector3(x,y,z);
+            Vector3 Ray(float a) => new Vector3(Mathf.Cos(a),Mathf.Sin(a),0)*radius;
+            for (int j=0;j<24;j++)
+            {
+                float angle = j*Mathf.PI/12;
+                var a = Ray(angle);
+                var b = Ray(angle+Mathf.PI/12);
+                var tip = Ray(angle+Mathf.PI/24);
+                var glass = j%2==0 ? new Color(.18f,.66f,.97f,.12f) : new Color(.54f,.32f,.81f,.12f);
+                Quad(centre,centre+a,centre+b,centre,glass);
+                Quad(centre+a,centre+a*1.08f,centre+b*1.08f,centre+b,Brass);
+                var front = centre+Vector3.back*.012f;
+                Quad(front,front+a*.51f,front+tip*.91f,front+b*.51f,
+                    j%3==0 ? new Color(1,.69f,.27f,.12f) : new Color(.19f,.85f,.89f,.12f));
+                Quad(front,front+a,front+a*.93f+tip*.07f,front,Iron);
+            }
+        }
+
         void Citadel(StageKind kind)
         {
             bool throne=kind==StageKind.Throne;
@@ -184,7 +210,30 @@ namespace Mumei
                 Box(.68f,.008f,-.65f,.72f,.01f,3.32f,Wine);
                 foreach(int side in new[]{-1,1}) Box(.68f+side*.34f,.016f,-.65f,.02f,.008f,3.32f,Brass);
             }
-            if (kind==StageKind.Court || throne) Brazier(.71f,.67f);
+            if (throne)
+            {
+                foreach (float x in new[]{-.37f,1.73f})
+                {
+                    Spire(x,0,1.04f,.11f,.065f,.63f,Brass);
+                    Spire(x,.63f,1.04f,.065f,.17f,.11f,Brass);
+                    Spire(x,.74f,1.04f,.082f,.005f,.21f,new Color(1,.67f,.15f,0));
+                }
+                fire = new Vector3(.68f,.72f,1.51f);
+            }
+            if (kind==StageKind.Court)
+            {
+                fire = new Vector3(.68f,.25f,.91f);
+                var lava = new Color(1,.34f,.05f,.16f);
+                Quad(new(-6,.025f,.62f),new(-6,.025f,3.4f),new(6,.025f,3.4f),new(6,.025f,.62f),lava);
+                for (int k=-2;k<=2;k++)
+                {
+                    float x=.68f+k*1.52f;
+                    Quad(new(x-.19f,0,2.68f),new(x-.12f,1.98f,2.68f),
+                        new(x+.12f,1.98f,2.68f),new(x+.19f,0,2.68f),lava);
+                    for(int j=0;j<9;j++) Ring(new Vector3(x-.45f,1.36f-j*.11f,1.62f),.068f,.018f,j%2*66);
+                }
+                for(int j=-7;j<12;j++) Spire(j*.27f,0,.65f,.17f,.11f,.075f+.055f*Mathf.Cos(j*2.4f),Ash,6);
+            }
             if (kind==StageKind.Ramparts)
             {
                 Box(.7f,.17f,1.04f,6,.34f,.29f,Ash);
@@ -202,7 +251,7 @@ namespace Mumei
                     for(int j=-4;j<=4;j++)
                         Box(x+j*.099f,.26f,1.49f,.035f,.52f,.05f,Iron);
                 }
-                Box(.68f,.015f,1.63f,7,.025f,2.1f,Pine);
+                Water(.027f,.58f,2.68f,new Color(.09f,.27f,.25f));
             }
             if (kind==StageKind.Arena)
             {
@@ -212,6 +261,7 @@ namespace Mumei
             }
             if (kind==StageKind.Chapel)
             {
+                for(int i=-1;i<=1;i++) RoseWindow(.68f+1.52f*i,1.03f,2.59f,.53f);
                 Box(.71f,.20f,1.1f,.62f,.4f,.35f,Ash);
                 Box(.71f,.43f,1.1f,.78f,.068f,.45f,Rock);
                 for(int i=-2;i<=2;i++)
@@ -258,13 +308,13 @@ namespace Mumei
                     else Spire(x,-.004f,z,size,.64f*size,size*.22f,Rock*Range(.78f,1.3f),5);
                 }
             }
-            Box(0,-.49f,7,40,.08f,20,new Color(.19f,.46f,.57f));
+            Water(dock ? -.08f : -.45f,shore,17,new Color(.13f,.48f,.64f));
             for (int i=-10;i<=12;i++)
             {
                 float h=Range(1.7f,4.5f);
                 Spire(i*1.17f,-.6f,Range(8,13),2.13f,.13f,h,Slate,7);
             }
-            if (kind!=StageKind.Canyon)
+            if (kind!=StageKind.Canyon && !dock)
                 for(int i=-9;i<14;i++) Tree(i*.63f,Range(4.5f,7.4f),Range(1.13f,2.65f));
             switch(kind)
             {
@@ -296,7 +346,7 @@ namespace Mumei
                         Spire(i*.69f,0,.83f,.057f,.057f,.49f,Oak);
                         Box(i*.69f,.34f,.83f,.71f,.056f,.055f,Oak*1.15f);
                     }
-                    Tower(1.22f,5,2.51f);
+                    Tower(kind==StageKind.Dock ? .23f : 1.22f,5,2.51f);
                     if (kind==StageKind.Bridge)
                     {
                         Tower(-.85f,4.8f,2.3f);
@@ -304,6 +354,11 @@ namespace Mumei
                     }
                     else if (kind==StageKind.Dock)
                     {
+                        Box(1.19f,.78f,1.22f,.11f,1.65f,.12f,Oak);
+                        Box(.71f,1.18f,1.22f,1.34f,.085f,.09f,Oak,13);
+                        Box(.95f,.89f,1.22f,.82f,.066f,.08f,Oak,-46);
+                        for(int j=0;j<5;j++) Ring(new Vector3(.14f,1.04f-j*.082f,1.22f),.05f,.014f,j%2*61);
+                        Ring(new Vector3(.14f,.55f,1.22f),.11f,.029f,0);
                         for(int i=0;i<4;i++)
                             Crate(.55f+i*.36f,0,1.01f,.35f);
                         Crate(.78f,.35f,1.01f,.32f);
@@ -316,18 +371,33 @@ namespace Mumei
                     }
                     else
                     {
-                        Box(.3f,1.05f,3.1f,.06f,2.18f,.06f,Oak);
-                        Quad(new(.35f,.35f,3.1f),new(1.5f,.35f,3.1f),new(.35f,2.03f,3.1f),new(.35f,2.03f,3.1f),Linen);
+                        Box(.3f,.88f,3.1f,.05f,1.91f,.05f,Oak);
+                        Box(.6f,.04f,3.1f,1.82f,.23f,.5f,Oak);
+                        Box(.6f,.17f,3.1f,1.92f,.044f,.55f,Brass);
+                        for (int j=0;j<10;j++)
+                        {
+                            Vector3 Sail(int k,float u) => new(.34f+u*(1-k*.093f),.29f+.136f*k,
+                                3.1f-.18f*Mathf.Sin(k*Mathf.PI/10));
+                            Quad(Sail(j,0),Sail(j+1,0),Sail(j+1,1),Sail(j,1),j==2 || j==7 ? Wine : Linen);
+                        }
+                        Quad(new(.29f,1.79f,3.1f),new(-.19f,1.67f,3.1f),new(.29f,1.59f,3.1f),new(.29f,1.59f,3.1f),Wine);
                         Crate(-.62f,0,.48f,.41f);
                     }
                     break;
                 case StageKind.Plains:
-                    for(int i=-3;i<=5;i++) Tree(i*.84f,Range(1.68f,3),Range(1.29f,2.53f));
+                    for(int i=-3;i<=5;i++)
+                        if (i<0 || i>2) Tree(i*.84f,Range(1.68f,3),Range(1.29f,2.53f));
+                    for(int j=0;j<84;j++)
+                    {
+                        float x=Range(-1.5f,3.1f), z=Range(.59f,1.85f), h=Range(.06f,.19f);
+                        Box(x,h*.5f,z,.009f,h,.009f,Pine);
+                        Box(x,h,z,.041f,.036f,.032f,j%3==0 ? Brass : Linen,37*j);
+                    }
                     Box(.63f,.21f,1.03f,4,.07f,.06f,Oak);
                     for(int i=-2;i<=4;i++) Box(i*.67f,.19f,1,.064f,.38f,.064f,Oak);
                     break;
                 case StageKind.Marsh:
-                    Box(.7f,.012f,1.98f,9,.02f,3,Slate);
+                    Water(.024f,.48f,3.6f,new Color(.12f,.38f,.34f));
                     for(int i=-6;i<=9;i++)
                     {
                         float x=i*.37f, z=Range(.59f,2.1f);
@@ -338,7 +408,16 @@ namespace Mumei
                     break;
                 case StageKind.Canyon:
                     for(int i=-3;i<6;i++)
-                        Spire(i*.86f,0,Range(1.85f,3.4f),.59f,.39f,Range(.88f,2.65f),Oak*1.34f,7);
+                    {
+                        float z=Range(1.85f,3.4f), h=Range(.88f,2.65f);
+                        for(int layer=0;layer<8;layer++)
+                        {
+                            float r=.61f-layer*.034f+.035f*Mathf.Sin(i+layer*2);
+                            var sandstone=Color.Lerp(new Color(.61f,.24f,.14f),new Color(.97f,.68f,.39f),
+                                .42f+.36f*Mathf.Cos(layer*2.4f));
+                            Spire(i*.86f,h*layer/8,z,r,r-.028f,h*.13f,sandstone,8);
+                        }
+                    }
                     break;
                 default:
                     Citadel(kind);

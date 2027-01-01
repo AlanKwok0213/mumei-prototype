@@ -73,9 +73,11 @@ namespace Mumei
         Vector3 enemyHome;
         string enemyPreset;
 
-        internal void ShowEnemy(FighterActor actor, float separation)
+        int enemyAct;
+
+        internal void ShowEnemy(FighterActor actor, float separation, int act)
         {
-            if (!opponent || enemyPreset != actor.RigPreset)
+            if (!opponent || enemyPreset != actor.RigPreset || enemyAct != act)
             {
                 if (enemyRoot)
                 {
@@ -83,8 +85,10 @@ namespace Mumei
                     Destroy(enemyRoot.gameObject);
                 }
                 enemyPreset = actor.RigPreset;
+                enemyAct = act;
                 string body = enemyPreset switch
                 {
+                    "boss" when act == 2 => "AnimeUndead",
                     "boss" => "AnimeKeeper",
                     "bandit" => "AnimeBandit",
                     "sentinel" => "AnimeUndead",
@@ -100,10 +104,21 @@ namespace Mumei
                 var model = Instantiate(Resources.Load<GameObject>("Characters/"+body),enemyRoot,false);
                 opponent = model.GetComponent<PlayerMotion>();
                 opponent.Bind();
+                if (enemyPreset == "boss" && act >= 2)
+                {
+                    enemyRoot.localScale = act == 2 ? new Vector3(-1,1,1) : new Vector3(-1.22f,1,1.15f);
+                    var block = new MaterialPropertyBlock();
+                    foreach (var mesh in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    {
+                        mesh.GetPropertyBlock(block);
+                        block.SetVector("_ArmorLight", act == 2 ? new Vector4(.42f,.9f,1.6f,1) : new Vector4(1.7f,.52f,.24f,1));
+                        mesh.SetPropertyBlock(block);
+                    }
+                }
                 opponent.Play(PlayerMove.CombatIdle);
                 SetLayerRecursive(model,PreviewLayer);
             }
-            if (enemyPreset != "boss" && enemyPreset != "bandit")
+            if (enemyPreset != "bandit" && (enemyPreset != "boss" || act == 2))
                 opponent.DressHead(new PlayerProgress { Helmet=actor.EquipHelmet, Beard=enemyPreset=="merchant" ? 2 : 0 });
             opponent.DressGear(actor.HasActiveWeapon ? actor.EquipWeapon : null, null,
                 actor.HasActiveShield, actor.EquipBoots?.IsBoots == true, actor.MissingLimbs);

@@ -8,6 +8,7 @@ Shader "Mumei/InkFantasy"
         _Finish ("Body / matte / hair / metal", Float) = 0
         _Pigment ("Accessory pigment", Vector) = (1,1,1,1)
         _SkinTint ("Skin multiplier", Vector) = (1,1,1,1)
+        _ArmorLight ("Armor light", Vector) = (1,1,1,1)
         _Ink ("Ink", Color) = (0.13,0.075,0.092,1)
         _Stroke ("Outline pixels", Range(0,5)) = 2.1
     }
@@ -70,6 +71,7 @@ Shader "Mumei/InkFantasy"
             sampler2D _MainTex;
             #include "StageLight.cginc"
             float4 _SkinTint;
+            float4 _ArmorLight;
             float _Face, _Finish;
             float4 _StageSun;
             float4 _Pigment;
@@ -129,7 +131,8 @@ Shader "Mumei/InkFantasy"
                     sheen = (.065*pow(gloss,5)+.17*(1-smoothstep(.04,.18,band)))*saturate(n.z+.15);
                 }
                 float rim = smoothstep(.48,.89,1-saturate(n.z)) * saturate(.82*n.x+.76*n.y);
-                color += float3(1,.89,.73) * (sheen + .37*rim);
+                color *= _ArmorLight.rgb;
+                color += float3(1,.89,.73) * _ArmorLight.rgb * (sheen + .37*rim);
                 color += float3(.024,.017,.031);
                 if (_StageSun.w > .5)
                 {

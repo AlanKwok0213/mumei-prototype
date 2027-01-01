@@ -11,7 +11,7 @@ Shader "Mumei/Stonework"
             #pragma fragment frag
             #include "UnityCG.cginc"
             #include "StageLight.cginc"
-            float _Vault, _Dusk;
+            float _Vault, _Dusk, _Molten;
             float3 _Brazier;
             struct Output
             {
@@ -35,7 +35,7 @@ Shader "Mumei/Stonework"
                 }
                 if (v.color.a < .01)
                 {
-                    float tip = saturate((v.vertex.y-.08)*3.2);
+                    float tip = saturate((v.vertex.y-.08)*3.2)*v.texcoord.y;
                     v.vertex.x += tip*.036*sin(11*_Time.y+v.vertex.z*32);
                     v.vertex.y += tip*.052*sin(8*_Time.y+v.vertex.x*26);
                 }
@@ -90,6 +90,27 @@ Shader "Mumei/Stonework"
                     color=lerp(color,sky,mist*(.57+.26*low));
                     color+=mist*(.055+.15*shaft)*lerp(float3(1,.94,.72),float3(.68,.74,1),_Dusk);
                     color+=float3(1,.47,.13)*.25*exp(-1.65*length(delta));
+                    if(abs(i.color.a-.08)<.005)
+                    {
+                        float2 water=i.local.xz*float2(3,21);
+                        float swell=noise(water+float2(_Time.y*.46,_Time.y*.93));
+                        float ripple=noise(water*2.2-float2(_Time.y*.76,0));
+                        float glint=smoothstep(.69,.78,.62*swell+.38*ripple);
+                        color=lerp(i.color.rgb,sky,.12+.37*swell+.23*mist);
+                        color+=float3(.78,.93,1)*glint*(1-.61*_Dusk);
+                    }
+                    if(abs(i.color.a-.12)<.005)
+                        color=i.color.rgb*(.64+.17*noise(uv*36))+.08;
+                    if(abs(i.color.a-.16)<.005)
+                    {
+                        float2 flow=float2(i.local.x*6,(i.local.y+i.local.z)*3+_Time.y*.74);
+                        float heat=noise(flow)+.25*noise(flow*3.7);
+                        color=lerp(float3(.22,.045,.075),float3(1,.25,.02),smoothstep(.33,.66,heat));
+                        color+=float3(.25,.56,.18)*smoothstep(.69,.86,heat);
+                    }
+                    else if(_Molten>.5)
+                        color+=float3(.58,.12,.028)*exp(-2.1*abs(i.local.y))*
+                            smoothstep(-.2,.75,i.local.z)*(.84+.16*sin(_Time.y*3+i.local.x*6));
                     if(i.color.a<.01) color=lerp(float3(1,.94,.52),float3(1,.31,.055),
                         saturate((i.local.y-.1)*3+.2*noise(uv*16+_Time.y*4)));
                     if(abs(i.color.a-.04)<.005) color=i.color.rgb;

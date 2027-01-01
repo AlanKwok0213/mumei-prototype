@@ -8,14 +8,17 @@ namespace Mumei
     {
         string action;
         float age;
+        int bossAct;
+        public int BossAct => bossAct;
 
-        public static CombatFlare Spawn(Transform parent, Vector2 point, bool right, string label)
+        public static CombatFlare Spawn(Transform parent, Vector2 point, bool right, string label, int bossAct = 0)
         {
             var go = new GameObject("Impact_" + label, typeof(RectTransform), typeof(CanvasRenderer));
             go.transform.SetParent(parent, false);
             var fx = go.AddComponent<CombatFlare>();
             fx.raycastTarget = false;
             fx.action = label;
+            fx.bossAct = bossAct;
             fx.rectTransform.sizeDelta = Vector2.one * 480;
             fx.rectTransform.anchoredPosition = point;
             fx.rectTransform.localScale = new Vector3(right ? 1 : -1, 1, 1);
@@ -35,7 +38,9 @@ namespace Mumei
             bool evade = action == "側步" || action == "未命中";
             bool cut = action == "居合斬";
             bool heavy = action == "重擊" || action == "盾反";
-            Color tint = guard ? new Color(.19f,.72f,1) : evade ? new Color(.34f,1,.76f) :
+            Color tint = !evade && bossAct == 2 ? new Color(.18f,.91f,1) :
+                !evade && bossAct == 3 ? new Color(1,.24f,.045f) :
+                guard ? new Color(.19f,.72f,1) : evade ? new Color(.34f,1,.76f) :
                 cut ? new Color(.72f,.45f,1) : heavy ? new Color(1,.25f,.08f) : new Color(1,.68f,.2f);
             float fade = 1 - age * age;
             float travel = 1 - Mathf.Pow(1-age,3);
@@ -65,6 +70,31 @@ namespace Mumei
                     Ribbon(p,p+Vector2.right*34,4,0,Color.white,.85f);
                 }
                 return;
+            }
+            if (bossAct == 2)
+            {
+                for (int ring=0;ring<2;ring++)
+                {
+                    float radius = 28 + travel*80 - ring*19;
+                    for (int j=0;j<48;j++)
+                    {
+                        var a = Direction(j*Mathf.PI/24)*radius;
+                        var b = Direction((j+1)*Mathf.PI/24)*radius;
+                        Ribbon(a,b,4,4,tint,.32f);
+                        Ribbon(a,b,1,1,Color.white,.88f);
+                    }
+                }
+            }
+            else if (bossAct == 3)
+            {
+                for (int j=0;j<12;j++)
+                {
+                    var d = Direction(j*Mathf.PI/6 + age*.35f);
+                    var root = d*(21+travel*29);
+                    var tip = root + d*((j%2==0 ? 99 : 58)*travel) + Vector2.up*(age*38);
+                    Ribbon(root,tip,9,0,tint,.84f);
+                    Ribbon(root,tip,4,0,new Color(1,.8f,.22f),1);
+                }
             }
             if (guard)
             {

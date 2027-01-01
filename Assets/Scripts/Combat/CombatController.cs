@@ -33,7 +33,10 @@ namespace Mumei
         bool Gatekeeper => IsBoss && Progress.CurrentAct == 1;
         bool evade;
         int playerCounter, enemyCounter;
-        public readonly List<(bool player, string label, int damage)> Exchanges = new();
+        public readonly List<(bool player, string label, int damage, int playerBlock, int enemyBlock)> Exchanges = new();
+
+        void RecordExchange(bool player, string label, int damage = 0) =>
+            Exchanges.Add((player, label, damage, Player.Block, Enemy.Block));
         public bool SpecialReady => Gatekeeper || (IsBoss && Round % 3 == 0 && !Enemy.Disarmed && Enemy.HasActiveWeapon);
         public string Intent => !SpecialReady ? "" : Gatekeeper ?
             (!Enemy.CanAttack ? "防禦" : Round % 3 == 1 ? "重擊 12 · 右臂" : Round % 3 == 2 ? "連擊 4 × 3 · 軀幹" : Enemy.HasActiveShield ? "盾反 · 格擋 8，完全格擋反擊 4 一次" : "防禦") :
@@ -223,7 +226,8 @@ namespace Mumei
                     case "boots": evade = true; AppendLog("側步準備。"); break;
                 }
             }
-            if (enemyCounter != 0) Exchanges.Add((false,"舉盾",0));
+            if (enemyCounter != 0) RecordExchange(false,"舉盾");
+            if (playerCounter != 0) RecordExchange(true,"舉盾");
             for (int i = 0; i < drawCuts && Player.IsAlive && Enemy.IsAlive; i++)
                 ResolveFace(Player, Enemy, DieFace.HeavyStrike, true, target, ignoreBlock: 2);
             for (int i=0;i<PendingActions.Count;i++)
@@ -387,7 +391,7 @@ namespace Mumei
                     if (other.Missing(target)) target = BodyPart.Torso;
                     if (UnityEngine.Random.Range(0, 100) >= FighterActor.Accuracy(target))
                     {
-                        Exchanges.Add((isPlayer,"未命中",0));
+                        RecordExchange(isPlayer,"未命中");
                         AppendLog(self.NameZh + " 未命中");
                         break;
                     }
@@ -411,8 +415,8 @@ namespace Mumei
                     if (fixedDamage > 0) dmg = fixedDamage;
                     if (ignoreBlock > 0) AppendLog("居合斬：首擊無視 2 格擋。");
                     int lost = Hit(other, dmg, ignoreBlock);
-                    Exchanges.Add((isPlayer,lost<0 ? "側步" : lost==0 ? "格擋" : ignoreBlock>0 ? "居合斬" :
-                        heavy ? "重擊" : "攻擊",Mathf.Max(0,lost)));
+                    RecordExchange(isPlayer,lost<0 ? "側步" : lost==0 ? "格擋" : ignoreBlock>0 ? "居合斬" :
+                        heavy ? "重擊" : "攻擊",Mathf.Max(0,lost));
                     if (lost < 0) break;
                     if (lost == 0)
                     {
@@ -421,7 +425,7 @@ namespace Mumei
                         {
                             if (isPlayer) enemyCounter = 0; else playerCounter = 0;
                             int reflected = Hit(self, counter, 0);
-                            Exchanges.Add((!isPlayer,reflected<0 ? "側步" : "盾反",Mathf.Max(0,reflected)));
+                            RecordExchange(!isPlayer,reflected<0 ? "側步" : "盾反",Mathf.Max(0,reflected));
                             if (reflected >= 0) AppendLog(other.NameZh + "盾反造成 " + reflected + " 傷害。");
                         }
                     }
@@ -453,8 +457,8 @@ namespace Mumei
                 case DieFace.Defense:
                 {
                     int blk = DefenseBlock(self);
-                    if (!isPlayer) Exchanges.Add((false,"舉盾",0));
                     self.GainBlock(blk);
+                    RecordExchange(isPlayer,"舉盾");
                     AppendLog(self.NameZh + "舉架防禦，獲得 " + blk + " 格擋。");
                     break;
                 }
@@ -470,6 +474,7 @@ namespace Mumei
                 {
                     int evadeBlk = MoveBlock(self);
                     self.GainBlock(evadeBlk);
+                    RecordExchange(isPlayer,"舉盾");
                     AppendLog(self.NameZh + "側身閃避，獲得 " + evadeBlk + " 靈巧格擋。");
                     break;
                 }
