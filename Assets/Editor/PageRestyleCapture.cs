@@ -121,11 +121,17 @@ namespace Mumei.EditorTools
             m.Invoke(o, args);
         }
 
-                static void Shot(string name)
+        static void Shot(string name)
         {
-                    if (GameObject.Find("CreateBg") is GameObject backdrop &&
-                        backdrop.GetComponent<RawImage>().texture?.name != "PrisonCellDawn")
-                        throw new System.Exception("Unexpected creation background: " + name);
+            if (GameObject.Find("CreateBg") is GameObject backdrop)
+            {
+                if (backdrop.GetComponent<RawImage>().texture?.name != "PrisonCellDawn")
+                    throw new System.Exception("Unexpected creation background: " + name);
+                var surface = backdrop.transform.Find("LiveStage")?.GetComponent<RawImage>();
+                if (!surface || !surface.isActiveAndEnabled || surface.raycastTarget ||
+                    !(surface.texture is RenderTexture targetStage) || !targetStage.IsCreated())
+                    throw new System.Exception("Missing active prisoner stage: " + name);
+            }
             var path = Path.Combine(OutDir, name + ".png");
             var camera = Camera.main;
             if (camera == null) throw new System.Exception("No Camera.main");
@@ -493,8 +499,6 @@ namespace Mumei.EditorTools
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
             Shot("18b_ending");
 
-            // Help only writes the shared log text; keep the ending dialog underneath and show the HUD log.
-            Call(g, "SetDefaultHudVisible", true);
             Call(g, "ShowHelp");
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
             Shot("19_help");

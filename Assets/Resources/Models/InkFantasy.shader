@@ -18,23 +18,27 @@ Shader "Mumei/InkFantasy"
         {
             Cull Off
             ZWrite Off
+            Blend One OneMinusSrcAlpha
+            Stencil { Ref 1 Comp NotEqual Pass Replace }
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-            float _GroundShadow, _PrisonDawn;
+            float _GroundShadow;
+            float4 _StageSun;
             float4 vert(appdata_base v) : SV_POSITION
             {
                 float3 p = UnityObjectToViewPos(v.vertex);
                 float height = max(0,p.y+.5);
-                p.xy = float2(p.x-lerp(.32,.39,_PrisonDawn)*height,-.5+.14*(p.z+3)-lerp(.06,.105,_PrisonDawn)*height);
-                p.z = -4;
+                float2 cast = lerp(float2(.32,.06),_StageSun.xy,_StageSun.w);
+                p.xy = float2(p.x,-.5+.14*(p.z+3))-cast*height;
+                p.z = lerp(-4,-3-4*(p.y+.5)+.015,_StageSun.w);
                 return mul(UNITY_MATRIX_P,float4(p,1));
             }
             fixed4 frag() : SV_Target
             {
                 clip(_GroundShadow-.5);
-                return fixed4(.016,.01,.025,.38);
+                return lerp(fixed4(.016,.01,.025,.38),fixed4(.015,.009,.020,.42),_StageSun.w);
             }
             ENDCG
         }
@@ -66,7 +70,8 @@ Shader "Mumei/InkFantasy"
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             float4 _SkinTint;
-            float _Face, _Finish, _PrisonDawn;
+            float _Face, _Finish;
+            float4 _StageSun;
             float4 _Pigment;
             float4 _MainTex_ST;
             struct Varyings
@@ -124,12 +129,12 @@ Shader "Mumei/InkFantasy"
                 float rim = smoothstep(.48,.89,1-saturate(n.z)) * saturate(.82*n.x+.76*n.y);
                 color += float3(1,.89,.73) * (sheen + .37*rim);
                 color += float3(.024,.017,.031);
-                if (_PrisonDawn > .5)
+                if (_StageSun.w > .5)
                 {
-                    float beam = smoothstep(.05,.9,.64*n.x+.76*n.y-.22*n.z);
+                    float beam = smoothstep(.05,.9,(_StageSun.x+.25)*n.x+.76*n.y-.22*n.z);
                     float3 ambient = lerp(float3(.71,.65,.60),float3(.96,.84,.68),lit);
                     color = lerp(color,value.xxx,.12)*ambient + float3(.045,.034,.03);
-                    color += float3(.36,.235,.095)*(beam+.45*rim);
+                    color += float3(.36,.235,.095)*(beam+.45*rim)*_StageSun.z;
                 }
                 #ifndef UNITY_COLORSPACE_GAMMA
                 color = GammaToLinearSpace(saturate(color));

@@ -86,7 +86,7 @@ namespace Mumei
             var shadow = StatusImage(root, "FootShadow", new Vector2(-318f, -236f), new Vector2(250f, 46f), "ui_contact_shadow", new Color(0f, 0f, 0f, 0.75f));
             var rig = TripoProtagonistPreview.CreateBodyPreview(root, _progress, new Vector2(-318, -248), nameY > 220 ? 530 : 460);
             rig.name = "PrisonerPreviewRig";
-            rig.SetPrisonDawn(_mapRoot.Find("CreateBg").GetComponent<RawImage>());
+            rig.SetStage(_creationPainting, true);
             rig.PlayMove(PlayerMove.Idle);
             var capPlate = StatusImage(root, "PreviewCapPlate", new Vector2(-318f, -268f), new Vector2(440f, 34f), "ui_row_teal", Color.white);
             capPlate.type = Image.Type.Sliced;

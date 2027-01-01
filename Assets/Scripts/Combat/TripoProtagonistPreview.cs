@@ -68,66 +68,95 @@ namespace Mumei
         };
 
         PlayerMotion motion;
-        bool _prisonDawn;
-        RenderTexture _cell;
+        Mesh _scenery;
+        Material _masonry;
+        Vector2 _home;
+        float _units;
+        Vector4 _sun;
 
-        public void SetPrisonDawn(RawImage painting)
+        public void SetStage(Graphic painting, bool prison = false, bool terrace = false)
         {
-            _prisonDawn = true;
-            // Bake the static room once. Coordinates follow the 640x360 painting,
-            // with the floor receding four units per vertical pixel.
-            var room = new GameObject("PrisonCell", typeof(Camera), typeof(MeshFilter), typeof(MeshRenderer));
+            // Keep the small UI anchor for combat motion, but draw scenery and rig
+            // through one off-centre camera, behind all interactive canvas layers.
+            _home = Root.anchoredPosition;
+            _units = 1.26f / Root.sizeDelta.y;
+            _sun = prison ? new Vector4(.39f,.105f,.94f,1) : new Vector4(.54f,.09f,.56f,1);
+            var centre = _home + Vector2.up * Root.sizeDelta.y * .5f;
+            _rt.Release();
+            _rt.width = 1920;
+            _rt.height = 1080;
+            _rt.Create();
+            _cam.farClipPlane = 12;
+            _cam.projectionMatrix = Matrix4x4.Ortho((-640-centre.x)*_units,(640-centre.x)*_units,
+                (-360-centre.y)*_units,(360-centre.y)*_units,.1f,12);
+            _image.enabled = false;
+            var room = new GameObject("Stage geometry", typeof(MeshFilter), typeof(MeshRenderer));
             room.layer = PreviewLayer;
-            room.transform.position = Vector3.down * 800;
-            var camera = room.GetComponent<Camera>();
-            camera.enabled = false;
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = Color.clear;
-            camera.cullingMask = 1 << PreviewLayer;
-            camera.orthographic = true;
-            camera.farClipPlane = 1200;
-            _cell = new RenderTexture(1920, 1080, 24);
-            _cell.Create();
-            camera.targetTexture = _cell;
-            var projection = Matrix4x4.Ortho(-320,320,-180,180,.1f,1200);
-            projection.m12 = -.25f / 180;
-            projection.m13 = -80f / 180;
-            camera.projectionMatrix = projection;
+            room.transform.SetParent(_stage.transform,false);
+            float foot = 180 - (centre.y - .5f/_units)*.5f;
+            float horizon = prison ? 214 : foot-(terrace ? 23 : 48);
+            float rear = 320+4*(360-horizon);
+            float scale = 2*_units;
+            room.transform.localScale = Vector3.one*scale;
+            room.transform.localPosition = new Vector3(-centre.x*_units,-.5f,3-(320+4*(360-foot))*scale);
             var vertices = new System.Collections.Generic.List<Vector3>();
             var indices = new System.Collections.Generic.List<int>();
-            Vector3 Point(float x, float y, float z) => new Vector3(x-320,260-y-z*.25f,z);
+            Vector3 Point(float x, float y, float z) => new Vector3(x-320,440-y-z*.25f,z);
             void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
             {
                 int i = vertices.Count;
                 vertices.AddRange(new[] {a,b,c,d});
                 indices.AddRange(new[] {i,i+1,i+2,i,i+2,i+3});
             }
-            Quad(Point(0,214,904),Point(640,214,904),Point(640,360,320),Point(0,360,320));
-            Quad(Point(84,0,904),Point(450,0,904),Point(450,214,904),Point(84,214,904));
+            Quad(Point(0,horizon,rear),Point(640,horizon,rear),Point(640,360,320),Point(0,360,320));
+            Quad(Point(84,0,rear),Point(450,0,rear),Point(450,horizon,rear),Point(84,horizon,rear));
             foreach (int side in new[] {0,640})
             {
                 int back = side == 0 ? 84 : 450;
-                int edge = side == 0 ? 232 : 250;
-                float depth = 904-4*(edge-214);
-                Quad(Point(side,0,depth),Point(back,0,904),Point(back,214,904),Point(side,edge,depth));
+                float edge = horizon + (side == 0 ? 18 : 36);
+                float depth = rear-4*(edge-horizon);
+                Quad(Point(side,0,depth),Point(back,0,rear),Point(back,horizon,rear),Point(side,edge,depth));
             }
-            var mesh = new Mesh { name = "Dawn masonry" };
-            mesh.SetVertices(vertices);
-            mesh.SetTriangles(indices,0);
-            room.GetComponent<MeshFilter>().sharedMesh = mesh;
-            var material = new Material(Resources.Load<Shader>("Models/PrisonDawn"));
-            material.mainTexture = painting.texture;
-            room.GetComponent<MeshRenderer>().sharedMaterial = material;
-            camera.Render();
-            var surface = new GameObject("DawnRoom", typeof(RawImage)).GetComponent<RawImage>();
+            // Raised stone plinths indoors; timber bollards and rails outdoors.
+            int propStart = vertices.Count;
+            void Block(float x, float y, float width, float height, float z, float depth)
+            {
+                var a = new Vector3(x-320,y,z);
+                var b = a+Vector3.right*width;
+                var up = Vector3.up*height;
+                var back = Vector3.forward*depth;
+                Quad(a,b,b+up,a+up);
+                Quad(a,a+up,a+up+back,a+back);
+                Quad(b,b+up,b+up+back,b+back);
+                Quad(a+up,b+up,b+up+back,a+up+back);
+            }
+            foreach (int x in prison ? new[] {88,426} : new[] {36,90,546,600})
+            {
+                Block(x,0,prison?19:10,prison?220:53,rear-40,18);
+                Block(x-3,0,prison?25:16,12,rear-44,25);
+                Block(x-2,prison?24:49,prison?23:14,6,rear-42,22);
+            }
+            if (!prison)
+                foreach (int x in new[] {0,535}) Block(x,32,105,7,rear-32,7);
+            _scenery = new Mesh { name = "Projected stage" };
+            _scenery.SetVertices(vertices);
+            var flags = new Vector2[vertices.Count];
+            for (int i = propStart; i < flags.Length; i++) flags[i] = Vector2.right;
+            _scenery.uv = flags;
+            _scenery.SetTriangles(indices,0);
+            room.GetComponent<MeshFilter>().sharedMesh = _scenery;
+            _masonry = new Material(Resources.Load<Shader>("Models/PrisonDawn"));
+            _masonry.mainTexture = painting.mainTexture;
+            _masonry.SetFloat("_Rear",rear);
+            _masonry.SetFloat("_Indoor",prison ? 1 : 0);
+            _masonry.SetFloat("_Terrace",terrace ? 1 : 0);
+            room.GetComponent<MeshRenderer>().sharedMaterial = _masonry;
+            var surface = new GameObject("LiveStage", typeof(RawImage)).GetComponent<RawImage>();
             surface.transform.SetParent(painting.transform, false);
+            surface.transform.SetAsFirstSibling();
             surface.rectTransform.sizeDelta = painting.rectTransform.sizeDelta;
             surface.raycastTarget = false;
-            surface.texture = _cell;
-            room.SetActive(false);
-            Destroy(room);
-            Destroy(mesh);
-            Destroy(material);
+            surface.texture = _rt;
             RenderBody();
         }
         public static TripoProtagonistPreview CreateBodyPreview(Transform parent, PlayerProgress player, Vector2 spot, float height)
@@ -183,10 +212,15 @@ namespace Mumei
         {
             _stage.SetActive(true);
             motion.Sample();
-            Shader.SetGlobalFloat("_PrisonDawn", _prisonDawn ? 1 : 0);
-            _cam.Render();
-            Shader.SetGlobalFloat("_PrisonDawn", 0);
-            _stage.SetActive(false);
+            if (_scenery)
+                _model.transform.localPosition = new Vector3(0,-.5f,3)+(Vector3)((Root.anchoredPosition-_home)*_units);
+            Shader.SetGlobalVector("_StageSun", _sun);
+            try { _cam.Render(); }
+            finally
+            {
+                Shader.SetGlobalVector("_StageSun", Vector4.zero);
+                _stage.SetActive(false);
+            }
         }
 
         void Build(Vector2 playerSpot, float uiScale, bool bodyOnly = false)
@@ -856,7 +890,8 @@ namespace Mumei
 
         void OnDestroy()
         {
-            if (_cell) Destroy(_cell);
+            if (_scenery) Destroy(_scenery);
+            if (_masonry) Destroy(_masonry);
             if (_cam != null) _cam.targetTexture = null;
             if (_rt != null)
             {

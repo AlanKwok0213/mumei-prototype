@@ -537,11 +537,19 @@ namespace Mumei
 
         void ShowHelp()
         {
-            _logText.text =
+            if (_mapRoot.Find("FieldGuide")) return;
+            var guide = Dialog("FieldGuide","旅途指南",new Vector2(820,430));
+            const string instructions =
                 "【戰鬥】每回合擲行動骰，持武器或裝備職業道具可重擲一次。\n" +
                 "面向重要：正擊×1、側擊×1.35、背擊×1.75。\n" +
                 "【探索】事件要求特定行動面，成功有獎，失敗受傷或戰鬥。\n" +
                 "【裝備】戰鬥與寶箱取得，改變骰面與數值。";
+            var body = CreateText(guide,"Instructions",21,TextAnchor.MiddleLeft,
+                Vector2.zero,new Vector2(696,220),instructions);
+            body.lineSpacing = 1.6f;
+            body.color = CreamText;
+            CreateButton(guide,"返回",new Vector2(0,-155),new Vector2(222,50),
+                () => Destroy(guide.parent.gameObject));
         }
 
         void StartRun()
@@ -634,30 +642,15 @@ namespace Mumei
             shade.color = new Color(.016f, .031f, .063f, .235f);
             var card = CreateImage(shade.transform, "Dialog", new Vector2(463, -109), new Vector2(260, 306));
             var panel = card.transform;
-            void Trim(Image image, Color fill)
-            {
-                image.sprite = null;
-                image.type = Image.Type.Simple;
-                image.color = fill;
-                var size = image.rectTransform.sizeDelta;
-                for (int inset = 0; inset <= 4; inset += 4)
-                {
-                    var color = inset == 0 ? GoldText : new Color(.44f,.37f,.26f);
-                    foreach (int side in new[] {-1, 1})
-                    {
-                        StatusImage(image.transform,"Edge",new Vector2(0,side*(size.y/2-inset)),new Vector2(size.x-2*inset,1),"ui_status_white",color);
-                        StatusImage(image.transform,"Edge",new Vector2(side*(size.x/2-inset),0),new Vector2(1,size.y-2*inset),"ui_status_white",color);
-                    }
-                }
-            }
-            Trim(card, new Color(.063f,.11f,.16f));
+            Plate(card,Surface.Glass);
             CreateText(panel,"Heading",21,TextAnchor.MiddleCenter,new Vector2(0,118),new Vector2(154,36),"遊 戲 選 單").color = GoldText;
             StatusImage(panel,"Rule",new Vector2(0,88),new Vector2(218,1),"ui_status_white",GoldText);
             void Close() => Destroy(panel.parent.gameObject);
             Button Row(string label, int index, UnityEngine.Events.UnityAction action)
             {
                 var button = CreateButton(panel,label,new Vector2(0,50-index*55),new Vector2(225,46),action);
-                Trim(button.image,index == 3 ? new Color(.275f,.157f,.188f) : new Color(.125f,.2f,.267f));
+                button.image.sprite = ExpeditionPlate(index == 3 ? Surface.Warning : Surface.Row);
+                button.image.pixelsPerUnitMultiplier = 1;
                 var text = button.GetComponentInChildren<Text>();
                 text.fontSize = 18;
                 text.color = new Color(.965f,.918f,.824f);
@@ -708,6 +701,7 @@ namespace Mumei
 
         void RevealPopup(Image panel, Image shade = null)
         {
+            StartCoroutine(FinishPopup(panel.transform));
             if (PlayerPrefs.GetInt("mumei.motion", 1) == 0) return;
             var root = shade ? shade : panel;
             var group = root.GetComponent<CanvasGroup>();
@@ -1227,15 +1221,13 @@ namespace Mumei
             ClearTemp(_mapRoot);
             SetDefaultHudVisible(false);
             _phase = GamePhase.Map;
-            var stage = CreateImage(_mapRoot, "MerchantRoad", Vector2.zero, new Vector2(1280,720));
-            stage.sprite = LoadBattleStageSprite(false,false);
-            foreach (int side in new[] {-1,1})
-                StatusImage(stage.transform,"Shadow",new Vector2(side*265,-132),new Vector2(210,38),"ui_contact_shadow",new Color(0,0,0,.65f));
-            TripoProtagonistPreview.CreateBodyPreview(stage.transform, _progress, new Vector2(-265,-142), 340);
-            var merchant = HumanoidPaperDollRig.Create(stage.transform,"Merchant",new Vector2(265,-132),1f);
+            var stage = PaintedBackdrop("MerchantRoad", town: true, veilOpacity: 0);
+            StatusImage(stage.transform,"Shadow",new Vector2(265,-139),new Vector2(210,38),"ui_contact_shadow",new Color(0,0,0,.85f));
+            TripoProtagonistPreview.CreateBodyPreview(stage.transform, _progress, new Vector2(-265,-174), 340).SetStage(stage,terrace: true);
+            var merchant = HumanoidPaperDollRig.Create(stage.transform,"Merchant",new Vector2(265,-153),1f);
             merchant.ApplyLoadout(new PaperDollLoadout {
                 SkinTint = new Color(.79f,.59f,.44f), Hair = 2, Beard = 2,
-                UnderclothesKey = "merchant", BootsKey = "boots"
+                UnderclothesKey = "tunic", BootsKey = "boots"
             });
             merchant.SetFacing(Facing.Left,1f);
             var box = CreateImage(stage.transform,"Conversation",new Vector2(0,-247),new Vector2(1110,194));
@@ -1457,10 +1449,12 @@ namespace Mumei
             stage.sprite = !fightingMerchant && plate != null ? plate : LoadBattleStageSprite(elite, boss);
             stage.color = Color.white;
 
-            // Old command-dock art stays off the battle screen; the plate already paints the bottom panel.
-            var dock = CreateImage(_combatRoot, "WarTable", new Vector2(0, -284), new Vector2(1280, 154));
-            dock.color = Color.clear;
+            var dock = CreateImage(_combatRoot, "WarTable", new Vector2(0,-245), new Vector2(1016,228));
             dock.raycastTarget = false;
+            dock.color = new Color(1,1,1,.86f);
+            Plate(dock,Surface.Glass);
+            CreateText(dock.transform,"GearLabel",16,TextAnchor.MiddleCenter,new Vector2(-284,99),new Vector2(228,24),"裝 備").color = GoldText;
+            CreateText(dock.transform,"PackLabel",16,TextAnchor.MiddleCenter,new Vector2(159,99),new Vector2(228,24),"行 囊").color = GoldText;
 
             _titleText.text = boss ? "頭目戰" : elite ? "精銳戰" : "戰鬥";
 
@@ -1533,6 +1527,7 @@ namespace Mumei
             _enemyRig = HumanoidPaperDollRig.Create(_combatRoot, "EnemyRig", EnemySpot, _enemyRigScale);
             _enemyRig.IsCombatStance = true;
             _tripoPreview = TripoProtagonistPreview.CreateBodyPreview(_combatRoot, _progress, PlayerSpot, 400 * _playerRigScale);
+            _tripoPreview.SetStage(stage);
             _tripoPreview.PlayMove(PlayerMove.CombatIdle);
             _playerRig.Root.gameObject.SetActive(false);
             _playerImg = null;
@@ -1981,6 +1976,7 @@ namespace Mumei
             DrawInventory(backdrop.transform, true);
             var closeBtn = CreateButton(backdrop.transform, "收起行囊", new Vector2(492, 162), new Vector2(158, 42), () => BuildDiceButtons());
             OrnateButton(closeBtn.image, "parchment");
+            StyleExpedition(backdrop.transform);
             if (reveal) RevealPopup(backdrop);
         }
 
@@ -2028,6 +2024,7 @@ namespace Mumei
                 ribbon.color = Color.white;
             }
             else OrnateButton(ribbon, _combat.SpecialReady ? "crimson" : "iron");
+            Plate(ribbon,Surface.Warning);
             ribbon.raycastTarget = false;
             var intent = CreateText(ribbon.transform, "Intent", 14, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(390, 28),
                 _combat.SpecialReady ? "危險　" + _combat.Intent + "　·　防禦或閃避！" : RegionName);
@@ -2103,9 +2100,11 @@ namespace Mumei
                 diceClack = Resources.Load<AudioClip>("dice_clack");
             }
             BuildDiceButtons(true);
-            var panel = CreateImage(_diceRoot, "DicePanel", new Vector2(0, -282), new Vector2(820, 146));
-            panel.color = Color.clear;
             DrawBattleDockInventory();
+            var panel = CreateImage(_diceRoot, "DicePanel", new Vector2(0, -254), new Vector2(820, 166));
+            panel.color = Color.white;
+            panel.raycastTarget = false;
+            Plate(panel,Surface.Glass);
             var rolling = new List<Image>();
 
             float startX = -(_combat.PendingActions.Count - 1) * 52f;
@@ -2154,6 +2153,7 @@ namespace Mumei
                 .interactable = _combat.SwordCount >= 2;
             Control("收起", "close", 150, () => BuildDiceButtons());
             if (rolling.Count > 0) StartCoroutine(TossDice(panel.gameObject.AddComponent<CanvasGroup>(), rolling));
+            StyleExpedition(panel.transform);
             if (reveal) RevealPopup(panel);
         }
 

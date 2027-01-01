@@ -37,6 +37,7 @@ namespace Mumei
             {
                 Debug.Log("RICH_PAGE_ENRICH");
                 EnrichRichPage();
+                ComposeExpedition();
             };
             marker.enabled = true;
             EnrichRichPage();
@@ -366,7 +367,137 @@ namespace Mumei
                 image.type = Image.Type.Sliced;
                 image.pixelsPerUnitMultiplier = 1;
             }
+            StyleExpedition(_mapRoot);
+        }
 
+        enum Surface { Glass, Ribbon, Pearl, Focus, Row, Warning }
+
+        void ComposeExpedition()
+        {
+            var shop = _mapRoot.Find("ShopGold");
+            var settings = _mapRoot.Find("V16_3");
+            var slots = _mapRoot.Find("V16_2");
+            var scenic = _mapRoot.Find("ParchBg");
+            if (!settings && !slots && !scenic) return;
+            float shift = shop ? 248 : scenic ? 150 : settings ? 134 : -134;
+            foreach (Transform child in _mapRoot)
+            {
+                if (!child.gameObject.activeSelf || !(child is RectTransform rect)) continue;
+                if (child.name.StartsWith("V16_") || child.name.StartsWith("ParchBg") ||
+                    child.name == "Btn_返回" || child.name == "RichPageMark") continue;
+                if (child.name == "ParchPanel")
+                    rect.sizeDelta = new Vector2(shop ? 696 : 884,rect.sizeDelta.y);
+                rect.anchoredPosition += Vector2.right*shift;
+            }
+            if (scenic && _progress != null && _phase != GamePhase.GameOver)
+            {
+                var art = scenic.GetComponent<RawImage>();
+                var preview = TripoProtagonistPreview.CreateBodyPreview(scenic,_progress,
+                    new Vector2(shop ? -344 : -454,-238),shop ? 466 : 376);
+                preview.SetStage(art,terrace: !shop);
+                preview.PlayMove(PlayerMove.Idle);
+            }
+        }
+
+        static readonly System.Collections.Generic.Dictionary<Surface, Sprite> Surfaces = new();
+
+        // Nine-slice the bevels, leaving the translucent centre free to stretch.
+        static Sprite ExpeditionPlate(Surface kind)
+        {
+            if (Surfaces.TryGetValue(kind, out var sprite) && sprite) return sprite;
+            var texture = new Texture2D(64,64,TextureFormat.RGBA32,false) { wrapMode = TextureWrapMode.Clamp };
+            Color low = kind switch
+            {
+                Surface.Pearl => new Color(.69f,.83f,.89f,.96f),
+                Surface.Focus => new Color(.035f,.32f,.48f,.98f),
+                Surface.Warning => new Color(.34f,.07f,.13f,.98f),
+                Surface.Ribbon => new Color(.025f,.13f,.24f,.93f),
+                Surface.Row => new Color(.025f,.12f,.20f,.94f),
+                _ => new Color(.015f,.055f,.12f,.96f)
+            };
+            Color top = kind == Surface.Pearl ? Color.white :
+                Color.Lerp(low,new Color(.23f,.60f,.79f,.98f),kind == Surface.Focus ? .8f : .24f);
+            var gold = new Color(1,.83f,.48f);
+            for (int y=0;y<64;y++)
+            for (int x=0;x<64;x++)
+            {
+                int u = Mathf.Min(x,63-x), v = Mathf.Min(y,63-y);
+                int edge = Mathf.Min(Mathf.Min(u,v),u+v-9);
+                var c = Color.Lerp(low,top,y/63f);
+                if (edge < 0) c = Color.clear;
+                else if (edge == 0) c = kind == Surface.Focus || u+v<16 ? gold : new Color(.54f,.78f,.91f,.78f);
+                else if (edge == 3 && u+v<23) c = gold;
+                else if (kind == Surface.Ribbon && y == 2) c = gold;
+                else if (kind == Surface.Focus && x<5) c = gold;
+                texture.SetPixel(x,y,c);
+            }
+            texture.Apply(false,true);
+            sprite = Sprite.Create(texture,new Rect(0,0,64,64),Vector2.one*.5f,100,0,SpriteMeshType.FullRect,Vector4.one*15);
+            sprite.name = "Expedition" + kind;
+            return Surfaces[kind] = sprite;
+        }
+
+        static void Plate(Image image, Surface kind)
+        {
+            image.overrideSprite = ExpeditionPlate(kind);
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = 1;
+            image.preserveAspect = false;
+        }
+
+        static void StyleExpedition(Transform root)
+        {
+            foreach (var image in root.GetComponentsInChildren<Image>(true))
+            {
+                if (!image.sprite) continue;
+                if (image.name.StartsWith("Gear_") || image.name.StartsWith("Pack_")) continue;
+                switch (image.sprite.name)
+                {
+                    case "ui_panel_jewel": case "ui_panel_jewel_wine":
+                    case "ui_card_panel": case "ui_panel_parchment": case "ui_panel_leather":
+                    case "ui_panel_slate": case "ui_slate":
+                        Plate(image,Surface.Glass);
+                        break;
+                    case "ui_banner_crimson": case "ui_banner_azure":
+                        Plate(image,Surface.Ribbon);
+                        break;
+                    case "ui_btn_gold": case "ui_btn_parchment": case "ui_brass":
+                        Plate(image,Surface.Pearl);
+                        break;
+                    case "ui_btn_sapphire": case "ui_row_teal": case "ui_btn_iron":
+                        Plate(image,Surface.Row);
+                        break;
+                    case "ui_btn_ruby": case "ui_btn_crimson": case "ui_wine":
+                        Plate(image,image.name.StartsWith("Btn_襲擊") ? Surface.Warning : Surface.Focus);
+                        break;
+                    default: continue;
+                }
+                if (image.TryGetComponent<Button>(out var button) && button.transition == Selectable.Transition.ColorTint)
+                {
+                    var colors = button.colors;
+                    colors.highlightedColor = colors.selectedColor = new Color(1,.84f,.48f);
+                    colors.pressedColor = new Color(.73f,.91f,1);
+                    button.colors = colors;
+                }
+            }
+            foreach (var text in root.GetComponentsInChildren<Text>(true))
+            {
+                if (text.name == "Heading" || text.name == "Title" || text.name == "ParchHeading" || text.name == "Caption")
+                    text.color = Color.white;
+                if (!text.transform.parent.TryGetComponent<Image>(out var parent)) continue;
+                if (parent.overrideSprite == ExpeditionPlate(Surface.Pearl))
+                    text.color = new Color(.05f,.15f,.24f);
+                else if ((parent.overrideSprite == ExpeditionPlate(Surface.Glass) ||
+                          parent.overrideSprite == ExpeditionPlate(Surface.Focus) ||
+                          parent.overrideSprite == ExpeditionPlate(Surface.Row)) && text.color.grayscale < .48f)
+                    text.color = new Color(.89f,.95f,1);
+            }
+        }
+
+        IEnumerator FinishPopup(Transform root)
+        {
+            yield return null;
+            if (root) StyleExpedition(root);
         }
 
         Text FindCaption(string value)

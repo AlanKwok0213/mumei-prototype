@@ -150,7 +150,9 @@ namespace Mumei
             }
         }
 
-        void PaintedBackdrop(string name, bool town = false, float veilOpacity = .58f, string artwork = null)
+        RawImage _creationPainting;
+
+        RawImage PaintedBackdrop(string name, bool town = false, float veilOpacity = .58f, string artwork = null)
         {
             var art = new GameObject(name, typeof(RawImage)).GetComponent<RawImage>();
             art.transform.SetParent(_mapRoot, false);
@@ -158,14 +160,15 @@ namespace Mumei
             art.texture = Resources.Load<Texture2D>(artwork ?? (town ? "MarketSquare" : "DawnValley"));
             art.raycastTarget = false;
             var veil = CreateImage(_mapRoot, name + "Veil", Vector2.zero, art.rectTransform.sizeDelta);
-            veil.color = new Color(.08f, .10f, .15f, veilOpacity);
+            veil.color = new Color(.025f, .095f, .19f, veilOpacity);
             veil.raycastTarget = false;
+            return art;
         }
 
         Image ParchmentScene(string heading, Vector2 panelSize, bool town = false)
         {
             ClearTemp(_mapRoot);
-            PaintedBackdrop("ParchBg", town);
+            PaintedBackdrop("ParchBg", town, town ? .24f : .34f);
             var panel = CreateImage(_mapRoot, "ParchPanel", Vector2.zero, panelSize);
             OrnatePanel(panel, "parchment");
             if (!string.IsNullOrEmpty(heading))
@@ -218,7 +221,7 @@ namespace Mumei
         void Page(int number, UnityAction back, UnityAction next = null)
         {
             ClearTemp(_mapRoot);
-            PaintedBackdrop("V16_" + number);
+            PaintedBackdrop("V16_" + number, veilOpacity: .22f);
             var panel = CreateImage(_mapRoot, "MenuPanel", new Vector2(0, 4), new Vector2(920, 690));
             OrnatePanel(panel, "parchment");
             panel.raycastTarget = false;
@@ -400,7 +403,7 @@ namespace Mumei
             SetDefaultHudVisible(false);
             ClearTemp(_mapRoot);
 
-            PaintedBackdrop("CreateBg", veilOpacity: .32f, artwork: "PrisonCellDawn");
+            _creationPainting = PaintedBackdrop("CreateBg", veilOpacity: 0, artwork: "PrisonCellDawn");
 
             var header = CreateImage(_mapRoot, "CreateHeader", new Vector2(0, 296), new Vector2(1210, 96));
             OrnatePanel(header, "parchment");
@@ -493,7 +496,7 @@ namespace Mumei
                 void Mark(int index, bool active)
                 {
                     var choice = choices[index];
-                    choice.image.overrideSprite = LoadUiSprite(active ? "ui_card_active" : "ui_card_light");
+                    Plate(choice.image,active ? Surface.Focus : Surface.Pearl);
                     foreach (var text in choice.GetComponentsInChildren<Text>())
                         if (text.name == "Label" || text.name == "Effect") text.color = active ? CreamText : Ink;
                     PutPageIcon(choice.transform, "ChoiceIcon", BackstoryIcon(options[index]), new Vector2(-135,0), 56, !active);

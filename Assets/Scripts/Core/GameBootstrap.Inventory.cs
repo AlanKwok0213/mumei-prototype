@@ -42,6 +42,7 @@ namespace Mumei
             close.transform.Find("Label").gameObject.SetActive(false);
             close.image.rectTransform.anchoredPosition = new Vector2(539, 212);
             DrawInventory(panel.transform, false);
+            StyleExpedition(panel.transform);
             if (reveal) RevealPopup(panel, shade);
         }
 
@@ -154,7 +155,6 @@ namespace Mumei
                 divider.color = new Color(.99f,.77f,.37f);
                 divider.raycastTarget = false;
             }
-            var cellSprite = LoadUiSprite("ui_leather_cell");
             Vector2 Cell(Storage area, float x, float y) => new Vector2((area == Storage.Pack ? right : left) + x * step, top - y * step);
             foreach (var area in new[] { Storage.Gear, Storage.Pack })
                 for (int y = 0; y < PlayerProgress.Rows; y++)
@@ -172,14 +172,9 @@ namespace Mumei
                             inset.raycastTarget = false;
                             inset.color = area == Storage.Gear ? new Color(.14f,.24f,.29f) : new Color(.09f,.16f,.22f);
                         }
-                        else if (cellSprite != null)
-                        {
-                            cell.sprite = cellSprite;
-                            cell.color = Color.white;
-                        }
                         else
                         {
-                            cell.color = new Color(.14f, .10f, .07f, 1f);
+                            cell.color = area == Storage.Gear ? new Color(.16f,.34f,.43f) : new Color(.09f,.20f,.32f);
                         }
                         Target(cell, area, x, y);
                     }
@@ -362,7 +357,7 @@ namespace Mumei
             {
                 if (!PlayerProgress.IsCell(area, x, y)) continue;
                 var cell = CreateImage(_diceRoot, $"Dock_{area}_{x}_{y}", Cell(area, x, y), Vector2.one * (step - 2f));
-                cell.color = Color.clear;
+                cell.color = area == Storage.Gear ? new Color(.14f,.33f,.42f,.82f) : new Color(.09f,.19f,.31f,.86f);
                 int cx = x, cy = y;
                 Storage carea = area;
                 Bind(cell, EventTriggerType.Drop, _ =>
