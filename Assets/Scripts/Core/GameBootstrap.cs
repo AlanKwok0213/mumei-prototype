@@ -1379,13 +1379,21 @@ namespace Mumei
             root.color = Color.clear;
             root.raycastTarget = false;
 
-            var track = CreateImage(root.transform, "Track", Vector2.zero, new Vector2(isPlayer ? 384f : 384f, 12f));
-            track.color = Color.clear;
+            float side = isPlayer ? 1f : -1f;
+            var panel = StatusImage(root.transform, "DuelPlate", new Vector2(0, 10), new Vector2(422, 66), "ui_card_panel", Color.white);
+            panel.type = Image.Type.Sliced;
+            var title = CreateText(root.transform, "FighterName", 20, isPlayer ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight,
+                new Vector2(-side * 86, 23), new Vector2(204, 30), isPlayer ? _progress.HeroNameZh : _combat.Enemy.NameZh);
+            title.supportRichText = false;
+            title.color = GoldText;
+            title.raycastTarget = false;
+            var track = CreateImage(root.transform, "Track", Vector2.zero, new Vector2(384, 12));
+            track.color = new Color(.09f, .055f, .04f);
             track.raycastTarget = false;
 
             var fill = CreateImage(track.transform, "Fill", new Vector2(isPlayer ? -192f : 192f, 0), new Vector2(384f, 12f));
             fill.rectTransform.pivot = new Vector2(isPlayer ? 0f : 1f, 0.5f);
-            var fillSp = LoadUiSprite("ui_hp_fill_player");
+            var fillSp = isPlayer ? LoadUiSprite("ui_hp_fill_player") : null;
             if (fillSp != null) { fill.sprite = fillSp; fill.color = Color.white; }
             else fill.color = isPlayer ? new Color(.34f, .74f, .42f, 1f) : new Color(.78f, .18f, .16f, 1f);
             fill.raycastTarget = false;
@@ -1408,7 +1416,7 @@ namespace Mumei
             // Clean crisp nameplate & HP text directly underneath the slim bar
             var txt = CreateText(root.transform, isPlayer ? "PHP" : "EHP", 22,
                 TextAnchor.MiddleCenter,
-                new Vector2(isPlayer ? -152f : 141f, 27f), new Vector2(160, 36), "");
+                new Vector2(side * 92, 23), new Vector2(128, 32), "");
             txt.color = Color.white;
             txt.fontStyle = FontStyle.Bold;
             var outline = txt.gameObject.AddComponent<Outline>();
@@ -1417,9 +1425,7 @@ namespace Mumei
             txt.raycastTarget = false;
 
             // 3D Metallic Heater Shield Block Badge (replacing plain "擋0" text!)
-            float shieldX = isPlayer ? 214f : -214f;
-            var shBadge = CreateImage(root.transform, "ShieldBadge", new Vector2(shieldX, -88), new Vector2(34, 38));
-            shBadge.gameObject.SetActive(false);
+            var shBadge = CreateImage(root.transform, "ShieldBadge", new Vector2(side * 174, 23), new Vector2(30, 30));
             var shSp = LoadUiSprite("ui_icon_shield");
             if (shSp != null) { shBadge.sprite = shSp; shBadge.preserveAspect = true; shBadge.color = Color.white; }
             else shBadge.color = new Color(.45f, .50f, .58f, 1f);
@@ -1764,7 +1770,7 @@ namespace Mumei
 
             // 3. Slim Wrought-Iron & Antique-Gold Stage Nameplate Ribbon below Medallion
             var ribbon = CreateImage(_diceRoot, "Forecast", new Vector2(0, 260), new Vector2(_combat.SpecialReady ? 430 : 254, 38));
-            ribbon.gameObject.SetActive(false);
+            ribbon.gameObject.SetActive(_combat.SpecialReady && !popup);
             var ribSp = LoadUiSprite("ui_stage_ribbon");
             if (false && ribSp != null && !_combat.SpecialReady)
             {
