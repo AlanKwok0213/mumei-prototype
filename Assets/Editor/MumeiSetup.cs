@@ -34,7 +34,7 @@ namespace Mumei.EditorTools
             {
                 if (!GameBootstrap.Instance || Object.FindObjectsOfType<UnityEngine.UI.Button>().Length < 4)
                     throw new System.Exception("Bootstrap title did not initialize");
-                var player = new PlayerProgress { MissingLimbs = 1 << (int)BodyPart.RightArm, Turns = 8 };
+                var player = new PlayerProgress { Weapon = EquipmentItem.WoodenBlade(), MissingLimbs = 1 << (int)BodyPart.RightArm, Turns = 8 };
                 var saved = JsonUtility.FromJson<PlayerProgress>(JsonUtility.ToJson(player));
                 var combat = new CombatController();
                 combat.StartCombat(saved, false, false, _ => null);
@@ -43,22 +43,20 @@ namespace Mumei.EditorTools
                 saved.MissingLimbs = 0;
                 if (saved.DiceCount != 4) throw new System.Exception("Weapon die not restored");
                 saved.Equip(EquipmentItem.Trade(false));
-                saved.Inventory.Add(EquipmentItem.LongBlade());
+                saved.Inventory.Add(EquipmentItem.BanditBlade());
                 saved.ArrangeInventory();
-                if (saved.MoveItem("long_blade",Storage.Gear,0,0) ||
-                    saved.MoveItem("long_blade",Storage.Gear,4,2) ||
-                    !saved.MoveItem("long_blade",Storage.Gear,2,3) ||
-                    saved.MoveItem("warden",Storage.Pack,2,2))
+                if (saved.MoveItem("bandit_blade",Storage.Gear,0,0) ||
+                    saved.MoveItem("bandit_blade",Storage.Gear,2,3) ||
+                    !saved.MoveItem("bandit_blade",Storage.Gear,2,2))
                     throw new System.Exception("Inventory collision, bounds or role limit failed");
                 saved = JsonUtility.FromJson<PlayerProgress>(JsonUtility.ToJson(saved));
                 saved.ArrangeInventory();
                 combat.StartCombat(saved,false,false,_ => null);
                 combat.BeginPlayerRoll();
-                if (!saved.Positions.Exists(p => p.Id == "long_blade" && p.X == 2 && p.Y == 3) ||
+                if (!saved.Positions.Exists(p => p.Id == "bandit_blade" && p.X == 2 && p.Y == 2) ||
                     combat.PendingActions.Count != 6 || combat.Dice.WeaponFaces.Count != 2 ||
-                    !saved.MoveItem("long_blade",Storage.Pack,1,4) ||
                     !saved.MoveItem("warden",Storage.Pack,2,2) ||
-                    saved.MoveItem("long_blade",Storage.Gear,2,3))
+                    !saved.HasSecondWeapon || saved.DiceCount != 5)
                     throw new System.Exception("Inventory reload or dual weapon dice failed");
                 var island = new MapGenerator();
                 island.GenerateIsland();
@@ -443,7 +441,9 @@ namespace Mumei.EditorTools
                 invTest.ArrangeInventory();
                 if (invTest.MoveItem("long_blade", Storage.Gear, 0, 0) ||
                     invTest.MoveItem("long_blade", Storage.Gear, 4, 2) ||
-                    !invTest.MoveItem("long_blade", Storage.Gear, 2, 3))
+                    invTest.MoveItem("long_blade", Storage.Gear, 2, 0) ||
+                    !invTest.MoveItem("wooden_blade", Storage.Pack, 4, 0) ||
+                    !invTest.MoveItem("long_blade", Storage.Gear, 2, 0))
                     throw new System.Exception("Inventory collision/bounds check failed");
 
                 Debug.Log("Mumei v5 unit assertions ALL PASSED!");

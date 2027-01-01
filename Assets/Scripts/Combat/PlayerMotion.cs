@@ -4,7 +4,7 @@ namespace Mumei
 {
     public enum PlayerMove { Idle, Running, Punch, MuayThai, Jump, CombatIdle }
 
-    public sealed class PlayerMotion : MonoBehaviour
+    public sealed partial class PlayerMotion : MonoBehaviour
     {
         readonly Transform[] joints = new Transform[6];
         readonly Transform[] bends = new Transform[6];
@@ -14,6 +14,7 @@ namespace Mumei
         GameObject rig;
         Transform hips, skull;
         readonly AnimationClip[] clips = new AnimationClip[5];
+        AnimationClip swordCut;
         Transform features;
         Material featureMaterial;
         (int, int, int, bool, string)? appearance;
@@ -180,11 +181,13 @@ namespace Mumei
         {
             rig = Instantiate(Resources.Load<GameObject>("PlayerRig"), transform, false);
             rig.GetComponent<Animation>().enabled = false;
+            swordCut = Resources.LoadAll<AnimationClip>("SwordCut")[0];
             foreach (var clip in Resources.LoadAll<AnimationClip>("PlayerRig"))
                 clips[(int)System.Enum.Parse(typeof(PlayerMove), clip.name)] = clip;
             var source = rig.GetComponentInChildren<SkinnedMeshRenderer>();
             source.enabled = false;
             var bones = source.bones;
+            equipmentBones = bones;
             hips = System.Array.Find(bones, b => b.name == "Hips");
             skull = System.Array.Find(bones, b => b.name == "Head");
             foreach (BodyPart part in System.Enum.GetValues(typeof(BodyPart)))
@@ -214,13 +217,14 @@ namespace Mumei
             if (rig)
             {
                 var clip = clips[(int)(combatIdle ? PlayerMove.MuayThai : move)];
+                if (move == PlayerMove.Punch && gear[0]) clip = swordCut;
                 float elapsed = Time.unscaledTime - started;
                 float time = move == PlayerMove.Punch ? elapsed * 2.5f :
                     move == PlayerMove.Jump ? elapsed * 2.2f :
                     combatIdle ? .66f + .07f * Mathf.Sin(elapsed * 3f) :
                     run ? 1 + elapsed % 2 : guard ? .5f + elapsed % 3 : elapsed % 3;
                 rig.transform.localPosition = Vector3.zero;
-                clip.SampleAnimation(rig, time);
+                clip.SampleAnimation(rig, clip == swordCut ? Mathf.Min(1, elapsed * 2) * clip.length : time);
                 var offset = transform.InverseTransformPoint(hips.position);
                 rig.transform.localPosition -= new Vector3(offset.x, Mathf.Max(0, offset.y - .57f) * .65f, offset.z);
                 transform.localRotation = Quaternion.Euler(0, combatIdle ? -138 : guard || run ? -150 : -90, 0);

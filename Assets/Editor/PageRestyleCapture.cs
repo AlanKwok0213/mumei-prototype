@@ -556,6 +556,10 @@ namespace Mumei.EditorTools
             Shot("16b_targets");
             UnityEngine.EventSystems.ExecuteEvents.Execute(armCard, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerExitHandler);
 
+            DiceButton("Target_Torso").onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.74f);
+            Shot("16c_enemy_action");
+            while ((bool)Get(g,"animating")) yield return null;
             g.TestOpenBattleBagEquipped();
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
             Shot("17_battle_bag");

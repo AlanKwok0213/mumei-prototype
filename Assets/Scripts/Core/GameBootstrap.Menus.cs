@@ -651,6 +651,7 @@ namespace Mumei
             _progress.Boots = null;
             _progress.Job = null;
             _progress.Inventory.Clear();
+            _progress.WaistBag = _progress.BackPack = false;
             _progress.Positions.Clear();
 
             switch (_progress.Birth)

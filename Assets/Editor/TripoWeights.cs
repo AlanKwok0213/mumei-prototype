@@ -7,7 +7,9 @@ namespace Mumei
     public static class TripoWeights
     {
         [MenuItem("Mumei/Bake Tripo player weights")]
-        public static void Bake()
+        public static void Bake() => BakeSet(false);
+
+        public static void BakeSet(bool enemies)
         {
             var rig = Resources.Load<GameObject>("PlayerRig");
             var skin = rig.GetComponentInChildren<SkinnedMeshRenderer>();
@@ -19,8 +21,9 @@ namespace Mumei
             // The imported transforms are already posed. Keep the FBX rest matrices in player space.
             var playerToMesh = meshToPlayer.inverse;
             var poses = skin.sharedMesh.bindposes.Select(pose => pose * playerToMesh).ToArray();
-            foreach (string folder in new[] { "", "Alternate/" })
-            foreach (string key in new[] { "AnimeA", "AnimeB", "AnimeC", "AnimeD", "AnimeUndead", "AnimeGiant" })
+            foreach (string folder in enemies ? new[] { "" } : new[] { "", "Alternate/" })
+            foreach (string key in enemies ? new[] { "AnimeKeeper", "AnimeBandit" } :
+                new[] { "AnimeA", "AnimeB", "AnimeC", "AnimeD", "AnimeUndead", "AnimeGiant" })
             {
                 string path = "Characters/" + folder + key;
                 string prefix = folder == "" ? "Rig" + key.Substring(5) : "RigAlt" + key.Substring(5);

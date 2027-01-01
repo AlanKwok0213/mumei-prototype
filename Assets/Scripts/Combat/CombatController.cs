@@ -30,9 +30,39 @@ namespace Mumei
         public string LastStrippedZh = "";
         public Action<FighterActor, BodyPart, EquipmentItem> OnGearStripped;
 
-        public bool SpecialReady => IsBoss && Round % 3 == 0 && !Enemy.Disarmed && Enemy.HasActiveWeapon;
-        public string Intent => !SpecialReady ? "" : Progress.CurrentAct == 1 ? "獵首斬 · 右臂" :
+        bool Gatekeeper => IsBoss && Progress.CurrentAct == 1;
+        bool evade;
+        int playerCounter, enemyCounter;
+        public readonly List<(bool player, string label, int damage)> Exchanges = new();
+        public bool SpecialReady => Gatekeeper || (IsBoss && Round % 3 == 0 && !Enemy.Disarmed && Enemy.HasActiveWeapon);
+        public string Intent => !SpecialReady ? "" : Gatekeeper ?
+            (!Enemy.CanAttack ? "防禦" : Round % 3 == 1 ? "重擊 12 · 右臂" : Round % 3 == 2 ? "連擊 4 × 3 · 軀幹" : Enemy.HasActiveShield ? "盾反 · 格擋 8，完全格擋反擊 4 一次" : "防禦") :
             Progress.CurrentAct == 2 ? "葬鐘 · 重擊左腳" : "吞兵 · 重擊軀幹";
+        public string Preview
+        {
+            get
+            {
+                if (Phase != CombatPhase.PlayerAssign || Player == null) return "";
+                int hits = 0, block = 0;
+                var notes = new StringBuilder();
+                for (int i = 0; i < PendingActions.Count; i++)
+                {
+                    var face = PendingActions[i];
+                    if (face == DieFace.Blank) continue;
+                    var item = Dice.Source(i);
+                    if (i >= 3 && !Dice.Locked.Contains(i))
+                    {
+                        notes.Append(" · 未鎖定：" + (item != null && item.SkillName != "" ? item.SkillName : DiceRoller.FaceNameZh(face)));
+                        continue;
+                    }
+                    if (item != null && item.SkillName != "") notes.Append(" · " + item.SkillName);
+                    if (face == DieFace.Attack || face == DieFace.HeavyStrike) hits++;
+                    if (face == DieFace.Defense) block += item?.Id == "round_shield" ? 4 : DefenseBlock(Player);
+                    if (face == DieFace.Move && item?.Id != "boots") block += MoveBlock(Player);
+                }
+                return $"預計 {(Player.CanAttack ? hits : 0)} 擊 · 格擋 {block}" + notes;
+            }
+        }
         public int VictoryGold => IsBoss ? 25 : IsElite ? 12 : 5;
         public Action OnCombatEnded;
         public Func<string, Sprite> LoadSprite;
@@ -74,7 +104,7 @@ namespace Mumei
             int eAtk = boss ? 7 : elite ? 5 : 3;
             Enemy = new FighterActor
             {
-                NameZh = final ? "吞兵王" : boss ? "吞兵餘影" : elite ? "鐵面侍" : "野盜",
+                NameZh = final ? "吞兵王" : Gatekeeper ? "守門獄卒" : boss ? "吞兵餘影" : elite ? "鐵面侍" : "野盜",
                 IsPlayer = false,
                 MaxHp = eHp,
                 Hp = eHp,
@@ -115,7 +145,7 @@ namespace Mumei
                     Enemy.EquipHelmet = EquipmentItem.HeroHelm();
                     Enemy.EquipArmor = EquipmentItem.HeroArmor();
                     Enemy.EquipWeapon = EquipmentItem.MeibingKatana();
-                    Enemy.EquipShield = null;
+                    Enemy.EquipShield = Gatekeeper ? EquipmentItem.RoundShield() : null;
                     Enemy.EquipBoots = EquipmentItem.TravelerBoots();
                     break;
                 case "sentinel":
@@ -155,10 +185,14 @@ namespace Mumei
             Player.ResetBlock();
             Player.FocusBonus = 0;
             SyncPlayerEquipment();
-            Dice.WeaponFaces.Clear();
-            if (Progress.HasWeapon) Dice.WeaponFaces.Add(Progress.Weapon.UpgradeFace);
-            if (Progress.HasSecondWeapon) Dice.WeaponFaces.Add(Progress.SecondWeapon.UpgradeFace);
-            Dice.TradeFace = Progress.HasJob ? Progress.Job.UpgradeFace : (DieFace?)null;
+            evade = false;
+            playerCounter = enemyCounter = 0;
+            if (Gatekeeper && Enemy.HasActiveShield && Round % 3 == 0)
+            {
+                Enemy.GainBlock(8);
+                enemyCounter = 4;
+            }
+            Dice.Configure(Progress);
             var roll = Dice.Roll(Progress.DiceCount);
             Phase = CombatPhase.PlayerAssign;
             AppendLog("擲骰：" + DescribeRoll(roll) + "（可重擲一次）");
@@ -175,12 +209,29 @@ namespace Mumei
         {
             if (Phase != CombatPhase.PlayerAssign) return;
             Phase = CombatPhase.PlayerResolve;
+            Exchanges.Clear();
             LastStrippedZh = "";
+            // Prepare defensive reactions before the opening cut can trigger a counter.
+            int drawCuts = 0;
+            for (int i = 3; i < PendingActions.Count; i++)
+            {
+                if (!Dice.Locked.Contains(i) || PendingActions[i] == DieFace.Blank) continue;
+                switch (Dice.Source(i)?.TypeId)
+                {
+                    case "wooden_blade": drawCuts++; break;
+                    case "round_shield": playerCounter = 4; Player.GainBlock(4); AppendLog("盾反：格擋 +4。"); break;
+                    case "boots": evade = true; AppendLog("側步準備。"); break;
+                }
+            }
+            if (enemyCounter != 0) Exchanges.Add((false,"舉盾",0));
+            for (int i = 0; i < drawCuts && Player.IsAlive && Enemy.IsAlive; i++)
+                ResolveFace(Player, Enemy, DieFace.HeavyStrike, true, target, ignoreBlock: 2);
             for (int i=0;i<PendingActions.Count;i++)
             {
                 if (i>=3 && !Dice.Locked.Contains(i)) continue;
                 var face = PendingActions[i];
-                if (!Enemy.IsAlive) break;
+                if (!Enemy.IsAlive || !Player.IsAlive) break;
+                if (Dice.Source(i)?.SkillName.Length > 0) continue;
                 ResolveFace(Player, Enemy, face, true, target);
             }
             PendingActions.Clear();
@@ -199,15 +250,27 @@ namespace Mumei
             Enemy.ResetBlock();
             Enemy.FocusBonus = 0;
             float roll = UnityEngine.Random.value;
+            if (!Player.IsAlive) { EndDefeat(); return; }
             if (!Enemy.CanAttack)
             {
                 AppendLog(Enemy.NameZh + "雙臂皆斷，只能勉強防禦。");
                 ResolveFace(Enemy, Player, DieFace.Defense, false);
             }
+            else if (Gatekeeper)
+            {
+                AppendLog(Intent);
+                if (Round % 3 == 1)
+                    ResolveFace(Enemy, Player, DieFace.HeavyStrike, false, BodyPart.RightArm, 12);
+                else if (Round % 3 == 2)
+                    for (int i = 0; i < 3 && Player.IsAlive && Enemy.IsAlive; i++)
+                        ResolveFace(Enemy, Player, DieFace.Attack, false, BodyPart.Torso, 4);
+                else if (!Enemy.HasActiveShield)
+                    ResolveFace(Enemy, Player, DieFace.Defense, false);
+            }
             else if (SpecialReady)
             {
                 AppendLog(Intent);
-                var part = Progress.CurrentAct == 1 ? BodyPart.RightArm : Progress.CurrentAct == 2 ? BodyPart.LeftLeg : BodyPart.Torso;
+                var part = Progress.CurrentAct == 2 ? BodyPart.LeftLeg : BodyPart.Torso;
                 ResolveFace(Enemy, Player, DieFace.HeavyStrike, false, part);
             }
             else if (roll < 0.25f)
@@ -219,14 +282,8 @@ namespace Mumei
                 ResolveFace(Enemy, Player, DieFace.Attack, false, (BodyPart)UnityEngine.Random.Range(0, FighterActor.PartCount));
             }
 
-            if (!Player.IsAlive)
-            {
-                Progress.Hp = 0;
-                AppendLog("你倒下了……");
-                Phase = CombatPhase.CheckEnd;
-                OnCombatEnded?.Invoke();
-                return;
-            }
+            if (!Player.IsAlive) { EndDefeat(); return; }
+            if (!Enemy.IsAlive) { EndVictory(); return; }
 
             Phase = CombatPhase.PlayerRoll;
             Round++;
@@ -294,8 +351,27 @@ namespace Mumei
             return stripped;
         }
 
+        void EndDefeat()
+        {
+            Progress.Hp = 0;
+            AppendLog("你倒下了……");
+            Phase = CombatPhase.CheckEnd;
+            OnCombatEnded?.Invoke();
+        }
+
+        int DefenseBlock(FighterActor self)
+        {
+            int blk = self.DefensePower + 2;
+            if (self.IsPlayer && Progress.HasShield) blk += Progress.Shield.DefenseBonus;
+            if (!self.IsPlayer && self.HasActiveShield) blk += self.EquipShield.DefenseBonus;
+            return self.Missing(BodyPart.LeftArm) ? blk / 2 : blk;
+        }
+
+        static int MoveBlock(FighterActor self) =>
+            self.Missing(BodyPart.LeftLeg) || self.Missing(BodyPart.RightLeg) ? 2 : 3;
+
         void ResolveFace(FighterActor self, FighterActor other, DieFace face, bool isPlayer,
-            BodyPart target = BodyPart.Torso)
+            BodyPart target = BodyPart.Torso, int fixedDamage = 0, int ignoreBlock = 0)
         {
             switch (face)
             {
@@ -311,6 +387,7 @@ namespace Mumei
                     if (other.Missing(target)) target = BodyPart.Torso;
                     if (UnityEngine.Random.Range(0, 100) >= FighterActor.Accuracy(target))
                     {
+                        Exchanges.Add((isPlayer,"未命中",0));
                         AppendLog(self.NameZh + " 未命中");
                         break;
                     }
@@ -331,7 +408,23 @@ namespace Mumei
                     }
                     self.FocusBonus = 0;
 
-                    int lost = other.ApplyDamage(dmg);
+                    if (fixedDamage > 0) dmg = fixedDamage;
+                    if (ignoreBlock > 0) AppendLog("居合斬：首擊無視 2 格擋。");
+                    int lost = Hit(other, dmg, ignoreBlock);
+                    Exchanges.Add((isPlayer,lost<0 ? "側步" : lost==0 ? "格擋" : ignoreBlock>0 ? "居合斬" :
+                        heavy ? "重擊" : "攻擊",Mathf.Max(0,lost)));
+                    if (lost < 0) break;
+                    if (lost == 0)
+                    {
+                        int counter = isPlayer ? enemyCounter : playerCounter;
+                        if (counter > 0)
+                        {
+                            if (isPlayer) enemyCounter = 0; else playerCounter = 0;
+                            int reflected = Hit(self, counter, 0);
+                            Exchanges.Add((!isPlayer,reflected<0 ? "側步" : "盾反",Mathf.Max(0,reflected)));
+                            if (reflected >= 0) AppendLog(other.NameZh + "盾反造成 " + reflected + " 傷害。");
+                        }
+                    }
                     if (lost > 0)
                     {
                         int wounds = ++other.Wounds[(int)target];
@@ -359,10 +452,8 @@ namespace Mumei
                 }
                 case DieFace.Defense:
                 {
-                    int blk = self.DefensePower + 2;
-                    if (isPlayer && Progress.HasShield) blk += Progress.Shield.DefenseBonus;
-                    if (!isPlayer && self.HasActiveShield) blk += self.EquipShield.DefenseBonus;
-                    if (self.Missing(BodyPart.LeftArm)) blk /= 2;
+                    int blk = DefenseBlock(self);
+                    if (!isPlayer) Exchanges.Add((false,"舉盾",0));
                     self.GainBlock(blk);
                     AppendLog(self.NameZh + "舉架防禦，獲得 " + blk + " 格擋。");
                     break;
@@ -377,7 +468,7 @@ namespace Mumei
                 }
                 case DieFace.Move: // 閃避 (Agile Evade Guard — no tile movement!)
                 {
-                    int evadeBlk = self.Missing(BodyPart.LeftLeg) || self.Missing(BodyPart.RightLeg) ? 2 : 3;
+                    int evadeBlk = MoveBlock(self);
                     self.GainBlock(evadeBlk);
                     AppendLog(self.NameZh + "側身閃避，獲得 " + evadeBlk + " 靈巧格擋。");
                     break;
@@ -393,6 +484,14 @@ namespace Mumei
                     AppendLog(self.NameZh + "的空白面沒有作用。");
                     break;
             }
+        }
+
+        int Hit(FighterActor defender, int damage, int ignoreBlock)
+        {
+            if (!defender.IsPlayer || !evade) return defender.ApplyDamage(damage, ignoreBlock);
+            evade = false;
+            AppendLog("側步避開攻擊！");
+            return -1;
         }
 
         void EndVictory()

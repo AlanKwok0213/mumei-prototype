@@ -11,10 +11,30 @@ namespace Mumei
         public readonly HashSet<int> Locked = new HashSet<int>();
         public DieFace? TradeFace;
         public readonly List<DieFace> WeaponFaces = new List<DieFace>();
+        readonly List<EquipmentItem> sources = new List<EquipmentItem>();
+        public EquipmentItem Source(int index) => index >= 3 && index - 3 < sources.Count ? sources[index - 3] : null;
+
+        public void Configure(PlayerProgress progress)
+        {
+            sources.Clear();
+            WeaponFaces.Clear();
+            if (progress.HasWeapon) sources.Add(progress.Weapon);
+            if (progress.HasSecondWeapon) sources.Add(progress.SecondWeapon);
+            foreach (var weapon in sources)
+                WeaponFaces.Add(weapon.TypeId == "wooden_blade" ? DieFace.HeavyStrike : weapon.UpgradeFace);
+            if (progress.HasShieldDie) sources.Add(progress.Shield);
+            if (progress.HasBootsDie) sources.Add(progress.Boots);
+            TradeFace = progress.HasJob ? progress.Job.UpgradeFace : (DieFace?)null;
+            if (progress.HasJob) sources.Add(progress.Job);
+        }
 
         public DieFace Side(int index, int side)
         {
             if (index < 3) return side % 2 == 0 ? DieFace.Attack : DieFace.Defense;
+            var item = Source(index);
+            if (item != null && item.SkillName != "")
+                return side >= 2 ? DieFace.Blank : item.TypeId == "wooden_blade" ? DieFace.HeavyStrike : item.UpgradeFace;
+            if (item != null && item.IsJob) return side < 3 ? item.UpgradeFace : DieFace.Blank;
             if (index >= 3 && index < 3 + WeaponFaces.Count)
                 return side < 3 ? WeaponFaces[index - 3] : DieFace.Blank;
             if (index == 3 + WeaponFaces.Count && TradeFace.HasValue)

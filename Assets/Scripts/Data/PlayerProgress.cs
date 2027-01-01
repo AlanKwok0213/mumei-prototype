@@ -42,16 +42,19 @@ namespace Mumei
             (MissingLimbs & (1 << (int)BodyPart.RightArm)) != 0 &&
             (MissingLimbs & (1 << (int)BodyPart.LeftArm)) != 0;
         public bool CanUseFist => !BothArmsMissing;
-        public bool HasWeapon => (MissingLimbs & (1 << (int)BodyPart.RightArm)) == 0 && Weapon?.IsWeapon == true && Weapon.Id != "fist";
+        public bool HasWeapon => (Weapon?.TwoHanded != true || (MissingLimbs & (1 << (int)BodyPart.LeftArm)) == 0) && (MissingLimbs & (1 << (int)BodyPart.RightArm)) == 0 && Weapon?.IsWeapon == true && Weapon.Id != "fist";
         public EquipmentItem SecondWeapon;
-        public int WeaponCapacity => Job?.Id == "warden" ? 2 : 1;
+        public int WeaponCapacity => Weapon?.TwoHanded == true || Shield?.IsShield == true ? 1 : 2;
         public bool HasSecondWeapon => HasWeapon && WeaponCapacity == 2 && SecondWeapon?.IsWeapon == true &&
             (MissingLimbs & (1 << (int)BodyPart.LeftArm)) == 0;
         public bool IsUnarmed => !HasWeapon && !HasSecondWeapon;
         public int WeaponBonus => (HasWeapon ? Weapon.AttackBonus : 0) + (HasSecondWeapon ? SecondWeapon.AttackBonus : 0);
         public bool HasShield => !HasSecondWeapon && (MissingLimbs & (1 << (int)BodyPart.LeftArm)) == 0 && Shield != null && Shield.IsShield;
         public bool HasJob => Job != null && !string.IsNullOrEmpty(Job.Id);
-        public int DiceCount => 3 + (HasWeapon ? 1 : 0) + (HasSecondWeapon ? 1 : 0) + (HasJob ? 1 : 0);
+        public bool HasShieldDie => HasShield && Shield.Id == "round_shield";
+        public bool HasBootsDie => Boots?.Id == "boots" && Boots.IsBoots;
+        public int DiceCount => 3 + (HasWeapon ? 1 : 0) + (HasSecondWeapon ? 1 : 0) +
+            (HasShieldDie ? 1 : 0) + (HasBootsDie ? 1 : 0) + (HasJob ? 1 : 0);
         public EquipmentItem Weapon = EquipmentItem.Fist();
         public EquipmentItem Shield;
         public List<EquipmentItem> Inventory = new List<EquipmentItem>();
@@ -107,6 +110,7 @@ namespace Mumei
         public void AddToPack(EquipmentItem item, bool autoEquipIfEmpty = false)
         {
             if (item == null) return;
+            IdentifySecondBlade(item);
             // Allow multiple consumables with unique ids
             if (item.IsConsumable && Inventory.Exists(i => i.Id == item.Id))
             {
@@ -118,29 +122,32 @@ namespace Mumei
             if (!Inventory.Exists(i => i.Id == item.Id))
                 Inventory.Add(item);
 
-            if (autoEquipIfEmpty && !item.IsConsumable)
-            {
-                if (item.IsWeapon && (Weapon == null || Weapon.Id == "fist")) Equip(item);
-                else if (item.IsShield && Shield == null && !HasSecondWeapon) Equip(item);
-                else if (item.IsHelmet && Helmet == null) Equip(item);
-                else if (item.IsArmor && Armor == null) Equip(item);
-                else if (item.IsUnderclothes && Underclothes == null) Equip(item);
-                else if (item.IsBoots && Boots == null) Equip(item);
-                else if (item.IsJob && Job == null) Equip(item);
-            }
-            ArrangeInventory();
+            if (autoEquipIfEmpty && !item.IsConsumable) Equip(item);
+            else ArrangeInventory();
+        }
+
+        void IdentifySecondBlade(EquipmentItem item)
+        {
+            if (item.IsWeapon && !item.TwoHanded && item.Id != "fist" && item.Id == item.TypeId &&
+                !Inventory.Contains(item) && Inventory.Exists(i => i.Id == item.Id))
+                item.Id += "#2";
         }
 
         public void Equip(EquipmentItem item)
         {
             if (item == null) return;
-            if (item.IsConsumable)
-            {
-                AddToPack(item, false);
-                return;
-            }
-            if (!Inventory.Exists(i => i.Id == item.Id))
-                Inventory.Add(item);
+            if (item.IsConsumable) { AddToPack(item); return; }
+            IdentifySecondBlade(item);
+            if (!Inventory.Exists(i => i.Id == item.Id)) Inventory.Add(item);
+            ArrangeInventory();
+            if (AreaFor(item) == Storage.Gear || !CanWear(item)) return;
+            if (!TryPlace(item, Storage.Gear)) return;
+            Positions.RemoveAll(p => p.Id == item.Id && p.Area == Storage.Pack);
+            Wear(item);
+        }
+
+        void Wear(EquipmentItem item)
+        {
             if (item.IsWeapon)
             {
                 if (item.Id == Weapon?.Id || item.Id == SecondWeapon?.Id) return;
@@ -156,7 +163,6 @@ namespace Mumei
             else if (item.IsJob)
             {
                 Job = item;
-                if (WeaponCapacity == 1) SecondWeapon = null;
             }
             else if (item.IsHelmet) Helmet = item;
             else if (item.IsArmor) Armor = item;

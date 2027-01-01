@@ -75,9 +75,9 @@ namespace Mumei
         public void ResetBlock() { Block = 0; }
         public void GainBlock(int amount) { Block += amount; }
 
-        public int ApplyDamage(int raw)
+        public int ApplyDamage(int raw, int ignoreBlock = 0)
         {
-            int absorbed = Mathf.Min(Block, raw);
+            int absorbed = Mathf.Min(Mathf.Max(0, Block - ignoreBlock), raw);
             Block -= absorbed;
             int hpLoss = raw - absorbed;
             Hp = Mathf.Max(0, Hp - hpLoss);

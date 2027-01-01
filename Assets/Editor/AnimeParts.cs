@@ -13,12 +13,16 @@ namespace Mumei.EditorTools
             BuildSet("/Alternate");
         }
 
-        static void BuildSet(string variant)
+        [MenuItem("Mumei/Bake first area enemies")]
+        public static void BuildEnemies() => BuildSet("", true);
+
+        static void BuildSet(string variant, bool enemies = false)
         {
             string folder = "Assets/Resources/Characters" + variant;
             if (!AssetDatabase.IsValidFolder(folder))
                 AssetDatabase.CreateFolder(System.IO.Path.GetDirectoryName(folder).Replace('\\', '/'), System.IO.Path.GetFileName(folder));
-            foreach (var key in new[] { "AnimeA", "AnimeB", "AnimeC", "AnimeD", "AnimeUndead", "AnimeGiant" })
+            foreach (var key in enemies ? new[] { "AnimeKeeper", "AnimeBandit" } :
+                new[] { "AnimeA", "AnimeB", "AnimeC", "AnimeD", "AnimeUndead", "AnimeGiant" })
             {
                 string path = "Assets/AnimeSources" + variant + "/" + key;
                 var source = AssetDatabase.LoadAssetAtPath<GameObject>(path + ".fbx");
@@ -115,7 +119,7 @@ namespace Mumei.EditorTools
                 }
             }
             AssetDatabase.SaveAssets();
-            TripoWeights.Bake();
+            TripoWeights.BakeSet(enemies);
         }
 
         static BodyPart Region(float x, float y, string key, bool alternate)

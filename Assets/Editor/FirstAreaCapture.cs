@@ -1,0 +1,314 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+using Random = UnityEngine.Random;
+
+namespace Mumei.EditorTools
+{
+    public static class FirstAreaCapture
+    {
+        const string Key = "Mumei.FirstAreaCapture";
+        const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        const int Slot = 4;
+        static GameBootstrap game;
+        static double deadline;
+
+        public static void Run()
+        {
+            Require(Application.isBatchMode, "Batch mode only");
+            var output = Environment.GetEnvironmentVariable("PAGE_OUT");
+            Require(!string.IsNullOrWhiteSpace(output), "Set PAGE_OUT");
+            Directory.CreateDirectory(output);
+            EditorSceneManager.OpenScene("Assets/Scenes/Bootstrap.unity");
+            SessionState.SetBool(Key, true);
+            Resume();
+            EditorApplication.EnterPlaymode();
+        }
+
+        [InitializeOnLoadMethod]
+        static void Resume()
+        {
+            if (!SessionState.GetBool(Key, false)) return;
+            EditorApplication.update -= Start;
+            EditorApplication.update += Start;
+            deadline = EditorApplication.timeSinceStartup + 240;
+        }
+
+        static void Start()
+        {
+            if (EditorApplication.timeSinceStartup > deadline)
+            {
+                Finish(new TimeoutException("First area capture timed out"));
+                return;
+            }
+            if (!SessionState.GetBool(Key, false) || !EditorApplication.isPlaying ||
+                Time.frameCount < 12 || !GameBootstrap.Instance) return;
+            SessionState.EraseBool(Key);
+            game = GameBootstrap.Instance;
+            game.StartCoroutine(Guard(Sequence()));
+        }
+
+        static IEnumerator Guard(IEnumerator steps)
+        {
+            while (true)
+            {
+                try { if (!steps.MoveNext()) break; }
+                catch (Exception e) { Finish(e); yield break; }
+                yield return steps.Current;
+            }
+            Finish(null);
+        }
+
+        static void Finish(Exception error)
+        {
+            EditorApplication.update -= Start;
+            SessionState.EraseBool(Key);
+            if (error != null) Debug.LogException(error);
+            Debug.Log("FIRST_AREA " + (error == null ? "PASS" : "FAIL"));
+            EditorApplication.Exit(error == null ? 0 : 1);
+        }
+
+        static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
+
+        static T Field<T>(string name) => (T)typeof(GameBootstrap).GetField(name, Flags).GetValue(game);
+        static void Call(string name, params object[] args) =>
+            typeof(GameBootstrap).GetMethod(name, Flags).Invoke(game, args);
+
+        static void Shot(string name)
+        {
+            typeof(PageRestyleCapture).GetMethod("Shot", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { "first_area_" + name });
+            Debug.Log("FIRST_AREA screenshot " + name);
+        }
+
+        // Find a legal two-stop route: rest once, then patrol the cleared edge until interception.
+        static int FindRoute()
+        {
+            for (int seed = 1; seed <= 512; seed++)
+            {
+                Random.InitState(seed);
+                var map = new MapGenerator();
+                map.GenerateIsland();
+                var rest = map.Nodes.FirstOrDefault(n => n.Type == NodeType.Rest &&
+                    map.Nodes[map.StartId].NextIds.Contains(n.Id) && n.NextIds.Contains(map.StartId));
+                if (rest == null) continue;
+                var player = JsonUtility.FromJson<PlayerProgress>(JsonUtility.ToJson(game.Progress));
+                for (int day = 1; day <= 30; day++)
+                {
+                    int next = day % 2 == 1 ? rest.Id : map.StartId;
+                    Random.InitState(day);
+                    map.Advance(player, next);
+                    if (day >= 8 && map.Hunter < 0) break;
+                    if (map.Hunter != next) continue;
+                    Debug.Log($"FIRST_AREA seed={seed} rest={rest.Id} interception={day}");
+                    Random.InitState(seed);
+                    return rest.Id;
+                }
+            }
+            throw new InvalidOperationException("No first-area patrol found");
+        }
+
+        static void Equip(EquipmentItem item)
+        {
+            var p = game.Progress;
+            Require(p.Inventory.Count(i => i.Id == item.Id) == 1 &&
+                p.Positions.Any(pos => pos.Id == item.Id && pos.Area == Storage.Pack) &&
+                p.MoveItem(item.Id, Storage.Gear, item.IsShield ? 1 : item.IsBoots ? 3 : 0, 0), "Cannot equip " + item.Id + ": " +
+                string.Join(",",p.Positions.Select(pos=>$"{pos.Id}:{pos.Area}@{pos.X},{pos.Y}")));
+        }
+
+        static void Keep(CombatController combat)
+        {
+            var dice = combat.Dice;
+            bool guarding = combat.Round % 3 != 0;
+            for (int i = 0; i < dice.CurrentRoll.Count; i++)
+            {
+                var face = dice.CurrentRoll[i];
+                if (face == DieFace.Attack || (i >= 3 && face != DieFace.Blank))
+                    dice.Locked.Add(i);
+                else if (guarding && face == DieFace.Defense)
+                {
+                    dice.Locked.Add(i);
+                    guarding = false;
+                }
+            }
+        }
+
+        static void LockSkills(DiceRoller dice)
+        {
+            for (int i = 3; i < dice.CurrentRoll.Count; i++)
+                if (dice.CurrentRoll[i] != DieFace.Blank) dice.Locked.Add(i);
+        }
+
+        // Rehearse on independent saves, then replay the same legal rolls in the live battle.
+        static int BattleSeed(PlayerProgress player)
+        {
+            string save = JsonUtility.ToJson(player);
+            for (int seed = 1000; seed <= 64000; seed += 1000)
+            {
+                var trial = new CombatController();
+                trial.StartCombat(JsonUtility.FromJson<PlayerProgress>(save), false, true, _ => null);
+                for (int turn = 1; turn <= 30 && trial.Player.IsAlive && trial.Enemy.IsAlive; turn++)
+                {
+                    Random.InitState(seed + turn);
+                    trial.BeginPlayerRoll();
+                    Keep(trial);
+                    Random.InitState(seed + turn + 100);
+                    trial.TryReroll();
+                    LockSkills(trial.Dice);
+                    Random.InitState(seed + turn + 200);
+                    trial.ResolvePlayerActionsInOrder(BodyPart.Torso);
+                }
+                if (trial.Player.IsAlive && !trial.Enemy.IsAlive && trial.Round >= 3) return seed;
+            }
+            throw new InvalidOperationException("No winning first-area replay found");
+        }
+
+        static IEnumerator Sequence()
+        {
+            var gear = new PlayerProgress();
+            gear.Equip(EquipmentItem.WoodenBlade());
+            gear.Equip(EquipmentItem.WoodenBlade());
+            Require(gear.HasSecondWeapon && gear.DiceCount == 5 && gear.Positions.Count == 2, "Dual wield failed");
+            gear.AddToPack(EquipmentItem.RoundShield());
+            Require(!gear.MoveItem("round_shield", Storage.Gear, 2, 0), "Third hand accepted");
+            var heavy = new PlayerProgress();
+            heavy.Equip(EquipmentItem.HeroGreatsword());
+            heavy.AddToPack(EquipmentItem.BanditBlade());
+            Require(!heavy.MoveItem("bandit_blade", Storage.Gear, 2, 0) &&
+                !heavy.MoveItem("hero_greatsword", Storage.Gear, 3, 0) &&
+                !heavy.MoveItem("bandit_blade", Storage.Pack, 5, 0), "Hand or grid limit ignored");
+            heavy.WaistBag = heavy.BackPack = true;
+            heavy = JsonUtility.FromJson<PlayerProgress>(JsonUtility.ToJson(heavy));
+            heavy.ArrangeInventory();
+            Require(heavy.MoveItem("hero_greatsword", Storage.Gear, 3, 0) &&
+                heavy.MoveItem("bandit_blade", Storage.Pack, 5, 0), "Expansion not restored");
+            var wait = new WaitForSecondsRealtime(.85f);
+            typeof(GameBootstrap).GetField("slot", Flags).SetValue(game, Slot);
+            Call("CreatePrisoner");
+            yield return wait;
+            int rest = FindRoute();
+            Call("Depart", "無銘");
+            yield return wait;
+            var fresh = game.Progress;
+            Require(fresh.IsUnarmed && !fresh.Inventory.Any(i => i.IsWeapon), "Armed departure");
+            Shot("01_departure");
+            Call("LoadRun", Slot);
+            yield return wait;
+            var map = Field<MapGenerator>("_map");
+            Require(game.Progress != fresh && game.Progress.IsUnarmed && game.Progress.CurrentAct == 1 &&
+                map.Day == 0 && map.Nodes[rest].Available && map.Nodes[rest].Type == NodeType.Rest,
+                "Departure reload failed");
+            Random.InitState(1);
+            Call("OnClickNode", rest);
+            while (GameObject.Find("StageArrival")) yield return null;
+            yield return wait;
+            GameObject.Find("Btn_繼續").GetComponent<Button>().onClick.Invoke();
+            yield return wait;
+            Require(map.Day == 1 && map.Nodes[rest].Cleared, "Rest not completed");
+            Call("ShowBag");
+            yield return wait;
+            Shot("02_claim");
+            GameObject.Find("Btn_領取遺物").GetComponent<Button>().onClick.Invoke();
+            yield return wait;
+            Call("LoadRun", Slot);
+            yield return wait;
+            map = Field<MapGenerator>("_map");
+            var p = game.Progress;
+            Require(map.Day == 1 && map.FirstKitClaimed && p.IsUnarmed, "Claim checkpoint failed");
+            int count = p.Inventory.Count;
+            Call("ClaimFirstKit");
+            Require(p.Inventory.Count == count, "Repeat kit claim succeeded");
+            p.ArrangeInventory();
+            Equip(EquipmentItem.WoodenBlade());
+            Equip(EquipmentItem.RoundShield());
+            Equip(EquipmentItem.TravelerBoots());
+            Require(p.Weapon?.Id == EquipmentItem.WoodenBlade().Id &&
+                p.Shield?.Id == EquipmentItem.RoundShield().Id &&
+                p.Boots?.Id == EquipmentItem.TravelerBoots().Id, "Kit not equipped");
+            Call("ShowBag");
+            yield return wait;
+            Shot("03_equipped");
+            GameObject.Find("Btn_收起行囊").GetComponent<Button>().onClick.Invoke();
+            yield return null;
+            for (int day = 2; day <= 30; day++)
+            {
+                int next = day % 2 == 1 ? rest : map.StartId;
+                Require(map.Nodes[next].Available, "Patrol edge unavailable");
+                Random.InitState(day);
+                Call("OnClickNode", next);
+                yield return null;
+                Require(map.Day == day && p.CurrentAct == 1, "Patrol diverged");
+                if (map.Hunter == next) break;
+            }
+            yield return wait;
+            while (GameObject.Find("StageArrival")) yield return null;
+            var combat = Field<CombatController>("_combat");
+            Require(combat.IsBoss && combat.Progress == p && p.CurrentAct == 1, "Not first boss");
+            Shot("04_boss");
+            var preview = Field<TripoProtagonistPreview>("_tripoPreview");
+            var bandit = new FighterActor { RigPreset = "bandit", EquipWeapon = EquipmentItem.BanditBlade() };
+            typeof(TripoProtagonistPreview).GetMethod("ShowEnemy", Flags).Invoke(preview, new object[] { bandit, 453f });
+            preview.ShowBody(gear);
+            preview.PlayMove(PlayerMove.CombatIdle);
+            yield return wait;
+            Shot("04_dual_bandit");
+            preview.ShowBody(heavy);
+            yield return wait;
+            Shot("04_heavy_bandit");
+            Call("RefreshCombatView");
+            yield return wait;
+            int cleared = p.NodesCleared;
+            int seed = BattleSeed(p);
+            Debug.Log($"FIRST_AREA battle seed={seed}");
+            for (int turn = 1; turn <= 30 && combat.Enemy.IsAlive && combat.Player.IsAlive; turn++)
+            {
+                Require(combat.Phase == CombatPhase.PlayerRoll, "Unexpected combat phase");
+                if (turn == 2 || turn == 3) Shot("04_intent_" + turn);
+                Call("ShowRoll");
+                Random.InitState(seed + turn);
+                GameObject.Find("Btn_擲骰子").GetComponent<Button>().onClick.Invoke();
+                yield return new WaitForSecondsRealtime(2.1f);
+                Keep(combat);
+                Call("DrawRoll",false);
+                if (combat.Dice.CanReroll)
+                {
+                    Random.InitState(seed + turn + 100);
+                    GameObject.Find("Btn_重擲").GetComponent<Button>().onClick.Invoke();
+                    yield return new WaitForSecondsRealtime(2.1f);
+                }
+                LockSkills(combat.Dice);
+                Call("DrawRoll",false);
+                yield return null;
+                Shot("04_dice_" + turn);
+                var target = BodyPart.Torso;
+                Debug.Log($"FIRST_AREA turn={turn} intent={combat.Intent} target={target} dice={string.Join(",", combat.PendingActions)}");
+                Random.InitState(seed + turn + 200);
+                GameObject.Find("Btn_依序執行").GetComponent<Button>().onClick.Invoke();
+                if (GameObject.Find("Target_Torso") is GameObject torso) torso.GetComponent<Button>().onClick.Invoke();
+                yield return new WaitForSecondsRealtime(.28f);
+                Shot("04_action_" + turn);
+                while (Field<bool>("animating")) yield return null;
+                Debug.Log("FIRST_AREA actions="+string.Join(",",combat.Exchanges));
+                Debug.Log($"FIRST_AREA hp={combat.Player.Hp} boss={combat.Enemy.Hp}");
+            }
+            yield return wait;
+            Require(!combat.Enemy.IsAlive && combat.Player.IsAlive && p.NodesCleared == cleared + 1 &&
+                GameObject.Find("BattleRewards"), "Boss victory not awarded");
+            Shot("05_victory");
+            GameObject.Find("BattleRewards").GetComponentInChildren<Button>().onClick.Invoke();
+            yield return wait;
+            Require(p.CurrentAct == 2, "Did not reach second region");
+            Shot("06_next_region");
+        }
+    }
+}

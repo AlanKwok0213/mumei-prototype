@@ -45,12 +45,9 @@ namespace Mumei
         Image _playerImg;
         Image _enemyImg;
         HumanoidPaperDollRig _playerRig;
-        HumanoidPaperDollRig _enemyRig;
         TripoProtagonistPreview _tripoPreview;
         Image _playerShadow;
-        Image _enemyShadow;
         float _playerRigScale = 1.24f;
-        float _enemyRigScale = 1.24f;
         Image _heldWeapon;
         Image _heldShield;
         Text _playerHpText;
@@ -85,7 +82,6 @@ namespace Mumei
             if (_phase == GamePhase.Combat && !animating && _combat.Player != null && _combat.Enemy != null)
             {
                 if (_playerRig != null) _playerRig.Root.anchoredPosition = FighterPoint(_combat.Player);
-                if (_enemyRig != null) _enemyRig.Root.anchoredPosition = FighterPoint(_combat.Enemy);
                 if (_tripoPreview != null) _tripoPreview.SetAnchoredPosition(FighterPoint(_combat.Player));
             }
             if (_toastTimer > 0f)
@@ -533,6 +529,7 @@ namespace Mumei
             var save = JsonUtility.FromJson<Checkpoint>(PlayerPrefs.GetString(Key(index)));
             slot = index;
             _progress = save.player;
+            _progress.ArrangeInventory();
             _progress.Portrait = _progress.Portrait.Replace("char_v16_","ashen_");
             _map = save.map;
             _currentNodeId = save.node;
@@ -626,6 +623,9 @@ namespace Mumei
             else if (_map.Island) DrawIsland();
             else PaintedMapView.Build(_mapRoot, _map.Nodes, _currentNodeId, _progress, LoadSprite, OnClickNode);
             CreateButton(_mapRoot, "行囊", new Vector2(-490, -305), new Vector2(180, 48), ShowBag);
+            if (FirstKitAvailable)
+                CreateText(_mapRoot,"KitNotice",15,TextAnchor.MiddleCenter,new Vector2(-490,-264),
+                    new Vector2(200,28),"行囊有遺物可領取").color = GoldText;
             SaveMapCheckpoint();
             var menu = CreateButton(_mapRoot, "設定", new Vector2(580,-305), Vector2.one * 52, MapMenu);
             menu.transform.Find("Label").gameObject.SetActive(false);
@@ -1319,7 +1319,21 @@ namespace Mumei
                 else Toast("金幣不足");
             });
             QueueRichPage();
-            ShopBtn("離開", new Vector2(0, -90), new Vector2(220, 50), () => CompleteNode(n), "crimson");
+            foreach (bool waist in new[] { true, false })
+            {
+                if (waist ? _progress.WaistBag : _progress.BackPack) continue;
+                ShopBtn(waist ? "腰包 · 裝備 +4 格（8金）" : "背屯包 · 行囊 +4 格（8金）",
+                    new Vector2(waist ? -160 : 160, -50), new Vector2(288, 48), () =>
+                    {
+                        if (_progress.Gold < 8) { Toast("金幣不足"); return; }
+                        _progress.Gold -= 8;
+                        if (waist) _progress.WaistBag = true;
+                        else _progress.BackPack = true;
+                        _progress.ArrangeInventory();
+                        CompleteNode(n);
+                    });
+            }
+            ShopBtn("離開", new Vector2(0, -122), new Vector2(220, 50), () => CompleteNode(n), "crimson");
         }
         #endregion
 
@@ -1410,7 +1424,7 @@ namespace Mumei
 
         // Unicorn Overlord foreground left-vs-right face-off (NO ground circles, NO 5-lane tiles)
         static readonly Vector2 PlayerSpot = new Vector2(-205f, -104f);
-        static readonly Vector2 EnemySpot = new Vector2(248f, -226f);
+        static readonly Vector2 EnemySpot = new Vector2(248f, -104f);
 
         static readonly string[] StageNames =
         {
@@ -1451,7 +1465,6 @@ namespace Mumei
             ClearTemp(_diceRoot);
             _tripoPreview = null;
             _playerRig = null;
-            _enemyRig = null;
 
             var stage = CreateImage(_combatRoot, "Stage", Vector2.zero, new Vector2(1280, 720));
             stage.enabled = false;
@@ -1460,8 +1473,6 @@ namespace Mumei
             dock.raycastTarget = false;
             dock.color = new Color(1,1,1,.86f);
             Plate(dock,Surface.Glass);
-            CreateText(dock.transform,"GearLabel",16,TextAnchor.MiddleCenter,new Vector2(-284,99),new Vector2(228,24),"裝 備").color = GoldText;
-            CreateText(dock.transform,"PackLabel",16,TextAnchor.MiddleCenter,new Vector2(159,99),new Vector2(228,24),"行 囊").color = GoldText;
 
             _titleText.text = boss ? "頭目戰" : elite ? "精銳戰" : "戰鬥";
 
@@ -1485,19 +1496,6 @@ namespace Mumei
             var stageTf = _combatRoot.Find("Stage");
             if (stageTf != null) _playerShadow.transform.SetSiblingIndex(stageTf.GetSiblingIndex() + 1);
 
-            _enemyShadow = CreateImage(_combatRoot, "EnemyShadow", EnemySpot + shadowOff, boss ? new Vector2(510f, 104f) : shadowSize);
-            if (shadowSp != null)
-            {
-                _enemyShadow.sprite = shadowSp;
-                _enemyShadow.color = Color.white;
-                _enemyShadow.preserveAspect = false;
-            }
-            else _enemyShadow.color = new Color(0, 0, 0, .55f);
-            _enemyShadow.raycastTarget = false;
-            _enemyShadow.enabled = false;
-            if (stageTf != null) _enemyShadow.transform.SetSiblingIndex(stageTf.GetSiblingIndex() + 2);
-
-            // 4. Shared Humanoid 2D Skeletal Paper-Doll Rigs (Large Foreground ~60% Stage Height, Combat Stance!)
             _combat.OnCombatEnded = null;
             _combat.OnGearStripped = null;
             _combat.StartCombat(_progress, elite, boss, LoadSprite);
@@ -1516,7 +1514,7 @@ namespace Mumei
             else if (boss)
             {
                 bool final = _progress.CurrentAct == 3;
-                _combat.Enemy.NameZh = final ? "魔王・吞兵王" : _progress.CurrentAct == 2 ? "葬鐘守將" : "灰林獵首";
+                _combat.Enemy.NameZh = final ? "魔王・吞兵王" : _progress.CurrentAct == 2 ? "葬鐘守將" : "守門獄卒";
                 _combat.SetupEnemyLoadout("boss");
             }
             else
@@ -1528,11 +1526,8 @@ namespace Mumei
             }
 
             _playerRigScale = 1.08f;
-            _enemyRigScale = boss ? 1.18f : 1.21f;
             _playerRig = HumanoidPaperDollRig.Create(_combatRoot, "PlayerRig", PlayerSpot, _playerRigScale);
             _playerRig.IsCombatStance = true;
-            _enemyRig = HumanoidPaperDollRig.Create(_combatRoot, "EnemyRig", EnemySpot, _enemyRigScale);
-            _enemyRig.IsCombatStance = true;
             _tripoPreview = TripoProtagonistPreview.CreateBodyPreview(_combatRoot, _progress, PlayerSpot, 400 * _playerRigScale);
             _tripoPreview.SetStage(stage,BattleStage(elite,boss,bg));
             _tripoPreview.RunIn(PlayerMove.CombatIdle);
@@ -1544,11 +1539,7 @@ namespace Mumei
 
             _combat.OnGearStripped = (actor, part, item) =>
             {
-                if (_enemyRig != null && !actor.IsPlayer)
-                {
-                    _enemyRig.ApplyEnemy(actor);
-                    _enemyRig.PlayAnim(RigAnimState.Sever_Disarm, 0.55f);
-                }
+                if (!actor.IsPlayer) _tripoPreview.ShowEnemy(actor,EnemySpot.x-PlayerSpot.x);
                 Toast("擊落裝備：【" + item.NameZh + "】已入戰利品池！");
             };
 
@@ -1562,7 +1553,6 @@ namespace Mumei
             BuildDiceButtons();
             // Paper-doll battle: entrance is the assembled rest pose, not a full-frame clip.
             if (_playerRig != null) _playerRig.PlayAnim(RigAnimState.Idle);
-            if (_enemyRig != null) _enemyRig.PlayAnim(RigAnimState.Idle);
         }
 
         System.Collections.IEnumerator PlayUoClip(HumanoidPaperDollRig rig, string prefix, int count, bool loop)
@@ -1708,14 +1698,7 @@ namespace Mumei
                 }
                 _playerRig.SetPaintedOverlays(System.Array.Empty<string>());
             }
-            if (_enemyRig != null)
-            {
-                _enemyRig.IsCombatStance = true;
-                _enemyRig.ApplyEnemy(_combat.Enemy);
-                _enemyRig.Root.anchoredPosition = EnemySpot;
-                _enemyRig.SetFacing(Facing.Left, _enemyRigScale);
-                if (!fightingMerchant) _enemyRig.EnableUoPaperDoll(true, false);
-            }
+            _tripoPreview.ShowEnemy(_combat.Enemy,EnemySpot.x-PlayerSpot.x);
 
             if (_playerHpFill != null)
                 _playerHpFill.rectTransform.localScale = new Vector3(Mathf.Clamp01((float)_combat.Player.Hp / Mathf.Max(1, _combat.Player.MaxHp)), 1, 1);
@@ -1840,93 +1823,53 @@ namespace Mumei
             ClearTemp(_diceRoot);
             var a = PlayerSpot;
             var b = EnemySpot;
-            int hp = _combat.Player.Hp, enemyHp = _combat.Enemy.Hp;
-            int enemyLimbsBefore = _combat.Enemy.MissingLimbs;
-            int playerLimbsBefore = _combat.Player.MissingLimbs;
-            bool strike = _combat.NeedsTarget;
-            bool heavy = _combat.ActiveCount(DieFace.HeavyStrike)>0;
-            bool guard = _combat.ActiveCount(DieFace.Defense)>0 || _combat.ActiveCount(DieFace.Move)>0;
-            bool playerUnarmed = _progress.IsUnarmed;
-            if (_tripoPreview && strike) _tripoPreview.PlayMove(PlayerMove.Punch);
-            else if (_tripoPreview && _combat.ActiveCount(DieFace.Move)>0) _tripoPreview.PlayMove(PlayerMove.Jump);
-
             _combat.ResolvePlayerActionsInOrder(target);
-
-            bool hit = enemyHp > _combat.Enemy.Hp;
-            bool hurt = hp > _combat.Player.Hp;
-            bool enemySevered = _combat.Enemy.MissingLimbs != enemyLimbsBefore;
-            bool playerSevered = _combat.Player.MissingLimbs != playerLimbsBefore;
-            if (hit || hurt) effects.PlayOneShot(impactSound);
-
-            // Trigger 2D skeletal combat animations (dash-in -> strike -> retreat-back)
-            if (_playerRig != null)
+            foreach (var action in _combat.Exchanges)
             {
-                if (playerSevered) _playerRig.PlayAnim(RigAnimState.Sever_Disarm, 0.5f);
-                else if (strike) _playerRig.PlayAnim(playerUnarmed ? RigAnimState.Punch : (heavy ? RigAnimState.Heavy : RigAnimState.Attack), 0.50f);
-                else if (guard) _playerRig.PlayAnim(RigAnimState.Block, 0.48f);
-                else _playerRig.PlayAnim(RigAnimState.Move, 0.42f);
-            }
-            if (_enemyRig != null)
-            {
-                
-                
-                if (!_combat.Enemy.IsAlive) _enemyRig.PlayAnim(RigAnimState.Defeat, 0.6f);
-                else if (enemySevered) _enemyRig.PlayAnim(RigAnimState.Sever_Disarm, 0.52f);
-                else if (hit) _enemyRig.PlayAnim(RigAnimState.Hit, 0.44f);
-                else if (hurt) _enemyRig.PlayAnim(_combat.Enemy.HasActiveWeapon ? RigAnimState.Attack : RigAnimState.Punch, 0.45f);
-            }
-
-            var slash = hit ? CreateImage(_combatRoot, "Slash", b + new Vector2(0, 195), new Vector2(210, 210)) : null;
-            Text Damage(Vector2 pos, int loss)
-            {
-                if (loss <= 0) return null;
-                var number = CreateText(_combatRoot, "Damage", 40, TextAnchor.MiddleCenter, pos + new Vector2(0, 230), new Vector2(180, 68), "−" + loss);
-                number.color = new Color(1, .84f, .44f);
-                number.fontStyle = FontStyle.Bold;
-                return number;
-            }
-            var dealt = Damage(b, enemyHp - _combat.Enemy.Hp);
-            var taken = Damage(a, hp - _combat.Player.Hp);
-
-            for (float t = 0; t < .50f; t += Time.deltaTime)
-            {
-                float k = Mathf.Sin(t / .50f * Mathf.PI);
-                if (strike && _playerRig != null)
+                bool brace = action.label == "舉盾";
+                bool dodge = action.label == "側步";
+                if (action.player) _tripoPreview.PlayMove(PlayerMove.Punch);
+                else _tripoPreview.EnemyMove(brace ? PlayerMove.MuayThai : PlayerMove.Punch);
+                var at = action.player || brace ? b : a;
+                var caption = CreateText(_combatRoot,"Damage",30,TextAnchor.MiddleCenter,at+Vector2.up*210,
+                    new Vector2(260,60),action.label+(action.damage>0 ? $"  −{action.damage}" : ""));
+                caption.color = GoldText;
+                caption.enabled = false;
+                Image slash = null;
+                for (float t=0;t<1;t+=Mathf.Min(Time.unscaledDeltaTime,.08f)/.5f)
                 {
-                    var p = a + new Vector2((b.x - a.x) * .36f * k, 0);
-                    _playerRig.Root.anchoredPosition = p;
-                    if (_tripoPreview != null) _tripoPreview.SetAnchoredPosition(p);
-                    if (_playerShadow != null) _playerShadow.rectTransform.anchoredPosition = p + new Vector2(-72f, 2f);
+                    float k = Mathf.Sin(t*Mathf.PI);
+                    float recoil = Mathf.Sin(Mathf.InverseLerp(.42f,1,t)*Mathf.PI);
+                    _tripoPreview.SetAnchoredPosition(a+Vector2.right*(action.player ? 265*k : dodge ? -90*k : -16*recoil));
+                    _tripoPreview.EnemyPose(action.player ? 18*recoil : brace ? 0 : -265*k,
+                        brace ? 8*k : action.player && action.damage>0 ? -12*recoil : 0);
+                    if (t>=.4f && !caption.enabled)
+                    {
+                        caption.enabled = true;
+                        if (action.damage>0)
+                        {
+                            effects.PlayOneShot(impactSound);
+                            slash = CreateImage(_combatRoot,"Slash",at+Vector2.up*165,Vector2.one*174);
+                            slash.sprite = LoadSprite("slash");
+                        }
+                    }
+                    if (slash) slash.color = new Color(1,.92f,.76f,k);
+                    caption.rectTransform.anchoredPosition = at+Vector2.up*(220+80*t);
+                    yield return null;
                 }
-                else if (strike && _tripoPreview != null)
-                {
-                    var p = a + new Vector2((b.x - a.x) * .36f * k, 0);
-                    _tripoPreview.SetAnchoredPosition(p);
-                }
-                if (hit && _enemyRig != null)
-                {
-                    var q = b + new Vector2(22f * k, 0);
-                    _enemyRig.Root.anchoredPosition = q;
-                    if (_enemyShadow != null) _enemyShadow.rectTransform.anchoredPosition = q + new Vector2(-72f, 2f);
-                }
-                if (slash != null)
-                {
-                    slash.sprite = LoadSprite("slash");
-                    slash.color = new Color(1, .92f, .76f, k);
-                    slash.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(-32, 32, t / .50f));
-                }
-                if (dealt != null) dealt.rectTransform.anchoredPosition = b + new Vector2(0, 230 + t * 115);
-                if (taken != null) taken.rectTransform.anchoredPosition = a + new Vector2(0, 230 + t * 115);
-                yield return null;
+                if (slash) Destroy(slash.gameObject);
+                Destroy(caption.gameObject);
+                _tripoPreview.SetAnchoredPosition(a);
+                _tripoPreview.PlayMove(PlayerMove.CombatIdle);
+                _tripoPreview.EnemyPose(0,0);
+                _tripoPreview.EnemyMove(PlayerMove.CombatIdle);
             }
-
-            if (_playerShadow != null) _playerShadow.rectTransform.anchoredPosition = PlayerSpot + new Vector2(-110f, -4f);
-            if (_enemyShadow != null) _enemyShadow.rectTransform.anchoredPosition = EnemySpot + new Vector2(-110f, -4f);
-            if (slash != null) Destroy(slash.gameObject);
-            if (dealt != null) Destroy(dealt.gameObject);
-            if (taken != null) Destroy(taken.gameObject);
-
-            if (playerSevered && _playerRig != null) _playerRig.PlayAnim(RigAnimState.Sever_Disarm, 0.5f);
+            if (!_combat.Enemy.IsAlive)
+                for (float t=0;t<1;t+=Time.unscaledDeltaTime/.45f)
+                {
+                    _tripoPreview.EnemyPose(0,Mathf.SmoothStep(0,-86,t));
+                    yield return null;
+                }
             animating = false;
             if (_combat.Phase == CombatPhase.CheckEnd)
             {
@@ -2020,7 +1963,7 @@ namespace Mumei
             rNum.raycastTarget = false;
 
             // 3. Slim Wrought-Iron & Antique-Gold Stage Nameplate Ribbon below Medallion
-            var ribbon = CreateImage(_diceRoot, "Forecast", new Vector2(0, 260), new Vector2(_combat.SpecialReady ? 430 : 254, 38));
+            var ribbon = CreateImage(_diceRoot, "Forecast", new Vector2(0, 260), new Vector2(_combat.SpecialReady ? 342 : 254, 38));
             ribbon.gameObject.SetActive(_combat.SpecialReady && !popup);
             var ribSp = LoadUiSprite("ui_stage_ribbon");
             if (false && ribSp != null && !_combat.SpecialReady)
@@ -2031,8 +1974,8 @@ namespace Mumei
             else OrnateButton(ribbon, _combat.SpecialReady ? "crimson" : "iron");
             Plate(ribbon,Surface.Warning);
             ribbon.raycastTarget = false;
-            var intent = CreateText(ribbon.transform, "Intent", 14, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(390, 28),
-                _combat.SpecialReady ? "危險　" + _combat.Intent + "　·　防禦或閃避！" : RegionName);
+            var intent = CreateText(ribbon.transform, "Intent", 16, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(330, 28),
+                _combat.SpecialReady ? _combat.Intent : RegionName);
             intent.color = _combat.SpecialReady ? new Color(1f, .76f, .44f) : GoldText;
             intent.raycastTarget = false;
 
@@ -2119,11 +2062,11 @@ namespace Mumei
             LoadDiceArt();
             var panel = DiceCurtain();
             var tray = panel.gameObject.AddComponent<CanvasGroup>();
-            var title = CreateText(panel.transform,"RollTitle",28,TextAnchor.MiddleCenter,new Vector2(0,277),
-                new Vector2(800,52),"擲骰中…");
+            var title = CreateText(panel.transform,"RollTitle",23,TextAnchor.MiddleCenter,new Vector2(0,321),
+                new Vector2(1120,42),"擲骰中…");
             title.color = GoldText;
             int count = _combat.PendingActions.Count;
-            if (animate && !_combat.Dice.RerollUsed)
+            if (dieStops == null || dieStops.Length != count || (animate && !_combat.Dice.RerollUsed))
             {
                 dieStops = new Vector2[count];
                 dieAngles = new Quaternion[count];
@@ -2150,12 +2093,13 @@ namespace Mumei
                 shadow.sprite = LoadUiSprite("ui_contact_shadow");
                 shadow.raycastTarget = false;
                 models[i] = button.gameObject.AddComponent<BattleDieView>();
-                var gear = i<3 ? null : i>=3+_combat.Dice.WeaponFaces.Count ? _progress.Job :
-                    i==3 ? _progress.Weapon : _progress.SecondWeapon;
+                var gear = _combat.Dice.Source(i);
                 models[i].Build(_combat.Dice,i,face,diceArt,gear);
                 models[i].Pose(dieAngles[i]);
-                string source = i < 3 ? "base" : i < 3 + _combat.Dice.WeaponFaces.Count ? "weapon" : "job";
+                string source = gear == null ? "base" : gear.IsWeapon ? "weapon" : "job";
                 badges[i] = Badge(source, new Vector2(0, -54));
+                if (gear != null && !gear.IsWeapon && !gear.IsJob)
+                    badges[i].sprite = LoadSprite("gear_"+BaseIconKey(gear.Id));
                 badges[i].enabled = !animate || locked.Contains(i);
                 if (locked.Contains(i)) Badge("lock", new Vector2(45, 45));
 
@@ -2191,7 +2135,13 @@ namespace Mumei
                 foreach (var badge in badges) badge.enabled = true;
                 tray.interactable = true;
                 controls.SetActive(true);
-                title.text = $"第 {_combat.Round} 回合　·　點選骰子鎖定或解鎖";
+                title.text = _combat.SpecialReady ? _combat.Intent : $"第 {_combat.Round} 回合　·　點選骰子鎖定或解鎖";
+                var summary = CreateText(panel.transform,"Preview",19,TextAnchor.MiddleCenter,new Vector2(0,276),
+                    new Vector2(1170,40),_combat.Preview);
+                summary.color = CreamText;
+                summary.resizeTextForBestFit = true;
+                summary.resizeTextMinSize = 13;
+                summary.resizeTextMaxSize = 19;
             }
             if (!animate) Ready();
             else

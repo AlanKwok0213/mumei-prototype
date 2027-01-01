@@ -26,6 +26,7 @@ namespace Mumei
         public bool Island;
         public bool PaintedIsland;
         public int Day;
+        public bool FirstKitClaimed;
         public int Hero;
         public int Revive;
         public int Hunter = -1;

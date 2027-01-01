@@ -68,6 +68,56 @@ namespace Mumei
         };
 
         PlayerMotion motion;
+        PlayerMotion opponent;
+        Transform enemyRoot;
+        Vector3 enemyHome;
+        string enemyPreset;
+
+        internal void ShowEnemy(FighterActor actor, float separation)
+        {
+            if (!opponent || enemyPreset != actor.RigPreset)
+            {
+                if (enemyRoot)
+                {
+                    enemyRoot.gameObject.SetActive(false);
+                    Destroy(enemyRoot.gameObject);
+                }
+                enemyPreset = actor.RigPreset;
+                string body = enemyPreset switch
+                {
+                    "boss" => "AnimeKeeper",
+                    "bandit" => "AnimeBandit",
+                    "sentinel" => "AnimeUndead",
+                    "hero" => "AnimeC",
+                    "merchant" => "AnimeD",
+                    _ => "AnimeB"
+                };
+                enemyRoot = new GameObject("Enemy3D").transform;
+                enemyRoot.SetParent(_stage.transform,false);
+                enemyHome = new Vector3(separation*_units,-.5f,3);
+                enemyRoot.localPosition = enemyHome;
+                enemyRoot.localScale = new Vector3(-1,1,1);
+                var model = Instantiate(Resources.Load<GameObject>("Characters/"+body),enemyRoot,false);
+                opponent = model.GetComponent<PlayerMotion>();
+                opponent.Bind();
+                opponent.Play(PlayerMove.CombatIdle);
+                SetLayerRecursive(model,PreviewLayer);
+            }
+            if (enemyPreset != "boss" && enemyPreset != "bandit")
+                opponent.DressHead(new PlayerProgress { Helmet=actor.EquipHelmet, Beard=enemyPreset=="merchant" ? 2 : 0 });
+            opponent.DressGear(actor.HasActiveWeapon ? actor.EquipWeapon : null, null,
+                actor.HasActiveShield, actor.EquipBoots?.IsBoots == true, actor.MissingLimbs);
+            foreach (BodyPart part in System.Enum.GetValues(typeof(BodyPart)))
+                opponent.transform.Find(part.ToString()).gameObject.SetActive((actor.MissingLimbs & (1<<(int)part))==0);
+        }
+
+        internal void EnemyMove(PlayerMove move) => opponent.Play(move);
+
+        internal void EnemyPose(float shift, float lean)
+        {
+            enemyRoot.localPosition = enemyHome + Vector3.right*(shift*_units);
+            enemyRoot.localRotation = Quaternion.Euler(0,0,lean);
+        }
         Vector2 _home;
         float _units;
         Vector4 _sun;
@@ -200,6 +250,8 @@ namespace Mumei
                 renderer.SetPropertyBlock(properties);
             }
             motion.DressHead(player);
+            motion.DressGear(player.HasWeapon ? player.Weapon : null, player.HasSecondWeapon ? player.SecondWeapon : null,
+                player.HasShield, player.Boots?.IsBoots == true, player.MissingLimbs);
             foreach (BodyPart part in System.Enum.GetValues(typeof(BodyPart)))
                 _model.transform.Find(part.ToString()).gameObject.SetActive((player.MissingLimbs & (1 << (int)part)) == 0);
             RenderBody();
@@ -211,6 +263,7 @@ namespace Mumei
             if (_diorama != null && _model)
                 _model.transform.localPosition = new Vector3(0,-.5f,3);
             if (motion) motion.Sample();
+            if (opponent) opponent.Sample();
             if (_diorama != null && _model)
                 _model.transform.localPosition += (Vector3)((Root.anchoredPosition-_home)*_units) + Vector3.right*_runOffset;
             Shader.SetGlobalVector("_StageSun", _sun);

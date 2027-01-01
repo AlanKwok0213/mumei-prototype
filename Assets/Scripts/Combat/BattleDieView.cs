@@ -16,7 +16,7 @@ namespace Mumei
         {
             Color tint = source == null ? new Color(.83f,.12f,.09f) :
                 source.IsWeapon ? new Color(.61f,.29f,.87f) :
-                source.Id == "medic" ? new Color(.06f,.68f,.45f) : new Color(.09f,.42f,.85f);
+                source.IsBoots || source.Id == "medic" ? new Color(.06f,.68f,.45f) : new Color(.09f,.42f,.85f);
             enamel = new Material(Resources.Load<Shader>("Shaders/DiceEnamel"));
             enamel.SetColor("_Enamel",tint);
             var display = new GameObject("Model",typeof(RawImage)).GetComponent<RawImage>();

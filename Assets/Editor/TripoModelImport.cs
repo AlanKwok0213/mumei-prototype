@@ -7,6 +7,18 @@ namespace Mumei.EditorTools
     {
         void OnPreprocessModel()
         {
+            if (assetPath == "Assets/Resources/SwordCut.fbx")
+            {
+                var importer = (ModelImporter)assetImporter;
+                importer.animationType = ModelImporterAnimationType.Legacy;
+                var takes = importer.defaultClipAnimations;
+                if (takes.Length == 1)
+                {
+                    takes[0].name = "SwordCut";
+                    importer.clipAnimations = takes;
+                }
+                return;
+            }
             if (!assetPath.Replace('\\', '/').Contains("Resources/Models/TripoProtagonist")) return;
             var imp = (ModelImporter)assetImporter;
             imp.globalScale = 1f;

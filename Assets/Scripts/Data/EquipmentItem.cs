@@ -28,8 +28,29 @@ namespace Mumei
         public int HealAmount;
         public bool RestoresLimbs;
 
-        public int Width => IsWeapon ? 3 : (IsHelmet || IsBoots || IsConsumable) ? 1 : 2;
-        public int Height => (IsWeapon || IsHelmet || IsBoots || IsConsumable) ? 1 : 2;
+        public string TypeId => Id != null && Id.EndsWith("#2") ? Id.Substring(0, Id.Length - 2) : Id;
+        public string SkillName => TypeId == "wooden_blade" ? "居合斬" : Id == "round_shield" ? "盾反" :
+            Id == "boots" ? "側步" : "";
+        public string DiceDescription
+        {
+            get
+            {
+                switch (TypeId)
+                {
+                    case "wooden_blade": return "紫骰 2/6 · 鎖定居合斬：先手重擊，無視 2 格擋。";
+                    case "round_shield": return "藍骰 2/6 · 鎖定盾反：格擋 +4，完全格擋時反擊 4 點一次。";
+                    case "boots": return "綠骰 2/6 · 鎖定側步：避開本回合首次命中。";
+                    default: return (IsWeapon && Id != "fist") || IsJob ?
+                        "3/6 · 鎖定" + DiceRoller.FaceNameZh(UpgradeFace) : "";
+                }
+            }
+        }
+
+        public bool TwoHanded => IsWeapon && (Id == "hero_greatsword" || Id == "long_blade" || Id == "meibing_katana");
+        public int Width => IsWeapon ? (TwoHanded && Id != "meibing_katana" ? 2 : 1) :
+            IsShield || IsArmor || IsUnderclothes ? 2 : 1;
+        public int Height => IsWeapon ? (TypeId == "bandit_blade" ? 2 : Id == "hero_greatsword" || Id == "meibing_katana" ? 4 : 3) :
+            IsConsumable || IsJob || IsHelmet ? 1 : IsArmor ? 3 : 2;
 
         public static EquipmentItem Armor(bool helmet) => new EquipmentItem
         {
@@ -54,9 +75,9 @@ namespace Mumei
 
         public static EquipmentItem TravelerBoots() => new EquipmentItem
         {
-            Id = "boots", NameZh = "旅人皮靴", Tier = EquipTier.Normal,
+            Id = "boots", NameZh = "逃亡者短靴", Tier = EquipTier.Normal,
             IsBoots = true, DefenseBonus = 1, UpgradeFace = DieFace.Move, UpgradeCount = 1,
-            DescriptionZh = "格擋 +1 · 空白面變閃避"
+            DescriptionZh = "格擋 +1 · 側步"
         };
 
         public static EquipmentItem BanditBlade() => new EquipmentItem
@@ -136,10 +157,10 @@ namespace Mumei
             return new EquipmentItem
             {
                 Id = "wooden_blade",
-                NameZh = "木刀",
+                NameZh = "練習木刀",
                 Tier = EquipTier.Normal,
-                DescriptionZh = "無護手直身練習木刀。空白面變為攻擊。",
-                UpgradeFace = DieFace.Attack,
+                DescriptionZh = "無護手直身練習木刀。攻擊 +1 · 居合斬",
+                UpgradeFace = DieFace.HeavyStrike,
                 UpgradeCount = 1,
                 AttackBonus = 1,
                 IsWeapon = true
@@ -166,9 +187,9 @@ namespace Mumei
             return new EquipmentItem
             {
                 Id = "round_shield",
-                NameZh = "圓盾",
+                NameZh = "獄卒圓盾",
                 Tier = EquipTier.Normal,
-                DescriptionZh = "多一面防禦。",
+                DescriptionZh = "格擋 +1 · 盾反",
                 UpgradeFace = DieFace.Defense,
                 UpgradeCount = 1,
                 DefenseBonus = 1,
