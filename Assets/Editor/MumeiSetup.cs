@@ -137,6 +137,11 @@ namespace Mumei.EditorTools
                     if (buttons.Any(b => b.name == "RollHit"))
                     {
                         buttons.First(b => b.name == "RollHit").onClick.Invoke();
+                        continue;
+                    }
+                    if (Find("擲骰子"))
+                    {
+                        Find("擲骰子").onClick.Invoke();
                         if (!jobVerified && reloaded)
                         {
                             if (GameBootstrap.Instance.Progress.Job?.Id != "medic" || GameBootstrap.Instance.Combat.PendingActions.Count != 5)

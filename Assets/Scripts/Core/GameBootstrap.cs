@@ -151,6 +151,10 @@ namespace Mumei
 
             _diceRoot = new GameObject("DiceRoot",typeof(RectTransform)).transform;
             _diceRoot.SetParent(canvasGo.transform, false);
+            var diceRect = (RectTransform)_diceRoot;
+            diceRect.anchorMin = Vector2.zero;
+            diceRect.anchorMax = Vector2.one;
+            diceRect.sizeDelta = Vector2.zero;
         }
 
         Text CreateText(Transform parent, string name, int size, TextAnchor anchor, Vector2 pos, Vector2 sizeDelta, string msg)
@@ -2033,88 +2037,90 @@ namespace Mumei
 
             if (popup) return;
 
-            // Old tray and the old bag / battle-log buttons stay off the battle screen.
-            // Invisible roll hit area keeps rolling reachable without drawing a tray.
-            var rollHit = CreateImage(_diceRoot, "RollHit", new Vector2(0, 318), new Vector2(84, 84));
-            rollHit.color = Color.clear;
-            var rollBtn = rollHit.gameObject.AddComponent<Button>();
-            rollBtn.transition = Selectable.Transition.None;
-            rollBtn.onClick.AddListener(ShowRoll);
             DrawBattleDockInventory();
-            DrawIdleDice();
+            var entry = CreateButton(_diceRoot,"",new Vector2(0,-48),new Vector2(194,106),ShowRoll);
+            entry.name = "RollHit";
+            entry.image.color = Color.clear;
+            DrawDiceCluster(entry.transform,1);
         }
 
-        // Idle dice sit directly on the battle stage between the two fighters, above the
-        // equipment panel. No tray. Uses the same rune_* die art as DrawRoll.
-        void DrawIdleDice()
+        void DrawDiceCluster(Transform parent,float scale)
         {
-            if (_combat == null || _progress == null) return;
-            if (diceArt == null)
-                diceArt = System.Array.ConvertAll(DieIcons, key => LoadSprite("rune_" + key));
-            int count = Mathf.Clamp(_progress.DiceCount, 1, 6);
-            var faces = _combat.PendingActions;
-            const float size = 64f;
-            const float gap = 76f;
-            float startX = -(count - 1) * gap * 0.5f;
-            for (int i = 0; i < count; i++)
+            var shadow = CreateImage(parent,"DiceShadow",new Vector2(0,-32)*scale,new Vector2(202,36)*scale);
+            shadow.sprite = LoadUiSprite("ui_contact_shadow");
+            shadow.color = new Color(0,0,0,.87f);
+            shadow.raycastTarget = false;
+            for (int i=-1;i<=1;i++)
             {
-                var die = CreateImage(_diceRoot, "IdleDie_" + i, new Vector2(startX + i * gap, -92f), new Vector2(size, size));
-                // Idle dice use the game's stone cube die art (die_*), which reads as dice.
-                // rune_blank is a flat tile with a circle, not a die.
-                Sprite sp = null;
-                if (faces != null && faces.Count == count)
-                    sp = LoadSprite("die_" + DieIcons[(int)faces[i]]);
-                if (sp == null)
-                {
-                    string[] idleDice = { "die_attack", "die_defense", "die_heal", "die_heavy" };
-                    sp = LoadSprite(idleDice[i % idleDice.Length]);
-                }
-                if (sp == null) sp = diceArt[(int)DieFace.Attack];
-                die.sprite = sp;
+                var die = CreateImage(parent,"IdleDie_"+(i+1),new Vector2(i*60,i==0 ? 15 : -12)*scale,Vector2.one*(62*scale));
+                die.sprite = LoadSprite(i<0 ? "die_attack" : i==0 ? "die_defense" : "die_heal");
+                die.rectTransform.localRotation = Quaternion.Euler(0,0,-i*13);
                 die.preserveAspect = true;
-                // Tripo preview draws real 3D cube dice in the same offscreen scene.
-                // Keep the hit area so rolling still works, but do not draw the flat sprite.
-                die.color = _tripoPreview != null ? Color.clear : Color.white;
-                die.raycastTarget = true;
-                var b = die.gameObject.AddComponent<Button>();
-                b.transition = Selectable.Transition.None;
-                b.onClick.AddListener(ShowRoll);
+                die.raycastTarget = false;
             }
+        }
+
+        Image DiceCurtain()
+        {
+            BuildDiceButtons(true);
+            var panel = CreateImage(_diceRoot,"DicePanel",Vector2.zero,Vector2.zero);
+            panel.rectTransform.anchorMin = Vector2.zero;
+            panel.rectTransform.anchorMax = Vector2.one;
+            panel.color = new Color(0,0,0,.74f);
+            panel.raycastTarget = true;
+            return panel;
         }
 
         void ShowRoll()
         {
-            bool firstRoll = _combat.Phase == CombatPhase.PlayerRoll;
-            if (firstRoll) _combat.BeginPlayerRoll();
-            DrawRoll(firstRoll, true);
+            if (_combat.Phase == CombatPhase.PlayerAssign) { DrawRoll(false); return; }
+            if (_combat.Phase != CombatPhase.PlayerRoll) return;
+            var panel = DiceCurtain();
+            DrawDiceCluster(panel.transform,1.65f);
+            CreateText(panel.transform,"RollTitle",30,TextAnchor.MiddleCenter,new Vector2(0,204),
+                new Vector2(500,52),$"第 {_combat.Round} 回合　·　行動骰 × {_progress.DiceCount}").color = GoldText;
+            var roll = CreateButton(panel.transform,"擲骰子",new Vector2(0,-174),new Vector2(256,68),() =>
+            {
+                if (!panel || !panel.isActiveAndEnabled || _combat.Phase != CombatPhase.PlayerRoll) return;
+                _combat.BeginPlayerRoll();
+                DrawRoll(true);
+            });
+            Plate(roll.image,Surface.Focus);
+            roll.GetComponentInChildren<Text>().color = Color.white;
+            var back = CreateButton(panel.transform,"返回換裝",new Vector2(0,-259),new Vector2(176,46),() =>
+            {
+                if (panel && panel.isActiveAndEnabled && _combat.Phase == CombatPhase.PlayerRoll) BuildDiceButtons();
+            });
+            Plate(back.image,Surface.Row);
+            back.GetComponentInChildren<Text>().color = CreamText;
         }
 
         Sprite[] diceArt;
         AudioClip diceClack;
 
-        void DrawRoll(bool animate, bool reveal = false)
+        void DrawRoll(bool animate)
         {
             if (diceArt == null)
             {
                 diceArt = System.Array.ConvertAll(DieIcons, key => LoadSprite("rune_" + key));
                 diceClack = Resources.Load<AudioClip>("dice_clack");
             }
-            BuildDiceButtons(true);
-            DrawBattleDockInventory();
-            var panel = CreateImage(_diceRoot, "DicePanel", new Vector2(0, -254), new Vector2(820, 166));
-            panel.color = Color.white;
-            panel.raycastTarget = false;
-            Plate(panel,Surface.Glass);
+            var panel = DiceCurtain();
+            var tray = panel.gameObject.AddComponent<CanvasGroup>();
+            var title = CreateText(panel.transform,"RollTitle",28,TextAnchor.MiddleCenter,new Vector2(0,277),
+                new Vector2(800,52),"擲骰中…");
+            title.color = GoldText;
             var rolling = new List<Image>();
 
-            float startX = -(_combat.PendingActions.Count - 1) * 52f;
+            float startX = -(_combat.PendingActions.Count - 1) * 72f;
             for (int i = 0; i < _combat.PendingActions.Count; i++)
             {
                 var face = _combat.PendingActions[i];
                 int index = i;
                 var locked = _combat.Dice.Locked;
-                var button = CreateButton(panel.transform, "", new Vector2(startX + i * 104, 24), new Vector2(74, 74), () =>
+                var button = CreateButton(panel.transform, "", new Vector2(startX + i * 144, 24), Vector2.one*104, () =>
                 {
+                    if (!tray || !tray.isActiveAndEnabled || !tray.interactable) return;
                     if (!locked.Add(index)) locked.Remove(index);
                     DrawRoll(false);
                 });
@@ -2122,74 +2128,127 @@ namespace Mumei
                 button.transition = Selectable.Transition.None;
                 button.image.sprite = diceArt[(int)face];
                 string source = i < 3 ? "base" : i < 3 + _combat.Dice.WeaponFaces.Count ? "weapon" : "job";
-                Badge(source, new Vector2(0, -34));
-                if (locked.Contains(i)) Badge("lock", new Vector2(28, 28));
+                Badge(source, new Vector2(0, -51));
+                if (locked.Contains(i)) Badge("lock", new Vector2(45, 45));
                 else if (animate) rolling.Add(button.image);
 
                 void Badge(string key, Vector2 position)
                 {
-                    var badge = CreateImage(button.transform, key, position, Vector2.one * 24);
+                    var badge = CreateImage(button.transform, key, position, Vector2.one * 32);
                     badge.sprite = LoadSprite("rune_" + key);
                     badge.raycastTarget = false;
                 }
             }
 
-            Button Control(string label, string key, float x, UnityEngine.Events.UnityAction click)
+            var controls = new GameObject("DiceControls",typeof(RectTransform));
+            controls.transform.SetParent(panel.transform,false);
+            Button Control(string label, float x, UnityEngine.Events.UnityAction click)
             {
-                var b = CreateButton(panel.transform, "", new Vector2(x, -44), Vector2.one * 46, click);
-                b.name = "Btn_" + label;
-                b.image.sprite = LoadSprite("rune_" + key);
-                var colors = b.colors;
-                colors.fadeDuration = 0;
-                b.colors = colors;
+                var b = CreateButton(controls.transform,label,new Vector2(x,-233),new Vector2(184,56),() =>
+                {
+                    if (tray && tray.isActiveAndEnabled && tray.interactable) click();
+                });
+                Plate(b.image,label=="依序執行" ? Surface.Focus : Surface.Row);
+                b.GetComponentInChildren<Text>().color = CreamText;
                 return b;
             }
-            Control("重擲", "roll", -150, () =>
+            Control("重擲", -309, () =>
             {
                 if (_combat.TryReroll()) DrawRoll(true);
             }).interactable = _combat.Dice.CanReroll;
-            Control("依序執行", "play", -50, () => ChooseTarget(false));
-            Control("兩劍連擊", "combo", 50, () => ChooseTarget(true))
+            Control("依序執行", -103, () => ChooseTarget(false));
+            Control("兩劍連擊", 103, () => ChooseTarget(true))
                 .interactable = _combat.SwordCount >= 2;
-            Control("收起", "close", 150, () => BuildDiceButtons());
-            if (rolling.Count > 0) StartCoroutine(TossDice(panel.gameObject.AddComponent<CanvasGroup>(), rolling));
-            StyleExpedition(panel.transform);
-            if (reveal) RevealPopup(panel);
+            Control("收起", 309, () => BuildDiceButtons());
+            void Ready()
+            {
+                tray.interactable = true;
+                controls.SetActive(true);
+                title.text = $"第 {_combat.Round} 回合　·　點選骰子鎖定或解鎖";
+            }
+            if (rolling.Count == 0) Ready();
+            else
+            {
+                controls.SetActive(false);
+                tray.interactable = false;
+                StartCoroutine(TossDice(tray,rolling,Ready));
+            }
         }
 
-        System.Collections.IEnumerator TossDice(CanvasGroup tray, List<Image> dice)
+        System.Collections.IEnumerator TossDice(CanvasGroup tray, List<Image> dice, System.Action ready)
         {
-            tray.interactable = false;
-            var results = dice.ConvertAll(d => d.sprite);
             var slots = dice.ConvertAll(d => d.rectTransform.anchoredPosition);
-            int landed = 0;
-            for (float elapsed = 0; tray; elapsed += Time.unscaledDeltaTime)
+            var cubes = new RectTransform[dice.Count];
+            var faces = new Image[dice.Count,6];
+            var shadows = new Image[dice.Count];
+            for (int i=0;i<dice.Count;i++)
+            {
+                dice[i].gameObject.SetActive(false);
+                var shadow = shadows[i] = CreateImage(tray.transform,"Cast_"+i,slots[i],new Vector2(150,48));
+                shadow.sprite = LoadUiSprite("ui_contact_shadow");
+                shadow.raycastTarget = false;
+                shadow.transform.SetAsFirstSibling();
+                var cube = cubes[i] = new GameObject("Tumbling_"+i,typeof(RectTransform)).GetComponent<RectTransform>();
+                cube.SetParent(tray.transform,false);
+                for (int j=0;j<6;j++)
+                {
+                    var face = faces[i,j] = CreateImage(cube,"Face",Vector2.zero,Vector2.one*104);
+                    face.raycastTarget = false;
+                    face.sprite = j==0 ? dice[i].sprite : diceArt[(i+j+_combat.Round)%diceArt.Length];
+                    var turn = j<4 ? Quaternion.Euler(0,j*90,0) : Quaternion.Euler(j==4 ? 90 : -90,0,0);
+                    face.rectTransform.localRotation = turn;
+                    face.rectTransform.localPosition = turn*Vector3.back*51;
+                }
+            }
+            // Visual paths never consume gameplay RNG. Reflect at the screen edges,
+            // then reduce travel and spin on each impact before snapping to the real face.
+            const float duration = 1.42f;
+            int impact = 0;
+            for (float elapsed = 0; tray && tray.isActiveAndEnabled; elapsed += Time.unscaledDeltaTime)
             {
                 for (int i = 0; i < dice.Count; i++)
                 {
-                    float t = Mathf.Clamp01((elapsed - i * .055f) / .52f);
-                    var rect = dice[i].rectTransform;
-                    if (t < 1f)
+                    float t = Mathf.Clamp01(elapsed/(duration+i*.047f));
+                    float travel = 1-(1-t)*(1-t);
+                    float direction = i%2==0 ? -1 : 1;
+                    float angle = (i+1)*2.39996f+_combat.Round*.43f;
+                    float x = Mathf.PingPong(534+direction*travel*(1600+430*Mathf.Cos(angle)),1068)-534;
+                    float y = Mathf.PingPong(173+travel*930*Mathf.Sin(angle),346)-173;
+                    float hop = Mathf.Abs(Mathf.Sin(t*Mathf.PI*4))*Mathf.Pow(1-t,1.35f);
+                    var ground = Vector2.Lerp(new Vector2(x,y),slots[i],Mathf.SmoothStep(0,1,Mathf.InverseLerp(.44f,1,t)));
+                    var cube = cubes[i];
+                    // Keep the near corners behind the canvas clipping plane.
+                    cube.anchoredPosition3D = new Vector3(ground.x,ground.y+hop*88,108);
+                    cube.localScale = Vector3.one*(1+.18f*hop);
+                    cube.localRotation = Quaternion.Euler((1-travel)*720*direction,(1-travel)*(1080+i*90),(1-travel)*540);
+                    shadows[i].rectTransform.anchoredPosition = ground-Vector2.up*50;
+                    shadows[i].color = new Color(0,0,0,.95f-hop*.6f);
+                    for(int j=0;j<6;j++)
                     {
-                        rect.anchoredPosition = slots[i] + new Vector2((1 - t) * -70, Mathf.Sin(t * Mathf.PI) * 58);
-                        rect.localRotation = Quaternion.Euler(0, 0, (1 - t) * 540);
-                        dice[i].sprite = diceArt[(int)(elapsed * 22 + i) % diceArt.Length];
-                    }
-                    else
-                    {
-                        rect.anchoredPosition = slots[i];
-                        rect.localRotation = Quaternion.identity;
-                        if (dice[i].sprite != results[i])
-                        {
-                            dice[i].sprite = results[i];
-                            if (++landed == 1 && diceClack) effects.PlayOneShot(diceClack, .7f);
-                        }
+                        var face = faces[i,j];
+                        float facing = (cube.localRotation*face.rectTransform.localRotation*Vector3.forward).z;
+                        face.enabled = facing>0;
+                        float brightness = .56f+.44f*Mathf.Max(0,facing);
+                        face.color = new Color(brightness,brightness,brightness);
                     }
                 }
-                if (elapsed >= .52f + dice.Count * .055f) break;
+                if (elapsed >= (impact+1)*duration/4 && impact<4)
+                {
+                    if (diceClack) effects.PlayOneShot(diceClack,.74f-impact*.12f);
+                    impact++;
+                }
+                if (elapsed >= duration+(dice.Count-1)*.047f) break;
                 yield return null;
             }
-            if (tray) tray.interactable = true;
+            if (!tray || !tray.isActiveAndEnabled) yield break;
+            for (int i=0;i<dice.Count;i++)
+            {
+                cubes[i].gameObject.SetActive(false);
+                Destroy(cubes[i].gameObject);
+                Destroy(shadows[i].gameObject);
+                dice[i].gameObject.SetActive(true);
+            }
+            ready();
         }
 
         void OnCombatEnded()

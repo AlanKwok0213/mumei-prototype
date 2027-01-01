@@ -496,10 +496,40 @@ namespace Mumei.EditorTools
             yield return null; yield return new WaitForSecondsRealtime(0.5f);
             Shot("15_battle");
 
-            Call(g, "ShowRoll");
-            yield return null; yield return new WaitForSecondsRealtime(0.7f);
-            Shot("16_battle_roll");
             var duel = (CombatController)Get(g, "_combat");
+            Button DiceButton(string id) => GameObject.Find(id).GetComponent<Button>();
+            DiceButton("RollHit").onClick.Invoke();
+            yield return null;
+            Shot("15a_open");
+            DiceButton("Btn_返回換裝").onClick.Invoke();
+            yield return null;
+            if (duel.Phase != CombatPhase.PlayerRoll) throw new System.Exception("Premature roll");
+            DiceButton("RollHit").onClick.Invoke();
+            var throwButton = DiceButton("Btn_擲骰子");
+            throwButton.onClick.Invoke();
+            var result = duel.PendingActions.ToArray();
+            throwButton.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.25f);
+            Shot("15b_throw");
+            yield return new WaitForSecondsRealtime(.4f);
+            Shot("15c_bounce");
+            yield return new WaitForSecondsRealtime(1.7f);
+            if (!result.SequenceEqual(duel.PendingActions) || !DiceButton("Btn_依序執行").IsInteractable())
+                throw new System.Exception("Dice failed to settle");
+            Shot("16_battle_roll");
+            duel.Dice.RerollGranted = true;
+            DiceButton("Die_0").onClick.Invoke();
+            yield return null;
+            var held = DiceButton("Die_0").image.rectTransform.anchoredPosition;
+            DiceButton("Btn_重擲").onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.4f);
+            if (DiceButton("Die_0").image.rectTransform.anchoredPosition != held || duel.PendingActions[0] != result[0])
+                throw new System.Exception("Locked die moved");
+            Shot("16a_locked");
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (duel.Dice.CanReroll || duel.PendingActions[0] != result[0])
+                throw new System.Exception("Reroll limit or lock failed");
+            DiceButton("Die_0").onClick.Invoke();
             duel.PendingActions[0] = DieFace.Attack;
             Call(g, "ChooseTarget", false);
             yield return null;

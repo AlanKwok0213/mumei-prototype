@@ -302,8 +302,6 @@ namespace Mumei
             // camera and the dice keep their size.
             ApplyPreviewScale();
             ExpandForDice();
-            PlaceDice();
-            AddDicePlaque();
             _cam.Render();
             var captureDir = System.Environment.GetEnvironmentVariable("TRIPO_OUT");
             if (!string.IsNullOrEmpty(captureDir)) DumpPreviewRT(captureDir);
