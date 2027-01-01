@@ -56,7 +56,11 @@ namespace Mumei
             return preview;
         }
 
-        static readonly string[] Bodies = { "AnimeA", "AnimeB", "AnimeC", "Alternate/AnimeC" };
+        // Preserve saved build indices. Giants and undead are hostile NPCs only.
+        static readonly string[] Bodies = {
+            "AnimeA", "AnimeB", "AnimeC", "Alternate/AnimeC",
+            "AnimeD", "Alternate/AnimeA", "Alternate/AnimeB", "Alternate/AnimeD"
+        };
         static readonly Vector4[] Tints =
         {
             new Vector4(1.12f,1.24f,1.38f,1), Vector4.one,
@@ -79,7 +83,12 @@ namespace Mumei
 
         public void ShowBody(PlayerProgress player)
         {
-            string path = "Characters/" + Bodies[Mathf.Clamp(player.BodyBuild, 0, Bodies.Length - 1)];
+            ShowCharacter(player, Bodies[Mathf.Clamp(player.BodyBuild, 0, Bodies.Length - 1)]);
+        }
+
+        public void ShowCharacter(PlayerProgress player, string character)
+        {
+            string path = "Characters/" + character;
             if (!_model || _model.name != path)
             {
                 if (_model)
@@ -90,14 +99,18 @@ namespace Mumei
                 _model = Instantiate(Resources.Load<GameObject>(path), _stage.transform, false);
                 _model.transform.localPosition = new Vector3(0, -.5f, 3);
                 _model.name = path;
-                motion = _model.AddComponent<PlayerMotion>();
+                motion = _model.GetComponent<PlayerMotion>();
                 motion.Bind();
                 SetLayerRecursive(_model, PreviewLayer);
             }
             var properties = new MaterialPropertyBlock();
+            properties.SetFloat("_GroundShadow", 1);
             properties.SetVector("_SkinTint", Tints[Mathf.Clamp(player.Skin, 0, Tints.Length - 1)]);
             foreach (var renderer in _model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                properties.SetFloat("_Face", renderer.transform.parent.name == "Head" ? 1 : 0);
                 renderer.SetPropertyBlock(properties);
+            }
             motion.DressHead(player);
             foreach (BodyPart part in System.Enum.GetValues(typeof(BodyPart)))
                 _model.transform.Find(part.ToString()).gameObject.SetActive((player.MissingLimbs & (1 << (int)part)) == 0);

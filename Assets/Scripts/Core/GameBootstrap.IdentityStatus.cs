@@ -277,7 +277,7 @@ namespace Mumei
             CycleRow(2, "hair", "ui_pageico_comb", "髮型樣式", HairNames, _progress.Hair, v => { _progress.Hair = v; }, brassLight);
             CycleRow(3, "beard", "ui_pageico_razor", "鬍鬚樣式", BeardNames, _progress.Beard, v => { _progress.Beard = v; }, brass);
             CycleRow(4, "skin", "ui_pageico_profile", "膚色基調", SkinNames, _progress.Skin, v => { _progress.Skin = v; }, bronze);
-            CycleRow(5, "build", "ui_pageico_profile", "身形", new[] { "標準", "纖瘦", "健壯", "厚實" }, _progress.BodyBuild, v => _progress.BodyBuild = v, brassLight);
+            CycleRow(5, "build", "ui_pageico_profile", "身形", new[] { "標準", "纖瘦", "健壯", "厚實", "修長", "標準 II", "纖瘦 II", "修長 II" }, _progress.BodyBuild, v => _progress.BodyBuild = v, brassLight);
             CycleRow(6, "scar", "ui_pageico_bandage", "面部傷疤", ScarNames, _progress.Scar, v => { _progress.Scar = v; }, oxblood);
 
             float noteY = y0 - 7 * pitch;

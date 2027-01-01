@@ -115,6 +115,7 @@ namespace Mumei.EditorTools
                 }
             }
             AssetDatabase.SaveAssets();
+            TripoWeights.Bake();
         }
 
         static BodyPart Region(float x, float y, string key, bool alternate)

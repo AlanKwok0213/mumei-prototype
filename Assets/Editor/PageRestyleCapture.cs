@@ -235,6 +235,26 @@ namespace Mumei.EditorTools
             if (GameObject.Find("GoldSweep")) throw new System.Exception("Selection effect did not finish.");
 
             var model = previewRig.GetComponent<TripoProtagonistPreview>();
+            foreach (string folder in new[] { "", "Alternate/" })
+            foreach (string key in new[] { "AnimeA", "AnimeB", "AnimeC", "AnimeD", "AnimeUndead", "AnimeGiant" })
+            {
+                model.ShowCharacter(new PlayerProgress(), folder + key);
+                foreach (PlayerMove move in System.Enum.GetValues(typeof(PlayerMove)))
+                {
+                    model.PlayMove(move);
+                    yield return null;
+                }
+                yield return new WaitForSecondsRealtime(.2f);
+                Shot("Rig_" + (folder == "" ? "" : "Alt") + key);
+            }
+            model.ShowBody(new PlayerProgress { Hair = 1 });
+            model.PlayMove(PlayerMove.Idle);
+            yield return null;
+            Shot("06_hair");
+            model.ShowBody(new PlayerProgress { Helmet = EquipmentItem.Armor(true) });
+            yield return null;
+            Shot("06_helmet");
+            model.ShowBody((PlayerProgress)Get(g, "_progress"));
             foreach (PlayerMove action in System.Enum.GetValues(typeof(PlayerMove)))
             {
                 model.PlayMove(action);

@@ -341,6 +341,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3392530367195818337}
+  - component: {fileID: 4807336599463394067}
   m_Layer: 0
   m_Name: AnimeUndead
   m_TagString: Untagged
@@ -369,6 +370,25 @@ Transform:
   - {fileID: 5164513553175424581}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4807336599463394067
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3913690319706554904}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4aedb01a6d3483943bdfdb4b587b334f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Skins:
+  - {fileID: 4300000, guid: c549c6b97ba2a7e4b9ab1aa95f5719e8, type: 2}
+  - {fileID: 4300000, guid: f74d82c356cd23048b897c47522420d3, type: 2}
+  - {fileID: 4300000, guid: 734c96e66796cca48a28ee78ad0ff25d, type: 2}
+  - {fileID: 4300000, guid: bc0ffac2894f2a741ad68ee40e38b648, type: 2}
+  - {fileID: 4300000, guid: 688350972e2182745b21e433e68e2a1a, type: 2}
+  - {fileID: 4300000, guid: 84345d1d73c66904ebb6bfdc1305388c, type: 2}
 --- !u!1 &5098953332229548034
 GameObject:
   m_ObjectHideFlags: 0

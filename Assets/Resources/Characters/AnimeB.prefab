@@ -175,6 +175,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8972906698026354600}
+  - component: {fileID: 8283124734605698379}
   m_Layer: 0
   m_Name: AnimeB
   m_TagString: Untagged
@@ -203,6 +204,25 @@ Transform:
   - {fileID: 3352933431353763346}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8283124734605698379
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3927866340843675140}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4aedb01a6d3483943bdfdb4b587b334f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Skins:
+  - {fileID: 4300000, guid: 62d2727118e304f4fad0e3bf362a490e, type: 2}
+  - {fileID: 4300000, guid: 47dbbbb558eea8f40b1f0fc03918a3ea, type: 2}
+  - {fileID: 4300000, guid: 0a97c7ae350afba4d88c92538e4ea15f, type: 2}
+  - {fileID: 4300000, guid: ad241b4953aa6ab4ca394996ae101e4f, type: 2}
+  - {fileID: 4300000, guid: 7fc7d8c34563df24dacdce9dc07d84f0, type: 2}
+  - {fileID: 4300000, guid: 25e9271010ee4144b8981160c39e41b8, type: 2}
 --- !u!1 &5532264651250010577
 GameObject:
   m_ObjectHideFlags: 0

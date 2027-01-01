@@ -3,6 +3,10 @@ Shader "Mumei/InkFantasy"
     Properties
     {
         _MainTex ("Paint", 2D) = "white" {}
+        _Face ("Face shading", Range(0,1)) = 0
+        _GroundShadow ("Preview floor shadow", Float) = 0
+        _Finish ("Body / matte / hair / metal", Float) = 0
+        _Pigment ("Accessory pigment", Vector) = (1,1,1,1)
         _SkinTint ("Skin multiplier", Vector) = (1,1,1,1)
         _Ink ("Ink", Color) = (0.13,0.075,0.092,1)
         _Stroke ("Outline pixels", Range(0,5)) = 2.1
@@ -10,6 +14,30 @@ Shader "Mumei/InkFantasy"
     SubShader
     {
         Tags { "RenderType"="Opaque" }
+        Pass
+        {
+            Cull Off
+            ZWrite Off
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
+            float _GroundShadow;
+            float4 vert(appdata_base v) : SV_POSITION
+            {
+                float3 p = UnityObjectToViewPos(v.vertex);
+                float height = max(0,p.y+.5);
+                p.xy = float2(p.x-.32*height,-.5+.14*(p.z+3)-.06*height);
+                p.z = -4;
+                return mul(UNITY_MATRIX_P,float4(p,1));
+            }
+            fixed4 frag() : SV_Target
+            {
+                clip(_GroundShadow-.5);
+                return fixed4(.016,.01,.025,.38);
+            }
+            ENDCG
+        }
         Pass
         {
             Cull Front
@@ -38,6 +66,8 @@ Shader "Mumei/InkFantasy"
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             float4 _SkinTint;
+            float _Face, _Finish;
+            float4 _Pigment;
             float4 _MainTex_ST;
             struct Varyings
             {
@@ -61,15 +91,39 @@ Shader "Mumei/InkFantasy"
                 paint = LinearToGammaSpace(paint);
                 #endif
                 float skin = smoothstep(.04, .15, paint.r - paint.b) * smoothstep(.18, .38, paint.r);
+                if (_Finish > .5) { paint = _Pigment.rgb; skin = 0; }
                 paint *= lerp(float3(1,1,1), _SkinTint.rgb, skin);
                 float value = dot(paint,float3(.299,.587,.114));
-                paint = saturate(lerp(value.xxx,paint,1.24));
-                float key = dot(n,normalize(float3(-.47,.69,.56)));
-                float3 tone = lerp(float3(.58,.55,.73),float3(.88,.83,.89),smoothstep(-.22,-.10,key));
-                tone = lerp(tone,float3(1.14,1.07,.98),smoothstep(.22,.31,key));
-                float edge = smoothstep(.55,.93,1-saturate(n.z)) * saturate(n.y+.45*n.x+.3);
-                float3 color = paint * tone + float3(.065,.033,.03) * smoothstep(.73,.85,key)
-                    + float3(.36,.24,.13) * edge + float3(.024,.013,.027);
+                paint = lerp(value.xxx, paint, lerp(1.04,.78,skin));
+                // Camera-space studio lighting keeps portraits consistent across preview stages.
+                float3 light = normalize(float3(.55,.72,.61));
+                float key = dot(n,light);
+                float face = _Face * skin;
+                key = lerp(key, .42*n.x + .32*n.y + .45*n.z + .12, face);
+                float lit = smoothstep(.08,.23,key);
+                float3 shadow = lerp(float3(.49,.52,.71),float3(.74,.59,.71),skin);
+                float3 tone = lerp(shadow,float3(.89,.83,.91),smoothstep(-.42,-.18,key));
+                tone = lerp(tone,float3(1.04,1.02,1),lit);
+                float3 color = paint * tone;
+                color += float3(.035,.046,.085) * (1-lit) * saturate(.6-n.x);
+                color += float3(.085,.025,.018) * skin * (1-abs(2*lit-1));
+                float gloss = saturate(dot(n,normalize(light+float3(0,0,1))));
+                float sheen = lerp(.035 * pow(gloss,8),.075 * smoothstep(.92,.99,gloss),skin);
+                sheen *= 1-.85*face;
+                if (_Finish > 2.5)
+                {
+                    float reflection = reflect(float3(0,0,-1),n).y;
+                    color *= lerp(.65,1.18,smoothstep(-.12,.04,reflection));
+                    sheen = .46*pow(gloss,40) + .2*(1-smoothstep(.02,.14,abs(reflection-.35)));
+                }
+                else if (_Finish > 1.5)
+                {
+                    float band = abs(n.y-.34+.085*sin(i.uv.x*65));
+                    sheen = (.065*pow(gloss,5)+.17*(1-smoothstep(.04,.18,band)))*saturate(n.z+.15);
+                }
+                float rim = smoothstep(.48,.89,1-saturate(n.z)) * saturate(.82*n.x+.76*n.y);
+                color += float3(1,.89,.73) * (sheen + .37*rim);
+                color += float3(.024,.017,.031);
                 #ifndef UNITY_COLORSPACE_GAMMA
                 color = GammaToLinearSpace(saturate(color));
                 #endif

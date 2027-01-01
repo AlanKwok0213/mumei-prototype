@@ -341,6 +341,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 9148346806498365038}
+  - component: {fileID: 550208986366064672}
   m_Layer: 0
   m_Name: AnimeGiant
   m_TagString: Untagged
@@ -369,6 +370,25 @@ Transform:
   - {fileID: 6389424928029468023}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &550208986366064672
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7724807172212111773}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4aedb01a6d3483943bdfdb4b587b334f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Skins:
+  - {fileID: 4300000, guid: f2d77e3380b33f74fbd623f7f1ccecad, type: 2}
+  - {fileID: 4300000, guid: 25c1f3f6272dbf44e8586929927627fc, type: 2}
+  - {fileID: 4300000, guid: 32e8f0ff019a34045ba80aca080c673f, type: 2}
+  - {fileID: 4300000, guid: 0ff04c3ca111d4047961db633bdf537f, type: 2}
+  - {fileID: 4300000, guid: efe1e25a0bbf6ad418918196701f2eb0, type: 2}
+  - {fileID: 4300000, guid: 6d3c2a592fedf7d499859f16ce6e4442, type: 2}
 --- !u!1 &8949397738410353023
 GameObject:
   m_ObjectHideFlags: 0

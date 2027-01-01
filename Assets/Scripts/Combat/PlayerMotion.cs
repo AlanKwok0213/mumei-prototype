@@ -16,11 +16,11 @@ namespace Mumei
         readonly AnimationClip[] clips = new AnimationClip[5];
         Transform features;
         Material featureMaterial;
-        (int, int, int, bool)? appearance;
+        (int, int, int, bool, string)? appearance;
 
         public void DressHead(PlayerProgress player)
         {
-            var next = (player.Hair, player.Beard, player.Scar, player.ShadowMask);
+            var next = (player.Hair, player.Beard, player.Scar, player.ShadowMask, player.Helmet?.Id);
             if (appearance == next) return;
             appearance = next;
             if (features)
@@ -36,13 +36,15 @@ namespace Mumei
             features.localScale = new Vector3(.052f,.075f,.059f);
             if (skull)
             {
+                var skin = head.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                var bind = skin.sharedMesh.bindposes[System.Array.IndexOf(skin.bones, skull)];
                 features.SetParent(skull, false);
-                features.position = skull.position + Vector3.up * .04f;
-                features.rotation = rig.transform.rotation * Quaternion.Euler(0,90,0);
-                features.localScale /= skull.lossyScale.x;
+                features.localPosition = bind.MultiplyPoint3x4(features.localPosition);
+                features.localRotation = bind.rotation;
+                features.localScale = Vector3.Scale(features.localScale, bind.lossyScale);
             }
-            if (!featureMaterial) featureMaterial = new Material(Shader.Find("Unlit/Color"));
-            void Detail(string label, Vector3 pos, Vector3 size, Color color, float tilt = 0)
+            if (!featureMaterial) featureMaterial = new Material(Shader.Find("Mumei/InkFantasy"));
+            void Detail(string label, Vector3 pos, Vector3 size, Color color, float tilt = 0, int finish = 1)
             {
                 var obj = new GameObject(label, typeof(MeshFilter), typeof(MeshRenderer));
                 obj.GetComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
@@ -55,8 +57,20 @@ namespace Mumei
                 var renderer = obj.GetComponent<Renderer>();
                 renderer.sharedMaterial = featureMaterial;
                 var block = new MaterialPropertyBlock();
-                block.SetColor("_Color",color);
+                block.SetVector("_Pigment",color);
+                block.SetFloat("_Finish",finish);
+                block.SetFloat("_Stroke",.65f);
                 renderer.SetPropertyBlock(block);
+            }
+            bool helmet = player.Helmet?.IsHelmet == true;
+            if (helmet)
+            {
+                bool cloth = player.Helmet.Id == "peasant_hood";
+                var steel = player.Helmet.Id == "hero_helm" ? new Color(.62f,.69f,.78f) : new Color(.32f,.37f,.45f);
+                Detail("Crown",new Vector3(0,.53f,.08f),new Vector3(2.18f,1.48f,2.32f),
+                    cloth ? new Color(.42f,.31f,.23f) : steel, finish: cloth ? 1 : 3);
+                if (!cloth)
+                    Detail("BronzeBand",new Vector3(0,.21f,.04f),new Vector3(2.22f,.22f,2.4f),new Color(.76f,.51f,.25f),finish:3);
             }
             if (player.ShadowMask)
             {
@@ -66,15 +80,15 @@ namespace Mumei
                 return;
             }
             var brown = new Color(.19f,.105f,.08f);
-            if (player.Hair > 0)
+            if (player.Hair > 0 && !helmet)
             {
-                Detail("Hair",new Vector3(0,.58f,.06f),new Vector3(1.85f,1.12f,2.02f),brown);
+                Detail("Hair",new Vector3(0,.58f,.06f),new Vector3(2.04f,1.24f,2.2f),brown,finish:2);
                 if (player.Hair == 1)
                     for (int i=-2;i<=2;i++)
-                        Detail("Fringe",new Vector3(i*.3f,.48f,-.74f+.07f*i*i),new Vector3(.48f,.94f,.52f),brown,25+i*6);
+                        Detail("Fringe",new Vector3(i*.3f,.48f,-.74f+.07f*i*i),new Vector3(.48f,.94f,.52f),brown,25+i*6,2);
                 else if (player.Hair == 2)
-                    Detail("Bun",new Vector3(0,1,.58f),Vector3.one*.89f,brown);
-                else Detail("Mane",new Vector3(0,-.34f,.64f),new Vector3(1.88f,2.65f,1.05f),brown);
+                    Detail("Bun",new Vector3(0,1,.58f),Vector3.one*.89f,brown,finish:2);
+                else Detail("Mane",new Vector3(0,-.34f,.64f),new Vector3(1.88f,2.65f,1.05f),brown,finish:2);
             }
             if (player.Beard > 0)
                 Detail("Beard",new Vector3(0,-.66f,-.66f),new Vector3(player.Beard==3?.46f:1.14f,.12f*player.Beard+.14f,.57f),brown);
@@ -100,7 +114,8 @@ namespace Mumei
 
         public void Bind()
         {
-            if (name == "Characters/AnimeA")
+            if (rig) return;
+            if (Skins != null && Skins.Length == 6)
             {
                 BindTripo();
                 return;
@@ -156,6 +171,11 @@ namespace Mumei
             }
         }
 
+        public Mesh[] Skins;
+
+        void Awake() => Bind();
+        void LateUpdate() => Sample();
+
         void BindTripo()
         {
             rig = Instantiate(Resources.Load<GameObject>("PlayerRig"), transform, false);
@@ -175,7 +195,7 @@ namespace Mumei
                 var child = new GameObject("TripoSkin");
                 child.transform.SetParent(piece, false);
                 var skin = child.AddComponent<SkinnedMeshRenderer>();
-                skin.sharedMesh = Resources.Load<Mesh>("RigA_" + part);
+                skin.sharedMesh = Skins[(int)part];
                 skin.sharedMaterial = original.sharedMaterial;
                 skin.bones = bones;
                 skin.rootBone = hips;
