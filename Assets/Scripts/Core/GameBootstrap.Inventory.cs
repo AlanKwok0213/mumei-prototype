@@ -15,7 +15,9 @@ namespace Mumei
             return id;
         }
 
-        void ShowBag()
+        void ShowBag() => BuildMapBag(true);
+
+        void BuildMapBag(bool reveal)
         {
             if (_mapRoot.Find("MapBagPopup") != null) return;
             var shade = CreateImage(_mapRoot, "MapBagPopup", Vector2.zero, new Vector2(1280, 720));
@@ -40,6 +42,7 @@ namespace Mumei
             close.transform.Find("Label").gameObject.SetActive(false);
             close.image.rectTransform.anchoredPosition = new Vector2(539, 212);
             DrawInventory(panel.transform, false);
+            if (reveal) RevealPopup(panel, shade);
         }
 
         void DrawInventory(Transform parent, bool battle)
@@ -123,12 +126,12 @@ namespace Mumei
                     popup.SetParent(null, false);
                     popup.gameObject.SetActive(false);
                     Destroy(popup.gameObject);
-                    ShowBag();
+                    BuildMapBag(false);
                     return;
                 }
                 _combat.SyncPlayerEquipment();
                 RefreshCombatView();
-                OpenBattleBagOverlay();
+                OpenBattleBagOverlay(false);
             }
             void Target(Image image, Storage area, int x, int y)
             {

@@ -293,10 +293,28 @@ namespace Mumei.EditorTools
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
 
             var bagButton = GameObject.Find("Btn_行囊");
+            GameObject.Find("Btn_設定").GetComponent<Button>().onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.4f);
+            var menu = GameObject.Find("MapMenu").transform.Find("Dialog");
+            Shot("09_map_menu");
+            foreach (var label in new[] { "設定", "儲存遊戲", "載入遊戲", "退出遊戲" })
+                if (!menu.Find("Btn_" + label)) throw new System.Exception("Missing menu action: " + label);
+            menu.Find("Btn_儲存遊戲").GetComponent<Button>().onClick.Invoke();
+            menu.Find("Btn_退出遊戲").GetComponent<Button>().onClick.Invoke();
+            GameObject.Find("Btn_取消").GetComponent<Button>().onClick.Invoke();
+            menu.Find("Btn_×").GetComponent<Button>().onClick.Invoke();
+            yield return null;
+            if (!bagButton || GameObject.Find("MapMenu") || GameObject.Find("ExitConfirmation"))
+                throw new System.Exception("Closing the menu must preserve the map.");
             if (GameObject.Find("MapBagPopup"))
                 throw new System.Exception("Inventory opened before the map button was pressed.");
             bagButton.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            var bagFade = GameObject.Find("MapBagPopup").GetComponent<CanvasGroup>();
+            if (PlayerPrefs.GetInt("mumei.motion", 1) != 0 && (!bagFade || bagFade.alpha != 0f))
+                throw new System.Exception("Bag should start transparent.");
             yield return new WaitForSecondsRealtime(0.7f);
+            if (bagFade && bagFade.alpha != 1f)
+                throw new System.Exception("Bag entrance did not finish.");
             Shot("10_bag");
             GameObject.Find("Btn_收起行囊").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             yield return null;

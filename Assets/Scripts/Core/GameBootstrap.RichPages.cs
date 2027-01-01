@@ -40,6 +40,12 @@ namespace Mumei
             };
             marker.enabled = true;
             EnrichRichPage();
+            if (_changingPage && PlayerPrefs.GetInt("mumei.motion", 1) != 0)
+            {
+                var entrance = _mapRoot.GetComponent<UiEntranceFx>();
+                if (entrance == null) _mapRoot.gameObject.AddComponent<UiEntranceFx>();
+                else entrance.Replay();
+            }
         }
 
         static bool SpriteIs(Image image, string name)
@@ -360,11 +366,6 @@ namespace Mumei
                 image.type = Image.Type.Sliced;
                 image.pixelsPerUnitMultiplier = 1;
             }
-
-            var entrance = _mapRoot.GetComponent<UiEntranceFx>();
-            if (entrance == null) entrance = _mapRoot.gameObject.AddComponent<UiEntranceFx>();
-            if (_changingPage && PlayerPrefs.GetInt("mumei.motion", 1) != 0) entrance.Replay();
-            else entrance.Finish();
 
         }
 

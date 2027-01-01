@@ -292,9 +292,14 @@ namespace Mumei
                 QualitySettings.vSyncCount = PlayerPrefs.GetInt("mumei.vsync");
         }
 
-        void Settings()
+        void Settings() => SettingsPage(ShowTitle);
+
+        UnityAction _settingsBack;
+
+        void SettingsPage(UnityAction back)
         {
-            Page(3, () => { PlayerPrefs.Save(); ShowTitle(); });
+            _settingsBack = back;
+            Page(3, () => { PlayerPrefs.Save(); back(); });
             var settingsTitle = Caption("設定", 320, 28, 160, false);
             StyleParchmentLabel(settingsTitle, true);
             settingsTitle.fontSize = 28;
@@ -344,7 +349,7 @@ namespace Mumei
                 {
                     PlayerPrefs.SetInt(key, value);
                     ApplyPreferences();
-                    Settings();
+                    SettingsPage(back);
                 }
                 Tab(on ? "✓ 開啟" : "開啟", 324, y, 82, 20, on, () => Set(1));
                 Tab(on ? "關閉" : "✓ 關閉", 416, y, 82, 20, !on, () => Set(0));
@@ -372,7 +377,7 @@ namespace Mumei
                         {
                             PlayerPrefs.SetInt("mumei.fps", rate);
                             ApplyPreferences();
-                            Settings();
+                            SettingsPage(back);
                         });
             Row(254, "面板透光", "lantern");
             Volume(254, "mumei.glass", .5f);
@@ -386,7 +391,7 @@ namespace Mumei
         System.Collections.IEnumerator RefreshDisplay()
         {
             yield return null;
-            if (_mapRoot.Find("V16_3")) Settings();
+            if (_mapRoot.Find("V16_3")) SettingsPage(_settingsBack);
         }
 
         // =========================================================================

@@ -486,9 +486,11 @@ namespace Mumei
             CreateButton(_mapRoot, label, new Vector2(0,y), new Vector2(410,56), action);
         }
 
-        void Slots(bool create)
+        void Slots(bool create) => SlotPage(create, ShowTitle);
+
+        void SlotPage(bool create, UnityEngine.Events.UnityAction back)
         {
-            Page(2, ShowTitle);
+            Page(2, back);
             var title = Caption(create ? "選擇新旅途存檔" : "載入遊戲", 320, 36, 240);
             StyleParchmentLabel(title, true);
             title.fontSize = 28;
@@ -607,9 +609,87 @@ namespace Mumei
             else PaintedMapView.Build(_mapRoot, _map.Nodes, _currentNodeId, _progress, LoadSprite, OnClickNode);
             CreateButton(_mapRoot, "行囊", new Vector2(-490, -305), new Vector2(180, 48), ShowBag);
             SaveMapCheckpoint();
-            CreateButton(_mapRoot, "設定", new Vector2(485,-305), new Vector2(180,48), Navigate(Settings));
+            var menu = CreateButton(_mapRoot, "設定", new Vector2(580,-305), Vector2.one * 52, MapMenu);
+            menu.transform.Find("Label").gameObject.SetActive(false);
+            Frame(menu.image, "slate");
+            for (int i = -1; i <= 1; i++)
+            {
+                StatusImage(menu.transform, "Track", new Vector2(0, i * 8), new Vector2(26, 2), "ui_status_white", GoldText);
+                StatusImage(menu.transform, "Knob", new Vector2(i == 0 ? 6 : -6, i * 8), Vector2.one * 8, "ui_status_diamond", Color.white);
+            }
             RestorePreviousMapChrome();
             ResetRichMotion();
+        }
+
+        void MapMenu()
+        {
+            if (_mapRoot.Find("MapMenu")) return;
+            var shade = CreateImage(_mapRoot, "MapMenu", Vector2.zero, new Vector2(1280, 720));
+            shade.color = new Color(.016f, .031f, .063f, .235f);
+            var card = CreateImage(shade.transform, "Dialog", new Vector2(463, -109), new Vector2(260, 306));
+            var panel = card.transform;
+            void Trim(Image image, Color fill)
+            {
+                image.sprite = null;
+                image.type = Image.Type.Simple;
+                image.color = fill;
+                var size = image.rectTransform.sizeDelta;
+                for (int inset = 0; inset <= 4; inset += 4)
+                {
+                    var color = inset == 0 ? GoldText : new Color(.44f,.37f,.26f);
+                    foreach (int side in new[] {-1, 1})
+                    {
+                        StatusImage(image.transform,"Edge",new Vector2(0,side*(size.y/2-inset)),new Vector2(size.x-2*inset,1),"ui_status_white",color);
+                        StatusImage(image.transform,"Edge",new Vector2(side*(size.x/2-inset),0),new Vector2(1,size.y-2*inset),"ui_status_white",color);
+                    }
+                }
+            }
+            Trim(card, new Color(.063f,.11f,.16f));
+            CreateText(panel,"Heading",21,TextAnchor.MiddleCenter,new Vector2(0,118),new Vector2(154,36),"遊 戲 選 單").color = GoldText;
+            StatusImage(panel,"Rule",new Vector2(0,88),new Vector2(218,1),"ui_status_white",GoldText);
+            void Close() => Destroy(panel.parent.gameObject);
+            Button Row(string label, int index, UnityEngine.Events.UnityAction action)
+            {
+                var button = CreateButton(panel,label,new Vector2(0,50-index*55),new Vector2(225,46),action);
+                Trim(button.image,index == 3 ? new Color(.275f,.157f,.188f) : new Color(.125f,.2f,.267f));
+                var text = button.GetComponentInChildren<Text>();
+                text.fontSize = 18;
+                text.color = new Color(.965f,.918f,.824f);
+                void Stroke(float x,float y,float w,float h,float angle = 0)
+                {
+                    var line = StatusImage(button.transform,"Icon",new Vector2(x-82,y),new Vector2(w,h),"ui_status_white",GoldText);
+                    line.rectTransform.localRotation = Quaternion.Euler(0,0,angle);
+                }
+                if (index == 0)
+                {
+                    for (int i=-1;i<=1;i++) { Stroke(0,i*7,24,2); Stroke(i==0?5:-5,i*7,6,6); }
+                }
+                else if (index == 3)
+                {
+                    Stroke(-11,0,2,26); Stroke(-5,12,13,2); Stroke(-5,-12,13,2);
+                    Stroke(5,0,18,2); Stroke(10,4,12,2,-45); Stroke(10,-4,12,2,45);
+                }
+                else
+                {
+                    int sign = index == 1 ? -1 : 1;
+                    Stroke(0,-12,26,2); Stroke(-12,-9,2,8); Stroke(12,-9,2,8);
+                    Stroke(0,3,2,19); Stroke(-4,3+sign*5,12,2,45*sign); Stroke(4,3+sign*5,12,2,-45*sign);
+                }
+                return button;
+            }
+            Row("設定", 0, Navigate(() => SettingsPage(ShowMap)));
+            var save = Row("儲存遊戲", 1, SaveMapCheckpoint);
+            save.onClick.AddListener(() =>
+            {
+                save.GetComponentInChildren<Text>().text = $"已儲存 · 卷宗 {slot}";
+                save.interactable = false;
+            });
+            Row("載入遊戲", 2, Navigate(() => SlotPage(false, ShowMap)));
+            Row("退出遊戲", 3, ConfirmExit);
+            var close = CreateButton(panel, "×", new Vector2(101, 120), Vector2.one * 40, Close);
+            close.image.color = Color.clear;
+            close.GetComponentInChildren<Text>().color = GoldText;
+            RevealPopup(card, shade);
         }
 
         void SaveMapCheckpoint()
@@ -620,12 +700,36 @@ namespace Mumei
             PlayerPrefs.Save();
         }
 
+        void RevealPopup(Image panel, Image shade = null)
+        {
+            if (PlayerPrefs.GetInt("mumei.motion", 1) == 0) return;
+            var root = shade ? shade : panel;
+            var group = root.GetComponent<CanvasGroup>();
+            if (!group) group = root.gameObject.AddComponent<CanvasGroup>();
+            StartCoroutine(Reveal());
+
+            System.Collections.IEnumerator Reveal()
+            {
+                var rect = panel.rectTransform;
+                var scale = rect.localScale;
+                for (float t = 0; rect && group; t += Time.unscaledDeltaTime / .22f)
+                {
+                    float ease = 1f - Mathf.Pow(1f - Mathf.Clamp01(t), 3f);
+                    group.alpha = ease;
+                    rect.localScale = scale * Mathf.Lerp(.95f, 1f, ease);
+                    if (t >= 1f) yield break;
+                    yield return null;
+                }
+            }
+        }
+
         Transform Dialog(string name, string title, Vector2 size)
         {
             var shade = CreateImage(_mapRoot, name, Vector2.zero, new Vector2(1280, 720));
             shade.color = new Color(.015f, .018f, .035f, .78f);
             var panel = CreateImage(shade.transform, "Dialog", Vector2.zero, size);
             OrnatePanel(panel);
+            RevealPopup(panel, shade);
             StyleParchmentLabel(CreateText(panel.transform, "Heading", 32, TextAnchor.MiddleCenter,
                 new Vector2(0, size.y / 2 - 65), new Vector2(size.x - 80, 60), title), true);
             return panel.transform;
@@ -1785,16 +1889,17 @@ namespace Mumei
                     StatusImage(aim.transform,"Stud",new Vector2(side*184.5f,end*229.5f),Vector2.one*9,"ui_status_diamond",brass);
                 }
             }
-            var title = CreateText(_diceRoot, "AimTitle", 23, TextAnchor.MiddleCenter, new Vector2(0, 208),
+            var title = CreateText(aim.transform, "AimTitle", 23, TextAnchor.MiddleCenter, new Vector2(0, 208),
                 new Vector2(300, 38), combo ? "◆　連擊瞄準　◆" : "◆　部位瞄準　◆");
             title.color = GoldText;
-            DrawBody(_diceRoot, _combat.Enemy.Wounds, _combat.Enemy.MissingLimbs, 286, _combat.Enemy, combo);
-            CreateText(_diceRoot,"AimHint",15,TextAnchor.MiddleCenter,new Vector2(0,-160),new Vector2(350,26),"點選部位攻擊，命中有機會擊落裝備");
-            var backDice = CreateButton(_diceRoot, "返回骰盤", new Vector2(0, -198), new Vector2(180, 46), ShowRoll);
+            DrawBody(aim.transform, _combat.Enemy.Wounds, _combat.Enemy.MissingLimbs, 286, _combat.Enemy, combo);
+            CreateText(aim.transform,"AimHint",15,TextAnchor.MiddleCenter,new Vector2(0,-160),new Vector2(350,26),"點選部位攻擊，命中有機會擊落裝備");
+            var backDice = CreateButton(aim.transform, "返回骰盤", new Vector2(0, -198), new Vector2(180, 46), ShowRoll);
             Frame(backDice.image, "slate");
+            RevealPopup(aim);
         }
 
-        void OpenBattleBagOverlay()
+        void OpenBattleBagOverlay(bool reveal = true)
         {
             BuildDiceButtons(true);
             var backdrop = CreateImage(_diceRoot, "BagOverlay", new Vector2(0, -148), new Vector2(1214, 396));
@@ -1805,6 +1910,7 @@ namespace Mumei
             DrawInventory(backdrop.transform, true);
             var closeBtn = CreateButton(backdrop.transform, "收起行囊", new Vector2(492, 162), new Vector2(158, 42), () => BuildDiceButtons());
             OrnateButton(closeBtn.image, "parchment");
+            if (reveal) RevealPopup(backdrop);
         }
 
         void BuildDiceButtons(bool popup = false)
@@ -1912,13 +2018,13 @@ namespace Mumei
         {
             bool firstRoll = _combat.Phase == CombatPhase.PlayerRoll;
             if (firstRoll) _combat.BeginPlayerRoll();
-            DrawRoll(firstRoll);
+            DrawRoll(firstRoll, true);
         }
 
         Sprite[] diceArt;
         AudioClip diceClack;
 
-        void DrawRoll(bool animate)
+        void DrawRoll(bool animate, bool reveal = false)
         {
             if (diceArt == null)
             {
@@ -1940,7 +2046,7 @@ namespace Mumei
                 var button = CreateButton(panel.transform, "", new Vector2(startX + i * 104, 24), new Vector2(74, 74), () =>
                 {
                     if (!locked.Add(index)) locked.Remove(index);
-                    ShowRoll();
+                    DrawRoll(false);
                 });
                 button.name = "Die_" + i;
                 button.transition = Selectable.Transition.None;
@@ -1977,6 +2083,7 @@ namespace Mumei
                 .interactable = _combat.SwordCount >= 2;
             Control("收起", "close", 150, () => BuildDiceButtons());
             if (rolling.Count > 0) StartCoroutine(TossDice(panel.gameObject.AddComponent<CanvasGroup>(), rolling));
+            if (reveal) RevealPopup(panel);
         }
 
         System.Collections.IEnumerator TossDice(CanvasGroup tray, List<Image> dice)
