@@ -455,6 +455,7 @@ namespace Mumei.EditorTools
                 {
                     Call(g, "MeetMerchant", shop);
                     yield return new WaitForSecondsRealtime(.5f);
+                    yield return WaitForArrival();
                     Shot("11_merchant");
                     var traveller = (PlayerProgress)Get(g,"_progress");
                     int credit = traveller.Credit, turns = traveller.Turns;
@@ -472,6 +473,7 @@ namespace Mumei.EditorTools
                 {
                     Call(g, "DoRest", rest);
                     yield return null; yield return new WaitForSecondsRealtime(0.7f);
+                    yield return WaitForArrival();
                     Shot("12_rest");
                     GameObject.Find("NodeResult").transform.Find("Dialog/Btn_繼續").GetComponent<Button>().onClick.Invoke();
                     yield return null;
@@ -480,12 +482,15 @@ namespace Mumei.EditorTools
                 {
                     Call(g, "StartEvent", ev);
                     yield return null; yield return new WaitForSecondsRealtime(0.7f);
+                    Shot("13_arrival");
+                    yield return WaitForArrival();
                     Shot("13_event");
                 }
                 if (chest != null)
                 {
                     Call(g, "DoChest", chest);
                     yield return null; yield return new WaitForSecondsRealtime(0.7f);
+                    yield return WaitForArrival();
                     Shot("14_chest");
                     GameObject.Find("NodeResult").transform.Find("Dialog/Btn_繼續").GetComponent<Button>().onClick.Invoke();
                     yield return null;
@@ -494,6 +499,10 @@ namespace Mumei.EditorTools
 
             g.TestStartBattleBare();
             yield return null; yield return new WaitForSecondsRealtime(0.5f);
+            Shot("15_arrival");
+            yield return new WaitForSecondsRealtime(.48f);
+            Shot("15_follow");
+            yield return WaitForArrival();
             Shot("15_battle");
 
             var duel = (CombatController)Get(g, "_combat");
@@ -554,6 +563,7 @@ namespace Mumei.EditorTools
             {
                 bool boss = key.EndsWith("war_camp") || key.EndsWith("castle_ramparts") || key.EndsWith("throne_hall");
                 g.TestShowStage(key,false,boss,boss ? "boss" : "bandit");
+                yield return WaitForArrival();
                 yield return null;
                 yield return new WaitForSecondsRealtime(.35f);
                 Shot("17_" + key);
@@ -573,6 +583,12 @@ namespace Mumei.EditorTools
 
             Debug.Log("PAGE_RESTYLE_CAPTURE_DONE");
             EditorApplication.Exit(0);
+        }
+
+        static IEnumerator WaitForArrival()
+        {
+            yield return null;
+            while (GameObject.Find("StageArrival")) yield return null;
         }
     }
 }

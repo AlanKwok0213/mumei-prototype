@@ -97,18 +97,19 @@ namespace Mumei
             colors.TrimExcess();
         }
 
-        public void SetView(float yaw)
+        public void SetView(float yaw, float track = 0, float focus = 0, float lead = 0)
         {
             const float distance = 3.4f, near = .045f;
             var rotation = Quaternion.Euler(10,yaw,0);
-            eye.transform.localPosition = aim-rotation*Vector3.forward*distance;
+            eye.transform.localPosition = aim + Vector3.right*track - rotation*Vector3.forward*distance;
             eye.transform.localRotation = rotation;
             eye.orthographic = false;
             eye.nearClipPlane = near;
             eye.farClipPlane = 40;
-            float s = near*units/distance;
-            eye.projectionMatrix = Matrix4x4.Frustum((-640-offset.x)*s,(640-offset.x)*s,
-                (-360-offset.y)*s,(360-offset.y)*s,near,40);
+            float s = near*units/distance/(1+.48f*focus);
+            var frame = Vector2.Lerp(offset,new Vector2(lead,0),focus);
+            eye.projectionMatrix = Matrix4x4.Frustum((-640-frame.x)*s,(640-frame.x)*s,
+                (-360-frame.y)*s,(360-frame.y)*s,near,40);
         }
 
         public void RenderShadows()

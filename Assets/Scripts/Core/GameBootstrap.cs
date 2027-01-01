@@ -1211,8 +1211,9 @@ namespace Mumei
             ClearTemp(_mapRoot);
             SetDefaultHudVisible(false);
             var scene = StageSurface("NodeScene");
-            TripoProtagonistPreview.CreateBodyPreview(scene.transform,_progress,new Vector2(-406,-193),398)
-                .SetStage(scene,n.Type == NodeType.Rest ? StageKind.Camp : StageKind.Treasure);
+            var visitor = TripoProtagonistPreview.CreateBodyPreview(scene.transform,_progress,new Vector2(-406,-193),398);
+            visitor.SetStage(scene,n.Type == NodeType.Rest ? StageKind.Camp : StageKind.Treasure);
+            visitor.RunIn(PlayerMove.Idle);
             var panel = Dialog("NodeResult",heading,new Vector2(620,390));
             ((RectTransform)panel).anchoredPosition = new Vector2(265,0);
             panel.parent.GetComponent<Image>().color = new Color(.01f,.025f,.06f,.12f);
@@ -1234,7 +1235,9 @@ namespace Mumei
             _phase = GamePhase.Map;
             var stage = StageSurface("MerchantRoad");
             StatusImage(stage.transform,"Shadow",new Vector2(265,-139),new Vector2(210,38),"ui_contact_shadow",new Color(0,0,0,.85f));
-            TripoProtagonistPreview.CreateBodyPreview(stage.transform, _progress, new Vector2(-265,-174), 340).SetStage(stage,StageKind.Market);
+            var visitor = TripoProtagonistPreview.CreateBodyPreview(stage.transform, _progress, new Vector2(-265,-174), 340);
+            visitor.SetStage(stage,StageKind.Market);
+            visitor.RunIn(PlayerMove.Idle);
             var merchant = HumanoidPaperDollRig.Create(stage.transform,"Merchant",new Vector2(265,-153),1f);
             merchant.ApplyLoadout(new PaperDollLoadout {
                 SkinTint = new Color(.79f,.59f,.44f), Hair = 2, Beard = 2,
@@ -1532,7 +1535,7 @@ namespace Mumei
             _enemyRig.IsCombatStance = true;
             _tripoPreview = TripoProtagonistPreview.CreateBodyPreview(_combatRoot, _progress, PlayerSpot, 400 * _playerRigScale);
             _tripoPreview.SetStage(stage,BattleStage(elite,boss,bg));
-            _tripoPreview.PlayMove(PlayerMove.CombatIdle);
+            _tripoPreview.RunIn(PlayerMove.CombatIdle);
             _playerRig.Root.gameObject.SetActive(false);
             _playerImg = null;
             _enemyImg = null;

@@ -126,6 +126,49 @@ namespace Mumei
 
         public void PlayMove(PlayerMove action) => motion.Play(action);
 
+        RawImage _arrival;
+        float _runOffset;
+
+        internal void RunIn(PlayerMove stance)
+        {
+            if (!motion || _diorama == null) return;
+            // Reuse the live render above the HUD so screen-space actors and controls
+            // only appear once the camera has returned to their fixed framing.
+            _arrival = new GameObject("StageArrival",typeof(RawImage)).GetComponent<RawImage>();
+            _arrival.transform.SetParent(Root.GetComponentInParent<Canvas>().transform,false);
+            _arrival.rectTransform.anchorMin = Vector2.zero;
+            _arrival.rectTransform.anchorMax = Vector2.one;
+            _arrival.rectTransform.sizeDelta = Vector2.zero;
+            _arrival.texture = _rt;
+            StartCoroutine(Arrive(stance));
+        }
+
+        System.Collections.IEnumerator Arrive(PlayerMove stance)
+        {
+            PlayMove(PlayerMove.Running);
+            for (float t=0;t<1;t+=Mathf.Min(Time.unscaledDeltaTime,.06f)/1.15f)
+            {
+                _runOffset = (t-1)*690*_units;
+                float lead = Mathf.SmoothStep(-810,-74,Mathf.Min(1,t/.59f));
+                _diorama.SetView(0,_runOffset,1,lead);
+                yield return null;
+            }
+            _runOffset = 0;
+            PlayMove(stance);
+            for (float t=0;t<1;t+=Time.unscaledDeltaTime/.55f)
+            {
+                _diorama.SetView(0,0,Mathf.SmoothStep(1,0,t),-74);
+                yield return null;
+            }
+            _diorama.SetView(0);
+            for (float t=0;t<1;t+=Time.unscaledDeltaTime/.2f)
+            {
+                _arrival.color = new Color(1,1,1,1-t);
+                yield return null;
+            }
+            Destroy(_arrival.gameObject);
+        }
+
         public void ShowBody(PlayerProgress player)
         {
             ShowCharacter(player, Bodies[Mathf.Clamp(player.BodyBuild, 0, Bodies.Length - 1)]);
@@ -169,7 +212,7 @@ namespace Mumei
                 _model.transform.localPosition = new Vector3(0,-.5f,3);
             if (motion) motion.Sample();
             if (_diorama != null && _model)
-                _model.transform.localPosition += (Vector3)((Root.anchoredPosition-_home)*_units);
+                _model.transform.localPosition += (Vector3)((Root.anchoredPosition-_home)*_units) + Vector3.right*_runOffset;
             Shader.SetGlobalVector("_StageSun", _sun);
             try
             {
@@ -847,6 +890,13 @@ namespace Mumei
                 + " corners=" + corners[0] + corners[1] + corners[2] + corners[3]
                 + " parentIsRect=" + (parent is RectTransform) + " spriteRect=" + img.sprite.rect + " ppu=" + img.sprite.pixelsPerUnit
                 + " canvasScale=" + (rt.GetComponentInParent<Canvas>() != null ? rt.GetComponentInParent<Canvas>().scaleFactor : -1f));
+        }
+
+        void OnDisable()
+        {
+            if (!_arrival) return;
+            _arrival.gameObject.SetActive(false);
+            Destroy(_arrival.gameObject);
         }
 
         void OnDestroy()
