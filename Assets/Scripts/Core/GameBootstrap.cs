@@ -287,11 +287,11 @@ namespace Mumei
             cover.sprite = LoadSprite("title_bg_plate");
             cover.raycastTarget = false;
             BuildTitleBackgroundMotion();
-            // Painted buttons are separate layers. 開始遊戲 is the same resting size as the other three.
-            TitleMenu(0, 346.667f, 58.333f, 360f, 54f, 0.0f, () => Slots(true));
-            TitleMenu(1, 346.667f, -21.667f, 360f, 54f, 0.9f, () => LoadRun(PlayerPrefs.GetInt("lastSlot", 1)));
+            TitleMenu(0, 346.667f, 58.333f, 360f, 54f, 0.0f, StartRun);
+            TitleMenu(1, 346.667f, -21.667f, 360f, 54f, 0.9f, () => LoadRun(PlayerPrefs.GetInt(LastSlotKey, 1)));
             TitleMenu(2, 346.667f, -96.333f, 360f, 54f, 1.8f, () => Slots(false));
             TitleMenu(3, 346.667f, -171.0f, 360f, 54f, 2.7f, Settings);
+            TitleMenu(4, 346.667f, -246f, 360f, 54f, 3.6f, ConfirmExit);
         }
 
 
@@ -435,7 +435,7 @@ namespace Mumei
 
         void TitleMenu(int index, float x, float y, float w, float h, float phase, UnityEngine.Events.UnityAction action)
         {
-            var button = CreateButton(_mapRoot, "", new Vector2(x, y), new Vector2(w, h), Navigate(action));
+            var button = CreateButton(_mapRoot, "", new Vector2(x, y), new Vector2(w, h), index == 4 ? action : Navigate(action));
             button.image.color = Color.clear;
             button.transition = Selectable.Transition.None;
             button.gameObject.name = "TitleBtn_" + index;
@@ -466,6 +466,7 @@ namespace Mumei
         }
 
         int slot;
+        static string LastSlotKey => Application.isBatchMode ? "mumei.test.lastSlot" : "lastSlot";
         static string Key(int index) => (Application.isBatchMode ? "mumei.test." : "mumei.run.v1.") + index;
 
         void Panel(string heading)
@@ -543,8 +544,10 @@ namespace Mumei
 
         void StartRun()
         {
+            slot = 0;
+            for (int i = 1; i <= 4; i++)
+                if (!PlayerPrefs.HasKey(Key(i))) { slot = i; break; }
             _progress = new PlayerProgress();
-            _progress.HeroNameZh = "無銘之徒";
             _progress.Weapon = EquipmentItem.Fist();
             crest = 0;
             Identity();
@@ -554,7 +557,7 @@ namespace Mumei
         {
             _progress.Banner = banner;
             _progress.Emblem = crest;
-            if (string.IsNullOrWhiteSpace(_progress.HeroNameZh)) _progress.HeroNameZh = "無銘之徒";
+            if (string.IsNullOrWhiteSpace(_progress.HeroNameZh)) _progress.HeroNameZh = PlayerProgress.DefaultName;
             NextRegion();
         }
 
@@ -604,7 +607,7 @@ namespace Mumei
             else PaintedMapView.Build(_mapRoot, _map.Nodes, _currentNodeId, _progress, LoadSprite, OnClickNode);
             CreateButton(_mapRoot, "行囊", new Vector2(-490, -305), new Vector2(180, 48), ShowBag);
             SaveMapCheckpoint();
-            CreateButton(_mapRoot, $"第 {_progress.CurrentAct} 區・存檔離開", new Vector2(485,-305), new Vector2(240,48), ShowTitle);
+            CreateButton(_mapRoot, "設定", new Vector2(485,-305), new Vector2(180,48), Navigate(Settings));
             RestorePreviousMapChrome();
             ResetRichMotion();
         }
@@ -613,8 +616,34 @@ namespace Mumei
         {
             PlayerPrefs.SetString(Key(slot), JsonUtility.ToJson(new Checkpoint
                 { player = _progress, map = _map, node = _currentNodeId }));
-            if (!Application.isBatchMode) PlayerPrefs.SetInt("lastSlot", slot);
+            PlayerPrefs.SetInt(LastSlotKey, slot);
             PlayerPrefs.Save();
+        }
+
+        Transform Dialog(string name, string title, Vector2 size)
+        {
+            var shade = CreateImage(_mapRoot, name, Vector2.zero, new Vector2(1280, 720));
+            shade.color = new Color(.015f, .018f, .035f, .78f);
+            var panel = CreateImage(shade.transform, "Dialog", Vector2.zero, size);
+            OrnatePanel(panel);
+            StyleParchmentLabel(CreateText(panel.transform, "Heading", 32, TextAnchor.MiddleCenter,
+                new Vector2(0, size.y / 2 - 65), new Vector2(size.x - 80, 60), title), true);
+            return panel.transform;
+        }
+
+        void ConfirmExit()
+        {
+            var panel = Dialog("ExitConfirmation", "確定退出遊戲？", new Vector2(560, 260));
+            CreateButton(panel, "取消", new Vector2(-110, -46), new Vector2(190, 56), () => Destroy(panel.parent.gameObject));
+            CreateButton(panel, "確認退出", new Vector2(110, -46), new Vector2(190, 56), () =>
+            {
+                PlayerPrefs.Save();
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
+            });
         }
 
         void RestorePreviousMapChrome()
@@ -660,14 +689,19 @@ namespace Mumei
                     if (next < 0) { Toast("路線不通"); yield break; }
                     var to = island.Nodes[from.NextIds[next]];
                     if (!to.Available) yield break;
-                    var delta = new Vector2(to.Column-from.Column,to.Row-from.Row)*mapZoom;
+                    Vector2 LegacyPoint(MapNode n) => new Vector2((n.Column - 2) * 191 + 22*Mathf.Sin(n.Id*4.3f), (2 - n.Row) * 103 + 9*Mathf.Cos(n.Id*3.1f));
+                    var delta = island.PaintedIsland ? new Vector2(to.Column-from.Column,to.Row-from.Row)*mapZoom
+                        : LegacyPoint(to) - LegacyPoint(from);
                     pennant.SetParent(_mapRoot,true);
                     var origin = pennant.anchoredPosition;
-                    for (float t=0;t<1;t+=Time.deltaTime/.42f)
+                    for (float t=0;t<1;t+=Time.unscaledDeltaTime/.42f)
                     {
+                        if (!pennant || _map != island || _phase != GamePhase.Map) yield break;
                         pennant.anchoredPosition = origin + delta*Mathf.SmoothStep(0,1,t);
                         yield return null;
                     }
+                    if (!pennant || _map != island || _phase != GamePhase.Map) yield break;
+                    pennant.anchoredPosition = origin + delta;
                     bool encounter = !to.Cleared && to.Type != NodeType.Chest && to.Type != NodeType.Rest;
                     OnClickNode(to.Id);
                     if (encounter || _map != island || _phase != GamePhase.Map || !to.Cleared) yield break;
@@ -680,18 +714,14 @@ namespace Mumei
         void DrawWorld()
         {
             var here = _map.Nodes[_currentNodeId];
-            float zoom = 1f;
-            foreach (int id in here.NextIds)
-            {
-                // Keep every adjacent shield and its caption clear of the HUD.
-                int dy = Mathf.Abs(_map.Nodes[id].Row - here.Row);
-                if (dy > 230) zoom = Mathf.Min(zoom,230f/dy);
-            }
-            if (overview) zoom = .25f;
+            // Only choosing the detail view moves its center, never taking a step.
+            if (_map.DetailFocus == null) _map.DetailFocus = here;
+            float zoom = overview ? .25f : .6f;
             mapZoom = zoom;
             Vector2 Point(MapNode n) => new Vector2(n.Column,n.Row)*zoom;
-            Vector2 At(MapNode n) => overview ? Point(n) : Point(n)-Point(here);
-            var terrain = CreateImage(_mapRoot,"Island",overview ? Vector2.zero : -Point(here),Vector2.one*3440*zoom);
+            var focus = overview ? Vector2.zero : Point(_map.DetailFocus);
+            Vector2 At(MapNode n) => Point(n)-focus;
+            var terrain = CreateImage(_mapRoot,"Island",-focus,Vector2.one*3440*zoom);
             terrain.sprite = LoadSprite("world_island");
             terrain.color = _progress.CurrentAct == 1 ? Color.white : _progress.CurrentAct == 2
                 ? new Color(.72f,.83f,1) : new Color(1,.69f,.54f);
@@ -701,7 +731,7 @@ namespace Mumei
                 fog.rectTransform.sizeDelta = new Vector2(1920,1280);
                 fog.sprite = LoadSprite("overview_fog");
             }
-            fog.sprite = LoadSprite("world_fog");
+            else fog.sprite = LoadSprite("world_fog");
             bool spotted = _map.Hunter >= 0 && _map.InSight(here.Id,_map.Hunter);
             var trails = new GameObject("Routes",typeof(RectTransform),typeof(CanvasRenderer)).AddComponent<WorldTrails>();
             trails.transform.SetParent(_mapRoot,false);
@@ -754,12 +784,12 @@ namespace Mumei
                 var button = CreateButton(_mapRoot,label,pos,Vector2.one*(overview ? 30 : boss ? 72 : 64),()=>
                 {
                     if (n==here) OnClickNode(n.Id);
-                    else StartCoroutine(Travel(n.Id));
+                    else if (overview || n.Available) StartCoroutine(Travel(n.Id));
                 });
                 button.image.type = Image.Type.Simple;
                 button.image.sprite = LoadSprite("world_badge_"+icon);
                 button.image.preserveAspect = true;
-                button.interactable = n.Available || (here.Cleared && n!=here);
+                button.interactable = n.Available || (overview && here.Cleared && n!=here);
                 if (!n.Available && n!=here) button.name = "Destination_"+n.Id;
                 if (!n.Available) button.transition = Selectable.Transition.None;
                 button.image.color = n.Reachable ? Color.white : new Color(.75f,.78f,.84f,.7f);
@@ -770,29 +800,44 @@ namespace Mumei
                 text.fontSize = 15;
                 text.fontStyle = FontStyle.Bold;
                 if (boss) text.color = new Color(1,.54f,.35f);
-                if (n != here) continue;
-                string role = _progress.Portrait.EndsWith("japanese") ? "samurai" :
-                    _progress.Portrait.EndsWith("european") ? "knight" : "general";
-                var flag = CreateImage(button.transform,"Pennant",new Vector2(33,44),new Vector2(136,136));
-                pennant = flag.rectTransform;
-                if (overview) { pennant.anchoredPosition = new Vector2(12,16); pennant.sizeDelta = Vector2.one*55; }
-                flag.sprite = LoadSprite("world_player_pennant_white_"+role);
-                flag.preserveAspect = true;
-                flag.raycastTarget = false;
             }
+            float width = overview ? 28 : 38;
+            var pole = CreateImage(_mapRoot,"Pennant",At(here)+Vector2.up*width,new Vector2(3,width*2));
+            pole.color = new Color(1,.8f,.43f);
+            pole.raycastTarget = false;
+            pennant = pole.rectTransform;
+            DrawStandard(pennant, new Vector2(width*.5f,width*.2f),width);
             Frame(CreateImage(_mapRoot,"Ribbon",new Vector2(0,321),new Vector2(1250,59)),"slate");
             string warning = spotted ? "頭目進入視野！" : _map.Day<8 ? $"頭目倒數　{8-_map.Day}" : "頭目正在追蹤";
-            CreateText(_mapRoot,"Region",22,TextAnchor.MiddleLeft,new Vector2(-445,321),new Vector2(285,44),RegionName);
-            var status = CreateText(_mapRoot,"Turns",20,TextAnchor.MiddleCenter,new Vector2(0,321),new Vector2(430,45),$"第 {_map.Day} 回合　｜　{warning}");
+            Text Stat(string key, string name, float x, float span, string value)
+            {
+                var icon = CreateImage(_mapRoot,"Icon_"+key,new Vector2(x+17,321),Vector2.one*34);
+                icon.sprite = LoadSprite("journey_"+key);
+                icon.raycastTarget = false;
+                var label = CreateText(_mapRoot,name,18,TextAnchor.MiddleLeft,new Vector2(x+20+span/2,321),new Vector2(span-40,40),value);
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 12;
+                label.resizeTextMaxSize = 18;
+                return label;
+            }
+            Stat("region","Region",-600,274,RegionName);
+            Stat("explore","Turns",-326,165,$"探索第 {_map.Day} 回合");
+            var status = Stat("boss","Warning",-161,226,warning);
             if (spotted) status.color = new Color(1,.49f,.34f);
-            CreateText(_mapRoot,"Vitals",18,TextAnchor.MiddleRight,new Vector2(417,321),new Vector2(350,40),
-                $"生命 {_progress.Hp}/{_progress.MaxHp}　金 {_progress.Gold}　信用 {_progress.Credit}");
+            Stat("hp","Vitals",65,205,$"生命 {_progress.Hp}/{_progress.MaxHp}");
+            Stat("gold","Gold",270,165,$"金 {_progress.Gold}");
+            Stat("credit","Credit",435,165,$"信用 {_progress.Credit}");
             var heroState = _map.Revive>0 ? $"勇者復活：{_map.Revive}" : _progress.Credit<30 ? "勇者追殺中" :
                 _map.Hunter<0 ? "勇者探索中" : _progress.CurrentAct==3 ? "勇者守望中" : "勇者正追擊頭目";
-            CreateButton(_mapRoot,overview ? "近景" : "全島",new Vector2(-318,-305),new Vector2(130,48),()=>{overview=!overview; ShowMap();}).name="MapScale";
+            CreateButton(_mapRoot,overview ? "近景" : "全島",new Vector2(-318,-305),new Vector2(130,48),()=>
+            {
+                overview = !overview;
+                if (!overview) _map.DetailFocus = here;
+                ShowMap();
+            }).name="MapScale";
             Frame(CreateImage(_mapRoot,"MapHint",new Vector2(55,-305),new Vector2(590,48)),"slate");
             CreateText(_mapRoot,"News",17,TextAnchor.MiddleCenter,new Vector2(55,-305),new Vector2(570,43),
-                heroState+"　｜　"+(!string.IsNullOrEmpty(_map.News) ? _map.News : "點遠處盾徽自動行軍，每站一回合"));
+                heroState+"　｜　"+(!string.IsNullOrEmpty(_map.News) ? _map.News : overview ? "點遠處盾徽自動行軍，每站一回合" : "點相鄰盾徽移動，返回全島可遠行"));
         }
 
         void DrawIsland()
@@ -815,7 +860,11 @@ namespace Mumei
                 string label = n.Id == _currentNodeId ? "所在" : n.Cleared ? "·" : n.Reachable ? n.TitleZh : "？";
                 if (n.Id == _map.Hero && _map.Revive == 0) label += "\n勇者";
                 if (n.Id == _map.Hunter) label = _progress.CurrentAct == 3 ? "魔王" : "世界頭目";
-                var b = CreateButton(_mapRoot, label, At(n), new Vector2(146,70), () => OnClickNode(n.Id));
+                var b = CreateButton(_mapRoot, label, At(n), new Vector2(146,70), () =>
+                {
+                    if (n.Id == _currentNodeId) OnClickNode(n.Id);
+                    else StartCoroutine(Travel(n.Id));
+                });
                 b.interactable = n.Available;
                 Frame(b.image,n.Id == _map.Hunter ? "wine" : n.Available ? "brass" : "slate");
                 if (n.Id != _currentNodeId && n.Id != _map.Hunter && (n.Cleared || !n.Reachable) && !label.Contains("勇者"))
@@ -833,11 +882,8 @@ namespace Mumei
                 {
                     b.transition = Selectable.Transition.None;
                     Frame(b.image,"wine");
-                    var flag = new GameObject("Swallowtail").AddComponent<Swallowtail>();
-                    flag.transform.SetParent(b.transform,false);
-                    flag.rectTransform.anchoredPosition = new Vector2(-48,0);
-                    flag.raycastTarget = false;
                     DrawStandard(b.transform,new Vector2(50,0),30);
+                    pennant = (RectTransform)b.transform.Find("Standard");
                 }
                 else if (n.Reachable && !n.Cleared && n.Id != _map.Hunter)
                 {
@@ -2001,7 +2047,6 @@ namespace Mumei
         public void TestOpenCreation(int step)
         {
             _progress = new PlayerProgress();
-            _progress.HeroNameZh = "無銘之徒";
             _progress.Weapon = EquipmentItem.Fist();
             _progress.ShadowMask = false;
             crest = 1;

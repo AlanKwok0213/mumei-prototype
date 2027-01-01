@@ -157,7 +157,7 @@ namespace Mumei.EditorTools
                         if (Find("卷宗 1")) Capture("Slots");
                         if (Find("擲骰 ×")) Capture("Battle" + islands);
                         if (Find("收起行囊")) Capture("Wardrobe");
-                        if (Find("第 ")) Capture("Map" + islands);
+                        if (Find("行囊")) Capture("Map" + islands);
                         if (Find("兩劍連擊")) Capture("Dice");
                     }
                     var menu = buttons.FirstOrDefault(b => b.name == (reloaded ? "TitleBtn_1" : "TitleBtn_0"));
@@ -184,7 +184,9 @@ namespace Mumei.EditorTools
                         if (!reloaded)
                         {
                             reloaded = true;
-                            Find("第 ").onClick.Invoke();
+                            Find("設定").onClick.Invoke();
+                            yield return new WaitForSecondsRealtime(.75f);
+                            GameObject.Find("Btn_返回").GetComponent<Button>().onClick.Invoke();
                             var fixture = JsonUtility.FromJson<GameBootstrap.Checkpoint>(PlayerPrefs.GetString("mumei.test.1"));
                             var distances = fixture.map.StepsTo(fixture.node);
                             routeGoal = fixture.map.Nodes.First(n => distances[n.Id] == 2).Id;
@@ -194,7 +196,7 @@ namespace Mumei.EditorTools
                             PlayerPrefs.SetString("mumei.test.1",JsonUtility.ToJson(fixture));
                             continue;
                         }
-                        if (Find($"第 {islands+1} 區")) islands++;
+                        islands = JsonUtility.FromJson<GameBootstrap.Checkpoint>(PlayerPrefs.GetString("mumei.test.1")).player.CurrentAct;
                         if (!travelled)
                         {
                             var checkpoint = JsonUtility.FromJson<GameBootstrap.Checkpoint>(PlayerPrefs.GetString("mumei.test.1"));

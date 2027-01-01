@@ -33,7 +33,10 @@ namespace Mumei
                 shade.gameObject.SetActive(false);
                 Destroy(shade.gameObject);
             });
-            MakeBackIconButton(close);
+            close.image.sprite = LoadUiSprite("ui_status_chev_l");
+            close.image.preserveAspect = true;
+            close.image.rectTransform.sizeDelta = Vector2.one * 66;
+            close.transform.Find("Label").gameObject.SetActive(false);
             close.image.rectTransform.anchoredPosition = new Vector2(522, 164);
             DrawInventory(panel.transform, false);
         }
@@ -42,9 +45,9 @@ namespace Mumei
         {
             _progress.ArrangeInventory();
             bool unlocked = !battle || _combat.Phase == CombatPhase.PlayerRoll;
-            float step = 40;
+            float step = battle ? 40 : 48;
             float top = 66;
-            float left = -304;
+            float left = battle ? -304 : -444;
             float right = left + 6 * step + 28;
             string role = _progress.HasJob ? (_progress.Job.Id == "warden" ? "守衛" : "藥師") : (_progress.IsUnarmed ? "空手拳擊" : "無銘之徒");
             int weapons = _progress.Positions.FindAll(p => p.Area == Storage.Gear && p.Id != _progress.Job?.Id).Count;
@@ -106,7 +109,13 @@ namespace Mumei
             }
 
             // 3D Recessed Aged-Leather Backpack Grid Cells
-            var cellSprite = LoadUiSprite("ui_leather_cell");
+            if (!battle)
+            {
+                var divider = CreateImage(parent, "Divider", new Vector2(right-step*.5f-14, top-step*2), new Vector2(3,step*5));
+                divider.color = new Color(.99f,.77f,.37f);
+                divider.raycastTarget = false;
+            }
+            var cellSprite = battle ? LoadUiSprite("ui_leather_cell") : null;
             Vector2 Cell(Storage area, float x, float y) => new Vector2((area == Storage.Pack ? right : left) + x * step, top - y * step);
             foreach (var area in new[] { Storage.Gear, Storage.Pack })
                 for (int y = 0; y < PlayerProgress.Rows; y++)
@@ -114,7 +123,12 @@ namespace Mumei
                     {
                         if (!PlayerProgress.IsCell(area, x, y)) continue;
                         var cell = CreateImage(parent, $"{area}_{x}_{y}", Cell(area, x, y), Vector2.one * (step - 1));
-                        if (cellSprite != null)
+                        if (!battle)
+                        {
+                            cell.rectTransform.sizeDelta = Vector2.one * (step - 2);
+                            cell.color = area == Storage.Gear ? new Color(.18f,.34f,.49f) : new Color(.12f,.35f,.32f);
+                        }
+                        else if (cellSprite != null)
                         {
                             cell.sprite = cellSprite;
                             cell.color = Color.white;
@@ -143,12 +157,19 @@ namespace Mumei
             Vector2 Wear(Storage area)
             {
                 int n = System.Array.IndexOf(wearSlots, area);
-                return new Vector2(-468, 66 - 52 * n);
+                return battle ? new Vector2(-468, 66 - 52 * n) : new Vector2(left-step, top-step*n);
             }
-            var slotSize = new Vector2(168, 48);
+            var slotSize = battle ? new Vector2(168, 48) : Vector2.one * (step - 4);
             foreach (var area in wearSlots)
             {
                 var slot = CreateImage(parent, area.ToString(), Wear(area), slotSize);
+                if (!battle)
+                {
+                    slot.rectTransform.sizeDelta = Vector2.one * (step - 2);
+                    slot.color = new Color(.45f,.26f,.42f);
+                    Target(slot, area, 0, 0);
+                    continue;
+                }
                 OrnateButton(slot, "iron");
                 var st = CreateText(slot.transform, "Slot", 15, TextAnchor.MiddleCenter, Vector2.zero, slotSize, SlotLabel(area));
                 StyleParchmentLabel(st, true);
@@ -164,7 +185,9 @@ namespace Mumei
                 var pos = grid ? Cell(p.Area, p.X + (item.Width - 1) * .5f, p.Y + (item.Height - 1) * .5f) : Wear(p.Area);
                 var size = grid ? new Vector2(item.Width * step - 4, item.Height * step - 4) : slotSize;
                 var tile = CreateImage(parent, "Item_" + item.Id, pos, size);
-                OrnateButton(tile, item.IsConsumable ? "parchment" : item.IsJob ? "crimson" : "iron");
+                if (battle) OrnateButton(tile, item.IsConsumable ? "parchment" : item.IsJob ? "crimson" : "iron");
+                else tile.color = item.IsConsumable ? new Color(.22f,.68f,.49f) :
+                    item.IsJob ? new Color(.83f,.31f,.31f) : new Color(.32f,.54f,.8f);
                 bool wide = size.x > size.y * 1.5f;
                 float iconSize = wide ? size.y - 8 : size.y - 18;
                 var icon = CreateImage(tile.transform, "Insignia", wide ? new Vector2((iconSize - size.x) * .5f + 12, 0) : new Vector2(0, 6), Vector2.one * iconSize);
@@ -179,6 +202,12 @@ namespace Mumei
                 label.resizeTextMaxSize = 14;
                 label.resizeTextMinSize = 8;
                 label.raycastTarget = false;
+                if (!battle)
+                {
+                    label.gameObject.SetActive(false);
+                    icon.rectTransform.anchoredPosition = Vector2.zero;
+                    icon.rectTransform.sizeDelta = size - Vector2.one * 4;
+                }
 
                 Bind(tile, EventTriggerType.PointerEnter, _ =>
                 {

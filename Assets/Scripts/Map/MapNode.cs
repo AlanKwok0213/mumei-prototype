@@ -25,6 +25,7 @@ namespace Mumei
         public int BossId;
         public bool Island;
         public bool PaintedIsland;
+        [System.NonSerialized] public MapNode DetailFocus;
         public int Day;
         public int Hero;
         public int Revive;
@@ -35,6 +36,7 @@ namespace Mumei
         {
             Island = true;
             PaintedIsland = true;
+            DetailFocus = null;
             var layout = UnityEngine.Resources.Load<UnityEngine.TextAsset>("island");
             Nodes = UnityEngine.JsonUtility.FromJson<MapGenerator>(layout.text).Nodes;
             Day = 0;

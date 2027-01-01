@@ -71,7 +71,15 @@ namespace Mumei
             sheet.raycastTarget = false;
             var root = sheet.transform;
 
-            BuildAppearanceRows(root, BuildPrisonerPreview(root));
+            var rig = BuildPrisonerPreview(root);
+            var nameplate = StatusImage(root, "PrisonerNameplate", new Vector2(-318, 264), new Vector2(338, 54), "ui_row_teal", Color.white);
+            nameplate.type = Image.Type.Sliced;
+            nameplate.pixelsPerUnitMultiplier = 2.6f;
+            foreach (int side in new[] { -1, 1 })
+                StatusImage(nameplate.transform, "Finial", new Vector2(side * 140, 0), Vector2.one * 18, "ui_status_diamond", Color.white);
+            var name = StatusText(nameplate.transform, "Name", 24, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(254, 42), _progress.HeroNameZh, StatusCream);
+            name.supportRichText = false;
+            BuildAppearanceRows(root, rig, name);
         }
 
         HumanoidPaperDollRig BuildPrisonerPreview(Transform root)
@@ -118,8 +126,18 @@ namespace Mumei
             if (glint) Destroy(glint.gameObject);
         }
 
-        void BuildAppearanceRows(Transform root, HumanoidPaperDollRig rig)
+        void BuildAppearanceRows(Transform root, HumanoidPaperDollRig rig, Text name)
         {
+            Text detail = null;
+            Image active = null;
+            void FocusRow(Transform row, string message)
+            {
+                if (active) active.color = new Color(1f, 1f, 1f, .96f);
+                active = row.GetComponent<Image>();
+                active.color = new Color(.65f, 1f, .94f);
+                detail.text = message;
+            }
+
             void RefreshRow(Transform row, string value, string badge, float fraction)
             {
                 UpdateAppearance(rig);
@@ -151,6 +169,8 @@ namespace Mumei
             titleBanner.raycastTarget = false;
             StatusText(root, "Appearance", 26, TextAnchor.MiddleCenter, new Vector2(rowL + 130, 260), new Vector2(240, 44), "監犯外貌", Color.white);
             CreationIcons(root, 1, new Vector2(rowCx + 130, 260));
+            StatusImage(root, "HeaderRule", new Vector2(rowCx + 11, 208), new Vector2(528, 2), "ui_status_white", StatusGold);
+            StatusImage(root, "HeaderGem", new Vector2(rowCx + 11, 208), Vector2.one * 16, "ui_status_diamond", Color.white);
 
             float y0 = 160f;
 
@@ -199,11 +219,13 @@ namespace Mumei
 
             // Row 0: name
             {
-                var pr = Row(0, "name", "ui_pageico_quill", "囚犯名號", 1f, brass, "");
+                var pr = Row(0, "name", "ui_pageico_quill", "輸入名稱", 1f, brass, "");
                 var box = CreateImage(pr, "NameBox", new Vector2(-rowW * 0.5f + 372f, 4f), new Vector2(190f, 40f));
                 box.sprite = LoadUiSprite("ui_status_white");
-                box.color = new Color(1f, 1f, 1f, 0.001f);
+                box.color = new Color(.03f, .05f, .08f, .8f);
                 var field = box.gameObject.AddComponent<InputField>();
+                field.targetGraphic = box;
+                field.caretColor = GoldText;
                 var nameText = CreateText(box.transform, "Val", 24, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(186f, 36f), "");
                 nameText.color = StatusValue;
                 nameText.supportRichText = false;
@@ -212,7 +234,16 @@ namespace Mumei
                 field.textComponent = nameText;
                 field.text = _progress.HeroNameZh;
                 field.characterLimit = 8;
-                field.onEndEdit.AddListener(v => { if (!string.IsNullOrWhiteSpace(v)) _progress.HeroNameZh = v.Trim(); });
+                field.onValueChanged.AddListener(v =>
+                {
+                    name.text = string.IsNullOrWhiteSpace(v) ? PlayerProgress.DefaultName : v.Trim();
+                    FocusRow(pr, "名號　·　最多八個字，留空則沿用「無銘」。");
+                });
+                field.onEndEdit.AddListener(v =>
+                {
+                    _progress.HeroNameZh = string.IsNullOrWhiteSpace(v) ? PlayerProgress.DefaultName : v.Trim();
+                    field.SetTextWithoutNotify(_progress.HeroNameZh);
+                });
                 StatusText(pr, "EditHint", 13, TextAnchor.MiddleCenter, new Vector2(-rowW * 0.5f + 372f, -14f), new Vector2(190f, 18f), "", StatusGold);
             }
 
@@ -230,6 +261,7 @@ namespace Mumei
                 btn.onClick.AddListener(() =>
                 {
                     bool enabledMask = _progress.ShadowMask = !_progress.ShadowMask;
+                    FocusRow(pr, enabledMask ? "暗影白瞳　·　面具遮住面容，取下後會恢復原有外貌。" : "面容已顯露　·　可預覽髮型、鬍鬚及傷疤。");
                     RefreshRow(pr, enabledMask ? "開啟（黑面白瞳）" : "關閉（顯示面容）",
                         enabledMask ? "開" : "關", enabledMask ? 1f : 0f);
                 });
@@ -243,6 +275,9 @@ namespace Mumei
                 {
                     cur = (cur + direction + options.Length) % options.Length;
                     set(cur);
+                    FocusRow(pr, _progress.ShadowMask && key != "skin"
+                        ? $"{label}　·　{options[cur]}　｜　關閉暗影白瞳即可預覽。"
+                        : $"{label}　·　{options[cur]}　｜　{cur + 1} / {options.Length}");
                     RefreshRow(pr, options[cur], (cur + 1).ToString(), (cur + 1f) / options.Length);
                 }
                 StatusChevron(pr, "Prev_" + key, new Vector2(-rowW * 0.5f + 292f, 4f), true, () => Change(-1));
@@ -256,8 +291,11 @@ namespace Mumei
             CycleRow(5, "scar", "ui_pageico_bandage", "面部傷疤", ScarNames, _progress.Scar, v => { _progress.Scar = v; }, oxblood);
 
             float noteY = y0 - 6 * pitch + 4f;
-            StatusText(root, "StatusNote", 14, TextAnchor.MiddleCenter, new Vector2(rowCx + 10f, noteY), new Vector2(560f, 40f),
-                "提示：預設顯示面容；「暗影白瞳」可選開啟。髮型／鬍鬚／傷疤疊喺可見面容之上。", new Color(0.84f, 0.77f, 0.62f, 1f));
+            var strip = StatusImage(root, "Details", new Vector2(rowCx + 10, noteY), new Vector2(542, 52), "ui_card_panel", Color.white);
+            strip.type = Image.Type.Sliced;
+            StatusImage(strip.transform, "DetailGem", new Vector2(-246, 0), Vector2.one * 16, "ui_status_diamond", Color.white);
+            detail = StatusText(strip.transform, "StatusNote", 17, TextAnchor.MiddleLeft, new Vector2(12, 0), new Vector2(480, 44),
+                "點選名號輸入名字，或用左右箭嘴調整外貌。", StatusCream);
         }
 
         // Runs after the shared enrichment so this page keeps the reference look.

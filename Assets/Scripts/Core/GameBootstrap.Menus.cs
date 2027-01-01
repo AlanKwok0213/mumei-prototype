@@ -147,12 +147,12 @@ namespace Mumei
             }
         }
 
-        void PaintedBackdrop(string name, bool town = false, float veilOpacity = .58f)
+        void PaintedBackdrop(string name, bool town = false, float veilOpacity = .58f, string artwork = null)
         {
             var art = new GameObject(name, typeof(RawImage)).GetComponent<RawImage>();
             art.transform.SetParent(_mapRoot, false);
             art.rectTransform.sizeDelta = new Vector2(1280, 720);
-            art.texture = Resources.Load<Texture2D>(town ? "MarketSquare" : "DawnValley");
+            art.texture = Resources.Load<Texture2D>(artwork ?? (town ? "MarketSquare" : "DawnValley"));
             art.raycastTarget = false;
             var veil = CreateImage(_mapRoot, name + "Veil", Vector2.zero, art.rectTransform.sizeDelta);
             veil.color = new Color(.08f, .10f, .15f, veilOpacity);
@@ -393,7 +393,7 @@ namespace Mumei
             SetDefaultHudVisible(false);
             ClearTemp(_mapRoot);
 
-            PaintedBackdrop("CreateBg", true, veilOpacity: .32f);
+            PaintedBackdrop("CreateBg", veilOpacity: .32f, artwork: "PrisonDawn");
 
             var header = CreateImage(_mapRoot, "CreateHeader", new Vector2(0, 296), new Vector2(1210, 96));
             OrnatePanel(header, "parchment");
@@ -425,12 +425,12 @@ namespace Mumei
             _progress.Underclothes = null;
             _progress.Shield = null;
             _progress.Boots = null;
-            if (string.IsNullOrEmpty(_progress.HeroNameZh) || _progress.HeroNameZh == "無銘武士")
-                _progress.HeroNameZh = "無銘之徒";
+            if (string.IsNullOrWhiteSpace(_progress.HeroNameZh))
+                _progress.HeroNameZh = PlayerProgress.DefaultName;
 
             CreationFrame(1, "無銘之徒 · 頭部外貌",
                 "赤身無裝、斷鐐逃亡。頭部外貌獨立換件，共用同一副人形 2D 骨骼。",
-                () => Slots(true), "下一步：入獄身世 →", BackstoryStep);
+                ShowTitle, "下一步：入獄身世 →", BackstoryStep);
 
             BuildIdentityStatusSheet();
 

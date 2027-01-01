@@ -15,7 +15,8 @@ namespace Mumei
         public string TraitZh = "無銘逃犯";
         public int FlagShape, FlagColor, Emblem, EmblemColor = 1;
         public string Banner = "斷鐐";
-        public string HeroNameZh = "無銘之徒";
+        public const string DefaultName = "無銘";
+        public string HeroNameZh = DefaultName;
         public int MaxHp = 30;
         public int Hp = 30;
         public int Gold = 0;

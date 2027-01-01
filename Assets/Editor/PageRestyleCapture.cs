@@ -83,6 +83,9 @@ namespace Mumei.EditorTools
 
                 static void Shot(string name)
         {
+                    if (GameObject.Find("CreateBg") is GameObject backdrop &&
+                        backdrop.GetComponent<RawImage>().texture?.name != "PrisonDawn")
+                        throw new System.Exception("Unexpected creation background: " + name);
             var path = Path.Combine(OutDir, name + ".png");
             var camera = Camera.main;
             if (camera == null) throw new System.Exception("No Camera.main");
@@ -138,9 +141,15 @@ namespace Mumei.EditorTools
             if (PlayerPrefs.GetInt("mumei.motion", 1) != 0 && !GameObject.Find("PageCurtain"))
                 throw new System.Exception("Missing title transition");
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
-            if (GameObject.Find("PageCurtain") || !GameObject.Find("V16_2"))
-                throw new System.Exception("Title transition did not reach slots");
-            Shot("02_slots_new");
+            if (GameObject.Find("PageCurtain") || !GameObject.Find("IdentityStatusSheet"))
+                throw new System.Exception("New game should open appearance directly");
+            var nameField = GameObject.Find("NameBox").GetComponent<InputField>();
+            if (nameField.text != "無銘") throw new System.Exception("Wrong default character name");
+            Shot("02_name");
+            nameField.onEndEdit.Invoke("  暮鴉 ");
+            if (((PlayerProgress)Get(g, "_progress")).HeroNameZh != "暮鴉") throw new System.Exception("Name edit failed");
+            nameField.onEndEdit.Invoke("  ");
+            if (nameField.text != "無銘") throw new System.Exception("Blank name did not reset");
 
             Call(g, "Slots", false);
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
