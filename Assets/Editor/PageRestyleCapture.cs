@@ -161,7 +161,18 @@ namespace Mumei.EditorTools
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
             Shot("07_creation_backstory");
 
-            g.TestOpenCreation(3);
+            foreach (var heading in new[] { "入獄前身份", "入罪緣由", "越獄之夜" })
+            {
+                var column = GameObject.Find("QCol_" + heading);
+                if (!column || !GameObject.Find("PrisonerPreviewRig"))
+                    throw new System.Exception("Missing backstory question or preview: " + heading);
+                column.GetComponentsInChildren<Button>()[1].onClick.Invoke();
+                yield return new WaitForSecondsRealtime(.7f);
+                if (heading == "入獄前身份") Shot("07b_reason");
+                if (heading == "入罪緣由") Shot("07c_escape");
+            }
+            if (!GameObject.Find("BannerControls"))
+                throw new System.Exception("Final choice did not open banner selection.");
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
             Shot("08_creation_banner");
 

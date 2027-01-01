@@ -301,12 +301,11 @@ namespace Mumei
                     var t = l != null ? l.GetComponent<Text>() : null;
                     if (t == null) continue;
                     var rt = (RectTransform)b.transform;
-                    rt.sizeDelta = new Vector2(348f, rt.sizeDelta.y);
                     if (b.transform.Find("ChoiceIcon") != null) continue;
                     int split = t.text.IndexOf('（');
                     if (split < 0) continue;
                     bool selected = SpriteIs(b.image, "ui_btn_ruby");
-                    PutPageIcon(b.transform, "ChoiceIcon", BackstoryIcon(t.text), new Vector2(-135, 0), 56, !selected);
+                    PutPageIcon(b.transform, "ChoiceIcon", BackstoryIcon(t.text), new Vector2(rt.rect.xMin + 39, 0), 56, !selected);
                     string detail = t.text.Substring(split + 1).TrimEnd('）');
                     t.text = t.text.Substring(0, split);
                     t.alignment = TextAnchor.MiddleLeft;

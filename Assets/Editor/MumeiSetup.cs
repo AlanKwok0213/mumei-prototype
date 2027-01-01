@@ -112,6 +112,8 @@ namespace Mumei.EditorTools
                     yield return null;
                     var buttons = Object.FindObjectsOfType<Button>().Where(b => b.IsInteractable()).ToArray();
                     Button Find(string prefix) => buttons.FirstOrDefault(b => b.name.StartsWith("Btn_" + prefix));
+                    var answer = buttons.FirstOrDefault(b => b.transform.parent.name.StartsWith("QCol_"));
+                    if (answer) { answer.onClick.Invoke(); continue; }
                     if (GameObject.FindObjectsOfType<Text>().Any(t => t.text == "銘兵歸還") && islands == 3 && jobVerified)
                     {
                         Debug.Log("Campaign passed: title, creation, job drag, reload, three islands, victory");

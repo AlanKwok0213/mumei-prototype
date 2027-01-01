@@ -71,7 +71,12 @@ namespace Mumei
             sheet.raycastTarget = false;
             var root = sheet.transform;
 
-            // --- Left: character standing on the stone floor ---
+            BuildPrisonerPreview(root);
+            BuildAppearanceRows(root);
+        }
+
+        void BuildPrisonerPreview(Transform root)
+        {
             var shadow = StatusImage(root, "FootShadow", new Vector2(-318f, -236f), new Vector2(250f, 46f), "ui_contact_shadow", new Color(0f, 0f, 0f, 0.75f));
             var rig = HumanoidPaperDollRig.Create(root, "PrisonerPreviewRig", new Vector2(-318f, -232f), 1.22f);
             rig.IsCombatStance = false;
@@ -93,7 +98,10 @@ namespace Mumei
             StatusText(root, "PreviewCap", 15, TextAnchor.MiddleCenter, new Vector2(-318f, -268f), new Vector2(430f, 26f),
                 "初始狀態：赤身粗布纏腰 · 斷裂鐵鐐 · 空手拳擊", new Color(0.90f, 0.82f, 0.64f, 1f));
 
-            // --- Right column geometry ---
+        }
+
+        void BuildAppearanceRows(Transform root)
+        {
             const float rowL = 70f;     // row plate left edge
             const float rowR = 556f;    // row plate right edge (badge overlaps)
             const float rowH = 54f;
@@ -128,8 +136,7 @@ namespace Mumei
                 var pr = plate.transform;
 
 
-                // icon overlapping the left end
-                var ic = StatusImage(pr, "Icon", new Vector2(-rowW * 0.5f + 6f, 3f), new Vector2(46f, 46f), icon, Color.white);
+                var ic = StatusImage(pr, "Icon", new Vector2(-rowW * 0.5f + 26f, 3f), new Vector2(34f, 34f), icon, Color.white);
                 ic.preserveAspect = true;
 
                 StatusText(pr, "Label", 21, TextAnchor.MiddleLeft, new Vector2(-rowW * 0.5f + 150f, 4f), new Vector2(200f, 32f), label, StatusGold);

@@ -366,6 +366,7 @@ namespace Mumei
             var backBtn = CreateButton(_mapRoot, "返回", new Vector2(-505, -312), new Vector2(178, 54), back);
             MakeBackIconButton(backBtn);
 
+            if (next == null) return;
             var nextBtn = CreateButton(_mapRoot, nextLabel, new Vector2(492, -312), new Vector2(228, 56), next);
             if (step == 3) StyleParchmentButton(nextBtn, "crimson");
             else MakeStepIcon(nextBtn, true);
@@ -393,31 +394,40 @@ namespace Mumei
             QueueRichPage();
         }
 
-        // STEP 2: Mount & Blade-Style Pre-Prison Backstory Q&A (Ornate Slate + Parchment/Crimson Cards)
-        void BackstoryStep()
+        void BackstoryStep() => ShowBackstoryQuestion(0);
+
+        void ShowBackstoryQuestion(int question)
         {
             CreationFrame(2, "入獄前身世問答",
-                "回答三道身世抉擇，決定逃犯初始數值、信用與特質（開局一律赤身無裝、空手起步）。",
-                Identity, "下一步：選擇戰旗 →", BannerStep);
+                $"身世抉擇  {question + 1} / 3　·　選擇答案後自動前進，可返回修改。",
+                () => { if (question == 0) Identity(); else ShowBackstoryQuestion(question - 1); }, null, null);
+            _mapRoot.Find("CreateBgVeil").gameObject.SetActive(false);
+            BuildPrisonerPreview(_mapRoot);
 
             var frame = LoadUiSprite("ui_banner_crimson");
 
-            void QuestionColumn(string header, float x, string[] options, int selected, System.Action<int> pick)
+            void QuestionColumn(string header, string intro, string[] options, int selected, System.Action<int> pick)
             {
-                var col = CreateImage(_mapRoot, "QCol_" + header, new Vector2(x, -14), new Vector2(388, 496));
+                const float bottomExtension = 40f;
+                var col = CreateImage(_mapRoot, "QCol_" + header, new Vector2(300, -14 - bottomExtension / 2), new Vector2(460, 496 + bottomExtension));
                 OrnatePanel(col, "parchment");
-                var plaque = CreateImage(col.transform, "QuestionBanner", new Vector2(0, 186), new Vector2(376, 76));
+                var plaque = CreateImage(col.transform, "QuestionBanner", new Vector2(0, 186 + bottomExtension / 2), new Vector2(376, 76));
                 plaque.sprite = frame;
                 plaque.raycastTarget = false;
-                var t = CreateText(col.transform, "H", 20, TextAnchor.MiddleCenter, new Vector2(0, 186), new Vector2(330, 36), header);
+                var t = CreateText(col.transform, "H", 20, TextAnchor.MiddleCenter, plaque.rectTransform.anchoredPosition, new Vector2(330, 36), header);
                 StyleParchmentLabel(t, true);
+                var story = CreateText(col.transform, "StoryIntro", 17, TextAnchor.MiddleCenter,
+                    new Vector2(0, 119 + bottomExtension / 2), new Vector2(430, 60), intro);
+                story.color = new Color(1f, .94f, .82f);
+                story.raycastTarget = false;
                 for (int i = 0; i < options.Length; i++)
                 {
                     int idx = i;
-                    var b = CreateButton(col.transform, options[i], new Vector2(0, 108 - i * 92), new Vector2(326, 76), () =>
+                    var b = CreateButton(col.transform, options[i], new Vector2(0, 46 + bottomExtension / 2 - i * 82), new Vector2(348, 72), () =>
                     {
                         pick(idx);
-                        BackstoryStep();
+                        if (question == 2) BannerStep();
+                        else ShowBackstoryQuestion(question + 1);
                     });
                     OrnateButton(b.image, selected == idx ? "crimson" : "parchment");
                     var txt = b.GetComponentInChildren<Text>();
@@ -427,9 +437,15 @@ namespace Mumei
                 }
             }
 
-            QuestionColumn("一 · 入獄前身份", -404, Q1Options, _progress.Birth, v => _progress.Birth = v);
-            QuestionColumn("二 · 入罪緣由", 0, Q2Options, _progress.Youth, v => _progress.Youth = v);
-            QuestionColumn("三 · 越獄之夜", 404, Q3Options, _progress.Motive, v => _progress.Motive = v);
+            if (question == 0)
+                QuestionColumn("入獄前身份", "獄卒只記得你的囚號。你低頭看著掌心的繭，\n還記得戴上鐵鐐以前，這雙手靠甚麼謀生？",
+                    Q1Options, _progress.Birth, v => _progress.Birth = v);
+            else if (question == 1)
+                QuestionColumn("入罪緣由", "那天，書記官讀完判詞，便合上了卷宗。\n沒人問過你，那紙罪狀背後究竟發生了甚麼？",
+                    Q2Options, _progress.Youth, v => _progress.Youth = v);
+            else
+                QuestionColumn("越獄之夜", "濃煙鑽進牢房，獄卒腰間的鑰匙叮噹作響。\n火光中，他背向你轉過身去。你如何脫身？",
+                    Q3Options, _progress.Motive, v => _progress.Motive = v);
             QueueRichPage();
         }
 
@@ -438,7 +454,7 @@ namespace Mumei
         {
             CreationFrame(3, "戰旗顏色與徽章",
                 "為這名無銘逃犯選定反旗色調與紋章，將顯示於地圖行軍與戰鬥介面。",
-                BackstoryStep, "赤身越獄 · 出發！", ConfirmPrisonerDeparture);
+                () => ShowBackstoryQuestion(2), "赤身越獄 · 出發！", ConfirmPrisonerDeparture);
 
             var preview = CreateImage(_mapRoot, "BannerCard", new Vector2(-325, -14), new Vector2(430, 496));
             OrnatePanel(preview, "parchment");
