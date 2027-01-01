@@ -83,6 +83,7 @@ namespace Mumei
         SpriteResolver _resTorsoArmor, _resHelmet, _resWeaponR, _resOffhandL;
 
         public bool IsCombatStance;
+        public bool StaticPreview;
         PaperDollLoadout _loadout;
         RigAnimState _animState = RigAnimState.Idle;
         float _animTime;
@@ -597,7 +598,7 @@ namespace Mumei
             }
             if (_painted == null || !_painted.enabled || Root == null) return;
             HidePaperDollLayers();
-            float breath = Mathf.Sin(Time.time * 2.4f) * 2.6f;
+            float breath = StaticPreview ? 0f : Mathf.Sin(Time.time * 2.4f) * 2.6f;
             _painted.rectTransform.anchoredPosition = new Vector2(0f, breath);
             float counter = Root.localScale.x < 0f ? -1f : 1f;
             _painted.rectTransform.localScale = new Vector3(counter, 1f, 1f);

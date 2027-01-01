@@ -12,7 +12,8 @@ namespace Mumei
         static readonly Color CreamText = new Color(.93f, .89f, .82f);
         static readonly Dictionary<string, Sprite> _uiSpriteCache = new Dictionary<string, Sprite>();
 
-        static readonly string[] Crests = { "黑面白瞳", "斷鐐之印", "殘月", "灰燼之翼", "孤星", "稜石", "金花" };
+        static readonly string[] Crests = { "黑面白瞳", "斷鐐之印", "殘月", "灰燼之翼", "孤星", "稜石", "金花", "殘冠", "誓劍", "空心盾", "雙環", "餘火" };
+        static readonly string[] FlagShapes = { "燕尾旗", "方戰旗", "短尖旗", "階尾旗", "三叉旗", "長尖旗" };
         static readonly string[] HairNames = { "剃光", "亂髮", "粗髻", "長鬃" };
         static readonly string[] BeardNames = { "無鬚", "胡碴", "絡腮", "編鬚" };
         static readonly string[] SkinNames = { "蒼白", "常色", "古銅", "深褐" };
@@ -42,8 +43,10 @@ namespace Mumei
         int crest;
         AudioSource music, effects;
         AudioClip clickSound, impactSound;
-        static readonly Color[] Dyes = { new Color(.58f, .11f, .14f), new Color(.12f, .30f, .52f), new Color(.16f, .40f, .28f), new Color(.32f, .20f, .44f) };
-        static readonly Color[] Metals = { new Color(.10f, .11f, .16f), new Color(.96f, .78f, .38f), new Color(.94f, .94f, .96f) };
+        static readonly Color[] Dyes = { new Color(.58f, .11f, .14f), new Color(.12f, .30f, .52f), new Color(.16f, .40f, .28f), new Color(.32f, .20f, .44f),
+            new Color(.89f,.48f,.12f), new Color(.08f,.57f,.58f), new Color(.91f,.86f,.72f), new Color(.13f,.14f,.18f) };
+        static readonly Color[] Metals = { new Color(.10f, .11f, .16f), new Color(.96f, .78f, .38f), new Color(.94f, .94f, .96f),
+            new Color(.86f,.43f,.23f), new Color(.52f,.72f,.88f), new Color(.98f,.68f,.63f) };
 
         public static Sprite LoadUiSprite(string key)
         {
@@ -266,16 +269,17 @@ namespace Mumei
             rig.ApplyPlayer(player);
         }
 
-        void DrawStandard(Transform parent, Vector2 pos, float width)
+        Image DrawStandard(Transform parent, Vector2 pos, float width)
         {
             var cloth = CreateImage(parent, "Standard", pos, new Vector2(width, width * 1.5625f));
-            cloth.sprite = LoadSprite("standard_" + Mathf.Clamp(_progress.FlagShape, 0, 2));
+            cloth.sprite = LoadSprite("standard_" + Mathf.Clamp(_progress.FlagShape, 0, FlagShapes.Length - 1));
             cloth.color = Dyes[Mathf.Clamp(_progress.FlagColor, 0, Dyes.Length - 1)];
             cloth.raycastTarget = false;
             var mark = CreateImage(cloth.transform, "Crest", new Vector2(0, width * .12f), Vector2.one * width * .52f);
             mark.sprite = LoadSprite("crest_" + Mathf.Clamp(_progress.Emblem, 0, Crests.Length - 1));
             mark.color = Metals[Mathf.Clamp(_progress.EmblemColor, 0, Metals.Length - 1)];
             mark.raycastTarget = false;
+            return cloth;
         }
 
         void Dress(Image image, PlayerProgress player) { }
@@ -397,7 +401,7 @@ namespace Mumei
 
             var header = CreateImage(_mapRoot, "CreateHeader", new Vector2(0, 296), new Vector2(1210, 96));
             OrnatePanel(header, "parchment");
-            if (step == 2) header.sprite = LoadUiSprite("ui_banner_crimson");
+            if (step >= 2) header.sprite = LoadUiSprite("ui_banner_crimson");
             var hTitle = CreateText(header.transform, "Title", 25, TextAnchor.MiddleLeft, new Vector2(-235, 16), new Vector2(610, 36),
                 title);
             StyleParchmentLabel(hTitle, true);
@@ -411,7 +415,14 @@ namespace Mumei
 
             if (next == null) return null;
             var nextBtn = CreateButton(_mapRoot, nextLabel, new Vector2(492, -312), new Vector2(228, 56), Navigate(next));
-            if (step == 3) StyleParchmentButton(nextBtn, "crimson");
+            if (step == 3)
+            {
+                nextBtn.name = "PrisonUnlock";
+                nextBtn.image.sprite = LoadSprite("prison_unlock");
+                nextBtn.image.preserveAspect = true;
+                nextBtn.image.rectTransform.sizeDelta = new Vector2(124,88);
+                nextBtn.image.rectTransform.anchoredPosition = new Vector2(541,-306);
+            }
             else MakeStepIcon(nextBtn, true);
             return nextBtn;
         }
@@ -457,7 +468,7 @@ namespace Mumei
             if (!arrow) arrow = next.gameObject.AddComponent<CanvasGroup>();
             arrow.alpha = next.interactable ? 1f : .32f;
             _mapRoot.Find("CreateBgVeil").gameObject.SetActive(false);
-            BuildPrisonerPreview(_mapRoot);
+            BuildPrisonerPreview(_mapRoot, out _);
 
             var frame = LoadUiSprite("ui_banner_crimson");
 
@@ -518,120 +529,104 @@ namespace Mumei
             QueueRichPage();
         }
 
-        // STEP 3: War Banner Color & Emblem Selection (Ornate Gothic Arch + Slate Controls)
         void BannerStep()
         {
-            CreationFrame(3, "戰旗顏色與徽章",
-                "為這名無銘逃犯選定反旗色調與紋章，將顯示於地圖行軍與戰鬥介面。",
-                () => ShowBackstoryQuestion(2), "赤身越獄 · 出發！", ConfirmPrisonerDeparture);
+            CreationFrame(3, "戰旗顏色與徽章", "選定旗形、底色與紋章，讓這面戰旗代表你踏上旅途。",
+                () => ShowBackstoryQuestion(2), "", ConfirmPrisonerDeparture);
+            _mapRoot.Find("CreateBgVeil").gameObject.SetActive(false);
+            BuildPrisonerPreview(_mapRoot, out _);
+            _progress.Emblem = crest;
+            var cloth = DrawStandard(_mapRoot, new Vector2(-100, 61), 138);
+            var mark = cloth.transform.Find("Crest").GetComponent<Image>();
+            var caption = CreateText(_mapRoot, "FlagName", 19, TextAnchor.MiddleCenter,
+                new Vector2(-100,-83), new Vector2(220,60), "");
+            caption.color = GoldText;
 
-            var preview = CreateImage(_mapRoot, "BannerCard", new Vector2(-325, -14), new Vector2(430, 496));
-            OrnatePanel(preview, "parchment");
-            var halo = CreateImage(preview.transform, "CrestLight", new Vector2(0, 44), new Vector2(375, 375));
-            halo.sprite = LoadSprite("title_sun_glow");
-            halo.color = new Color(1f, .75f, .38f, .46f);
-            halo.raycastTarget = false;
-            var cloth = CreateImage(preview.transform, "Cloth", new Vector2(0, 44), new Vector2(204, 282));
-            cloth.sprite = LoadSprite("standard_" + Mathf.Clamp(_progress.FlagShape, 0, 2));
-            cloth.color = Dyes[Mathf.Clamp(_progress.FlagColor, 0, Dyes.Length - 1)];
-            cloth.preserveAspect = true;
-            var sigil = CreateImage(preview.transform, "Sigil", new Vector2(0, 58), new Vector2(114, 114));
-            sigil.sprite = LoadSprite("crest_" + Mathf.Clamp(crest, 0, Crests.Length - 1));
-            sigil.color = Metals[Mathf.Clamp(_progress.EmblemColor, 0, Metals.Length - 1)];
-            sigil.preserveAspect = true;
-
-            var bName = CreateText(preview.transform, "BName", 22, TextAnchor.MiddleCenter, new Vector2(0, -142), new Vector2(360, 36),
-                $"「{Crests[Mathf.Clamp(crest, 0, Crests.Length - 1)]}」戰旗");
-            StyleParchmentLabel(bName, true);
-            var bSum = CreateText(preview.transform, "BSum", 15, TextAnchor.MiddleCenter, new Vector2(0, -184), new Vector2(370, 36),
-                $"{_progress.HeroNameZh} · 開局赤身無裝（空手拳擊）");
-            StyleParchmentLabel(bSum);
-
-            var panel = CreateImage(_mapRoot, "BannerControls", new Vector2(215, -14), new Vector2(610, 496));
+            var panel = CreateImage(_mapRoot, "BannerControls", new Vector2(300,-7), new Vector2(590,490));
             OrnatePanel(panel, "parchment");
-
-            StyleParchmentLabel(CreateText(panel.transform, "LShape", 18, TextAnchor.MiddleLeft, new Vector2(-190, 178), new Vector2(140, 32), "旗幟形制"), true);
-            string[] shapes = { "燕尾旗", "方戰旗", "三角旗" };
-            for (int i = 0; i < 3; i++)
+            var root = panel.transform;
+            var trim = new Color(.87f,.71f,.43f,.65f);
+            foreach (int side in new[] {-1,1})
             {
-                int idx = i;
-                var b = CreateButton(panel.transform, shapes[i], new Vector2(-50 + i * 132, 178), new Vector2(122, 46), () =>
+                StatusImage(root,"Rail",new Vector2(side*278,0),new Vector2(1,428),"ui_status_white",trim);
+                foreach (int end in new[] {-1,1})
                 {
-                    _progress.FlagShape = idx;
-                    BannerStep();
-                });
-                OrnateButton(b.image, _progress.FlagShape == idx ? "crimson" : "parchment");
-                StyleParchmentLabel(b.GetComponentInChildren<Text>(), _progress.FlagShape == idx);
+                    var corner = StatusImage(root,"Corner",new Vector2(side*270,end*222),new Vector2(24,1),"ui_status_white",trim);
+                    corner.rectTransform.localRotation = Quaternion.Euler(0,0,-45*side*end);
+                    StatusImage(root,"Stud",new Vector2(side*270,end*222),Vector2.one*11,"ui_status_diamond",trim);
+                }
+            }
+            foreach (int y in new[] {137,63,-67,-148})
+            {
+                StatusImage(root,"Rule",new Vector2(0,y),new Vector2(520,1),"ui_status_white",trim);
+                foreach (int side in new[] {-1,1})
+                    StatusImage(root,"Finial",new Vector2(side*260,y),Vector2.one*9,"ui_status_diamond",trim);
             }
 
-            StyleParchmentLabel(CreateText(panel.transform, "LDye", 18, TextAnchor.MiddleLeft, new Vector2(-190, 108), new Vector2(140, 32), "戰旗底色"), true);
-            for (int i = 0; i < Dyes.Length; i++)
+            var updates = new List<System.Action>();
+            void Refresh()
             {
-                int idx = i;
-                var swFrame = CreateImage(panel.transform, "DyeF_" + i, new Vector2(-88 + i * 90, 108), new Vector2(74, 48));
-                OrnateButton(swFrame, _progress.FlagColor == idx ? "crimson" : "parchment");
-                var sw = CreateButton(swFrame.transform, _progress.FlagColor == idx ? "✓" : "", Vector2.zero, new Vector2(56, 32), () =>
-                {
-                    _progress.FlagColor = idx;
-                    BannerStep();
-                });
-                sw.image.sprite = null;
-                sw.image.color = Dyes[idx];
-            }
-
-            StyleParchmentLabel(CreateText(panel.transform, "LCrest", 18, TextAnchor.MiddleLeft, new Vector2(-190, 26), new Vector2(140, 32), "戰旗紋章"), true);
-            for (int i = 0; i < Crests.Length; i++)
-            {
-                int idx = i;
-                int row = i / 4, col = i % 4;
-                var b = CreateButton(panel.transform, Crests[i], new Vector2(-100 + col * 116, 26 - row * 54), new Vector2(110, 44), () =>
-                {
-                    crest = idx;
-                    _progress.Emblem = idx;
-                    BannerStep();
-                });
-                OrnateButton(b.image, crest == idx ? "crimson" : "parchment");
-                var mark = CreateImage(b.transform, "Crest", new Vector2(-36, 0), new Vector2(30, 30));
-                mark.sprite = LoadSprite("crest_" + idx);
-                mark.preserveAspect = true;
-                mark.color = crest == idx ? GoldText : Ink;
-                mark.raycastTarget = false;
-                var bt = b.GetComponentInChildren<Text>();
-                bt.rectTransform.anchoredPosition = new Vector2(16, 0);
-                bt.rectTransform.sizeDelta = new Vector2(74, 40);
-                bt.fontSize = 14;
-                StyleParchmentLabel(bt, crest == idx);
-            }
-
-            StyleParchmentLabel(CreateText(panel.transform, "LMetal", 18, TextAnchor.MiddleLeft, new Vector2(-190, -104), new Vector2(140, 32), "紋章金屬"), true);
-            string[] metalNames = { "黑鐵", "古金", "銀白" };
-            for (int i = 0; i < Metals.Length; i++)
-            {
-                int idx = i;
-                var b = CreateButton(panel.transform, metalNames[i], new Vector2(-50 + i * 132, -104), new Vector2(122, 46), () =>
-                {
-                    _progress.EmblemColor = idx;
-                    BannerStep();
-                });
-                OrnateButton(b.image, _progress.EmblemColor == idx ? "crimson" : "parchment");
-                StyleParchmentLabel(b.GetComponentInChildren<Text>(), _progress.EmblemColor == idx);
-            }
-
-            var rndBtn = CreateButton(panel.transform, "隨機戰旗", new Vector2(0, -182), new Vector2(188, 48), () =>
-            {
-                crest = Random.Range(0, Crests.Length);
                 _progress.Emblem = crest;
-                _progress.FlagShape = Random.Range(0, 3);
-                _progress.FlagColor = Random.Range(0, Dyes.Length);
-                _progress.EmblemColor = Random.Range(0, Metals.Length);
-                BannerStep();
+                cloth.sprite = LoadSprite("standard_" + _progress.FlagShape);
+                cloth.color = Dyes[_progress.FlagColor];
+                mark.sprite = LoadSprite("crest_" + crest);
+                mark.color = Metals[_progress.EmblemColor];
+                caption.text = FlagShapes[_progress.FlagShape] + "\n「" + Crests[crest] + "」";
+                foreach (var update in updates) update();
+            }
+
+            void Row(string key, string title, int y, int count, int columns, System.Func<int> current,
+                System.Action<int> select, string spritePrefix, Color[] palette)
+            {
+                CreateText(root,"L"+key,18,TextAnchor.MiddleLeft,new Vector2(-182,y),new Vector2(110,34),title).color = GoldText;
+                float pitch = 390f / columns;
+                for (int i=0; i<count; i++)
+                {
+                    int index = i;
+                    var pos = new Vector2(-131 + (i%columns+.5f)*pitch, y + (count>columns ? 28-56*(i/columns) : 0));
+                    var button = CreateButton(root,"",pos,new Vector2(pitch-6,50),() =>
+                    {
+                        select(index);
+                        Refresh();
+                    });
+                    button.name = key+"_"+index;
+                    button.image.sprite = LoadUiSprite("ui_card_panel");
+                    button.image.type = Image.Type.Sliced;
+                    var chip = StatusImage(button.transform,"Sample",Vector2.zero,
+                        palette == null ? Vector2.one*37 : new Vector2(pitch-20,30), "ui_status_white",
+                        palette == null ? CreamText : palette[index]);
+                    if (palette == null)
+                    {
+                        chip.sprite = LoadSprite(spritePrefix+index);
+                        chip.preserveAspect = true;
+                    }
+                    var pin = StatusImage(button.transform,"Selected",new Vector2(0,-21),Vector2.one*12,"ui_status_diamond",Color.white);
+                    updates.Add(() =>
+                    {
+                        bool active = current() == index;
+                        pin.enabled = active;
+                        button.image.color = active ? Color.white : new Color(.65f,.65f,.65f,.78f);
+                        if (palette == null) chip.color = active ? GoldText : CreamText;
+                    });
+                }
+            }
+            Row("Shape","旗幟形制",180,FlagShapes.Length,6,()=>_progress.FlagShape,i=>_progress.FlagShape=i,"standard_",null);
+            Row("Dye","戰旗底色",100,Dyes.Length,8,()=>_progress.FlagColor,i=>_progress.FlagColor=i,null,Dyes);
+            Row("Crest","戰旗紋章",-2,Crests.Length,6,()=>crest,i=>crest=i,"crest_",null);
+            Row("Metal","紋章金屬",-108,Metals.Length,6,()=>_progress.EmblemColor,i=>_progress.EmblemColor=i,null,Metals);
+            var random = CreateButton(root,"隨機戰旗",new Vector2(0,-193),new Vector2(188,48),() =>
+            {
+                _progress.FlagShape = Random.Range(0,FlagShapes.Length);
+                _progress.FlagColor = Random.Range(0,Dyes.Length);
+                crest = Random.Range(0,Crests.Length);
+                _progress.EmblemColor = Random.Range(0,Metals.Length);
+                Refresh();
             });
+            OrnateButton(random.image,"parchment");
+            Refresh();
             QueueRichPage();
-            if (!_changingPage && PlayerPrefs.GetInt("mumei.motion", 1) != 0)
-                StartCoroutine(GoldSweep(preview.rectTransform));
-            OrnateButton(rndBtn.image, "parchment");
-            StyleParchmentLabel(rndBtn.GetComponentInChildren<Text>());
         }
+
 
         void ConfirmPrisonerDeparture()
         {

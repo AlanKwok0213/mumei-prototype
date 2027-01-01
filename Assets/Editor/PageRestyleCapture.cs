@@ -184,13 +184,28 @@ namespace Mumei.EditorTools
             yield return new WaitForSecondsRealtime(.4f);
             if (GameObject.Find("GoldSweep")) throw new System.Exception("Selection effect did not finish.");
 
-            g.TestOpenCreation(2);
+            var painted = previewRig.transform.Find("PaintedCombat") as RectTransform;
+            for (int frame = 0; frame < 10; frame++)
+            {
+                yield return null;
+                if (painted.anchoredPosition != Vector2.zero) throw new System.Exception("Creation preview moved.");
+            }
+            var customName = GameObject.Find("NameBox").GetComponent<InputField>();
+            customName.text = "暮鴉";
+            customName.onEndEdit.Invoke(customName.text);
+            Call(g, "BackstoryStep");
+            void CheckNameplate()
+            {
+                if (GameObject.Find("PrisonerNameplate").transform.Find("Name").GetComponent<Text>().text != "暮鴉")
+                    throw new System.Exception("Player name missing from creation preview.");
+            }
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
             Shot("07_creation_backstory");
 
             foreach (var heading in new[] { "入獄前身份", "入罪緣由", "越獄之夜" })
             {
                 var column = GameObject.Find("QCol_" + heading);
+                CheckNameplate();
                 if (!column || !GameObject.Find("PrisonerPreviewRig"))
                     throw new System.Exception("Missing backstory question or preview: " + heading);
                 var advance = GameObject.Find("BackstoryNext").GetComponent<Button>();
@@ -211,7 +226,30 @@ namespace Mumei.EditorTools
             if (!GameObject.Find("BannerControls"))
                 throw new System.Exception("Final choice did not open banner selection.");
             yield return null; yield return new WaitForSecondsRealtime(0.7f);
+            var bannerPanel = GameObject.Find("BannerControls");
+            CheckNameplate();
+            var prisoner = GameObject.Find("PrisonerPreviewRig");
+            foreach (var id in new[] {"Btn_隨機戰旗","Shape_5","Dye_5","Crest_11","Metal_5"})
+            {
+                GameObject.Find(id).GetComponent<Button>().onClick.Invoke();
+                yield return null;
+                if (!prisoner || !bannerPanel || GameObject.Find("PageCurtain") || mapGroup.alpha < .999f)
+                    throw new System.Exception("Banner selection rebuilt the page: " + id);
+            }
+            var preview = bannerPanel.transform.parent.Find("Standard").GetComponent<Image>();
+            var symbol = preview.transform.Find("Crest").GetComponent<Image>();
+            if (!preview.sprite || !symbol.sprite) throw new System.Exception("Missing banner artwork.");
             Shot("08_creation_banner");
+            var unlock = GameObject.Find("PrisonUnlock").GetComponent<Button>();
+            if (!unlock.image.sprite || unlock.GetComponentInChildren<Text>().text.Length != 0)
+                throw new System.Exception("Departure must use only the prison unlock icon.");
+            var clothSprite = preview.sprite;
+            var crestSprite = symbol.sprite;
+            unlock.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.9f);
+            var standard = ((Transform)Get(g,"pennant")).Find("Standard");
+            if (standard.GetComponent<Image>().sprite != clothSprite || standard.Find("Crest").GetComponent<Image>().sprite != crestSprite)
+                throw new System.Exception("Map standard differs from the banner preview.");
 
             // Map + bag: seed a fresh run
             var prog = new PlayerProgress();

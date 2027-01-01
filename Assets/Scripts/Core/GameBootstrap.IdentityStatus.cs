@@ -71,22 +71,23 @@ namespace Mumei
             sheet.raycastTarget = false;
             var root = sheet.transform;
 
-            var rig = BuildPrisonerPreview(root);
-            var nameplate = StatusImage(root, "PrisonerNameplate", new Vector2(-318, 264), new Vector2(338, 54), "ui_row_teal", Color.white);
+            var rig = BuildPrisonerPreview(root, out var name, 264);
+            BuildAppearanceRows(root, rig, name);
+        }
+
+        HumanoidPaperDollRig BuildPrisonerPreview(Transform root, out Text name, float nameY = 205)
+        {
+            var nameplate = StatusImage(root, "PrisonerNameplate", new Vector2(-318, nameY), new Vector2(338, 54), "ui_row_teal", Color.white);
             nameplate.type = Image.Type.Sliced;
             nameplate.pixelsPerUnitMultiplier = 2.6f;
             foreach (int side in new[] { -1, 1 })
                 StatusImage(nameplate.transform, "Finial", new Vector2(side * 140, 0), Vector2.one * 18, "ui_status_diamond", Color.white);
-            var name = StatusText(nameplate.transform, "Name", 24, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(254, 42), _progress.HeroNameZh, StatusCream);
+            name = StatusText(nameplate.transform, "Name", 24, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(254, 42), _progress.HeroNameZh, StatusCream);
             name.supportRichText = false;
-            BuildAppearanceRows(root, rig, name);
-        }
-
-        HumanoidPaperDollRig BuildPrisonerPreview(Transform root)
-        {
             var shadow = StatusImage(root, "FootShadow", new Vector2(-318f, -236f), new Vector2(250f, 46f), "ui_contact_shadow", new Color(0f, 0f, 0f, 0.75f));
             var rig = HumanoidPaperDollRig.Create(root, "PrisonerPreviewRig", new Vector2(-318f, -232f), 1.22f);
             rig.IsCombatStance = false;
+            rig.StaticPreview = true;
             rig.ApplyPlayer(_progress);
             rig.PlayAnim(RigAnimState.Idle);
             UpdateAppearance(rig);
