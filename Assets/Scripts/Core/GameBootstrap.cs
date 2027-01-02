@@ -1834,11 +1834,16 @@ namespace Mumei
             int playerHp = _combat.Player.Hp, enemyHp = _combat.Enemy.Hp;
             _combat.ResolvePlayerActionsInOrder(target);
             DrawBattleDockInventory();
-            foreach (var action in _combat.Exchanges)
+            var exchanges = _combat.Exchanges;
+            for (int index = 0; index < exchanges.Count; index++)
             {
+                var action = exchanges[index];
                 bool brace = action.label == "舉盾";
+                bool SameGuard(int i) => brace && i >= 0 && i < exchanges.Count &&
+                    exchanges[i].player == action.player && exchanges[i].label == action.label;
+                bool stacking = SameGuard(index - 1);
                 bool dodge = action.label == "側步";
-                _tripoPreview.Exchange(action.player, action.label);
+                if (!stacking) _tripoPreview.Exchange(action.player, action.label);
                 bool onEnemy = action.player != brace;
                 var at = onEnemy ? b : a;
                 var caption = CreateText(_combatRoot,"Damage",30,TextAnchor.MiddleCenter,at+Vector2.up*210,
@@ -1848,12 +1853,13 @@ namespace Mumei
                 CombatFlare flare = null;
                 bool heavy = action.label == "重擊" || action.label == "居合斬" || action.label == "盾反";
                 float hold = action.damage > 0 ? (heavy ? .065f : .035f) : 0;
-                for (float elapsed=0;elapsed<.5f;elapsed+=Mathf.Min(Time.unscaledDeltaTime,.08f))
+                float duration = stacking ? .26f : .5f;
+                for (float elapsed=0;elapsed<duration;elapsed+=Mathf.Min(Time.unscaledDeltaTime,.08f))
                 {
                     // Hold contact locally, then recover within the same half-second exchange.
-                    float contactTime = .2f;
-                    float recovery = Mathf.InverseLerp(contactTime + hold, .5f, elapsed);
-                    float t = elapsed < contactTime ? elapsed * 2 : .4f + .6f * recovery;
+                    float contactTime = duration * .4f;
+                    float recovery = Mathf.InverseLerp(contactTime + hold, duration, elapsed);
+                    float t = elapsed < contactTime ? elapsed / duration : .4f + .6f * recovery;
                     if (hold > 0) _tripoPreview.SetExchangeTime(t * .5f);
                     float k = hold > 0 ? (elapsed < contactTime ? Mathf.SmoothStep(0,1,elapsed/contactTime) :
                         1 - Mathf.SmoothStep(0,1,recovery)) : Mathf.Sin(t*Mathf.PI);
@@ -1881,13 +1887,14 @@ namespace Mumei
                         outline.effectColor = new Color(.08f,.035f,.12f,.96f);
                         outline.effectDistance = new Vector2(2,-2);
                     }
-                    if (flare) flare.Advance(Mathf.InverseLerp(contactTime,.5f,elapsed));
+                    if (flare) flare.Advance(Mathf.InverseLerp(contactTime,duration,elapsed));
                     caption.rectTransform.anchoredPosition = at+Vector2.up*(218+60*t) +
                         Vector2.right*(onEnemy ? 95 : -95);
                     yield return null;
                 }
                 if (flare) Destroy(flare.gameObject);
                 Destroy(caption.gameObject);
+                if (SameGuard(index + 1)) continue;
                 _tripoPreview.SetAnchoredPosition(a);
                 _tripoPreview.PlayMove(PlayerMove.CombatIdle);
                 _tripoPreview.EnemyPose(0,0);

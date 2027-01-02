@@ -516,7 +516,28 @@ namespace Mumei.EditorTools
                 }
                 else if (act > 1 && turn == 2 && !CheckHit(act))
                 {
-                    while (Field<bool>("animating") && !GameObject.Find("Impact_格擋")) yield return null;
+                    float lastGuard = -1;
+                    int lastBlock = -1;
+                    while (Field<bool>("animating") && !GameObject.Find("Impact_格擋"))
+                    {
+                        if (GameObject.Find("Impact_舉盾"))
+                        {
+                            int block = int.Parse(Field<Text>("_playerBlockText").text);
+                            if (block != lastBlock)
+                            {
+                                if (lastGuard >= 0)
+                                {
+                                    float gap = Time.unscaledTime - lastGuard;
+                                    Debug.Log($"GUARD_STACK {lastBlock}->{block} gap={gap}");
+                                    Shot(prefix + "_stack");
+                                }
+                                lastGuard = Time.unscaledTime;
+                                lastBlock = block;
+                            }
+                        }
+                        else if (UnityEngine.Object.FindObjectOfType<CombatFlare>()) lastGuard = -1;
+                        yield return null;
+                    }
                     if (GameObject.Find("Impact_格擋"))
                     {
                         yield return new WaitForSecondsRealtime(.09f);
