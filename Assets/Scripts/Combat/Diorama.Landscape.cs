@@ -308,7 +308,8 @@ namespace Mumei
                     else Spire(x,-.004f,z,size,.64f*size,size*.22f,Rock*Range(.78f,1.3f),5);
                 }
             }
-            Water(dock ? -.08f : -.45f,shore,17,new Color(.13f,.48f,.64f));
+            Water(dock ? -.08f : -.45f,shore,17,kind == StageKind.Ferry
+                ? new Color(.093f,.39f,.34f) : new Color(.13f,.48f,.64f));
             for (int i=-10;i<=12;i++)
             {
                 float h=Range(1.7f,4.5f);

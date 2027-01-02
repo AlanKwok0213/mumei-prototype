@@ -11,7 +11,7 @@ Shader "Mumei/Stonework"
             #pragma fragment frag
             #include "UnityCG.cginc"
             #include "StageLight.cginc"
-            float _Vault, _Dusk, _Molten;
+            float _Vault, _Dusk, _Molten, _FerryLight;
             float3 _Brazier;
             struct Output
             {
@@ -79,7 +79,7 @@ Shader "Mumei/Stonework"
                     color=lerp(color,float3(1,.82,.57),.70*smoothstep(1.5,6,i.local.z));
                 else
                 {
-                    float3 sky=lerp(float3(.69,.84,.95),float3(.33,.38,.59),_Dusk);
+                    float3 sky=lerp(lerp(float3(.69,.84,.95),float3(.68,.81,.77),_FerryLight),float3(.33,.38,.59),_Dusk);
                     color=paint*(fill*lerp(1.19,.79,_Dusk)+lerp(float3(.85,.72,.49),float3(.32,.34,.57),_Dusk)*sun);
                     float3 delta=_Brazier-i.local;
                     float warmth=exp(-2.8*length(delta))*(.92+.08*sin(_Time.y*12.7));

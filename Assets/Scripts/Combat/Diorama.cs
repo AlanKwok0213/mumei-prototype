@@ -64,6 +64,7 @@ namespace Mumei
             material = new Material(Resources.Load<Shader>("Models/Stonework"));
             material.SetFloat("_Vault",indoor ? 1 : 0);
             material.SetFloat("_Dusk",dusk ? 1 : 0);
+            material.SetFloat("_FerryLight",kind == StageKind.Ferry ? 1 : 0);
             material.SetFloat("_Molten",kind == StageKind.Court ? 1 : 0);
             material.SetVector("_Brazier",fire);
             room.GetComponent<MeshRenderer>().sharedMaterial = material;
