@@ -183,9 +183,38 @@ namespace Mumei
                         Toast("無法放置　·　請檢查空間及雙手佔用");
                         return;
                     }
+
                     RefreshAfterChange();
                 });
             }
+
+            Image medicineTarget = null;
+            void SetupMedicineTarget()
+            {
+                if (dock && unlocked && _progress.Inventory.Exists(i => i.IsConsumable))
+                {
+                    medicineTarget = CreateImage(parent, "MedicineTarget", PlayerSpot + Vector2.up * 160, new Vector2(192,320));
+                    medicineTarget.color = new Color(.18f,.84f,.62f,.18f);
+                    medicineTarget.raycastTarget = true;
+                    var prompt = CreateText(medicineTarget.transform, "UseHint", 18, TextAnchor.MiddleCenter,
+                        new Vector2(0,-135), new Vector2(190,36), "放開以使用藥物");
+                    prompt.raycastTarget = false;
+                    Bind(medicineTarget, EventTriggerType.Drop, e =>
+                    {
+                        if (moving == null || !dragged || ((PointerEventData)e).pointerDrag != dragged.gameObject ||
+                            animating || _combat.Phase != CombatPhase.PlayerRoll) return;
+                        var medicine = _progress.Inventory.Find(i => i.Id == moving.Id && i.IsConsumable);
+                        if (medicine == null || !_progress.UseConsumable(medicine.Id)) return;
+                        _combat.Player.Hp = _progress.Hp;
+                        _combat.Player.MissingLimbs = _progress.MissingLimbs;
+                        Toast("已使用【" + medicine.NameZh + "】");
+                        RefreshStatus();
+                        RefreshAfterChange();
+                    });
+                    medicineTarget.gameObject.SetActive(false);
+                }
+            }
+            SetupMedicineTarget();
 
             Vector2 Cell(Storage area, float x, float y) => new Vector2((area == Storage.Pack ? right : left) + x * step, top - y * step);
             foreach (var area in new[] { Storage.Gear, Storage.Pack })
@@ -237,6 +266,8 @@ namespace Mumei
                         ? new Vector2(pos.x, top + step / 2 + 102)
                         : new Vector2(pos.x + (pos.x < 0 ? 1 : -1) * (size.x / 2 + 164), Mathf.Max(pos.y, -260));
                     hint.text = ItemHint(item);
+                    if (battle && item.IsConsumable)
+                        hint.text = hint.text.Replace("點擊使用", unlocked ? "拖到主角使用" : "下回合可用");
                     detail.transform.SetAsLastSibling();
                     detail.gameObject.SetActive(true);
                 });
@@ -247,7 +278,7 @@ namespace Mumei
                 });
                 if (!unlocked) continue;
 
-                if (item.IsConsumable)
+                if (!battle && item.IsConsumable)
                 {
                     string itemId = item.Id;
                     string itemName = item.NameZh;
@@ -256,11 +287,6 @@ namespace Mumei
                         if (moving != null) return;
                         if (_progress.UseConsumable(itemId))
                         {
-                            if (battle && _combat.Player != null)
-                            {
-                                _combat.Player.Hp = _progress.Hp;
-                                _combat.Player.MissingLimbs = _progress.MissingLimbs;
-                            }
                             Toast("已使用【" + itemName + "】");
                             RefreshStatus();
                             RefreshAfterChange();
@@ -273,6 +299,7 @@ namespace Mumei
                     if (moving != null) return;
                     detail.gameObject.SetActive(false);
                     moving = p;
+                    if (medicineTarget && item.IsConsumable) medicineTarget.gameObject.SetActive(true);
                     dragged = tile;
                     origin = pos;
                     offset = Local((PointerEventData)e) - pos;
@@ -288,6 +315,7 @@ namespace Mumei
                 Bind(tile, EventTriggerType.EndDrag, _ =>
                 {
                     if (dragged != tile) return;
+                    if (medicineTarget) medicineTarget.gameObject.SetActive(false);
                     tile.rectTransform.anchoredPosition = origin;
                     tile.raycastTarget = true;
                     moving = null;

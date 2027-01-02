@@ -387,7 +387,8 @@ namespace Mumei.EditorTools
                 pointer.position = RectTransformUtility.WorldToScreenPoint(null, target.transform.position);
                 var hits = new System.Collections.Generic.List<RaycastResult>();
                 EventSystem.current.RaycastAll(pointer, hits);
-                Require(hits.Count > 0 && hits[0].gameObject == target, "Blocked dock target: " + name);
+                Require(hits.Count > 0 && hits[0].gameObject == target, "Blocked dock target: " + name +
+                    " hits=" + string.Join(",", hits.Select(h => h.gameObject.name)));
                 return target;
             }
             void Move(string cell)
@@ -414,6 +415,30 @@ namespace Mumei.EditorTools
             Move($"Gear_{x+dx}_{y+dy}");
             yield return null;
             Require(p.Shield?.Id == shield.Id, "Shield not restored");
+            var potion = EquipmentItem.HealingPotion();
+            p.AddToPack(potion);
+            var actor = Field<CombatController>("_combat").Player;
+            int hp = p.Hp;
+            actor.Hp = p.Hp = hp - 5;
+            Call("BuildDiceButtons", false);
+            yield return null;
+            var bottle = Point("Item_" + potion.Id);
+            ExecuteEvents.Execute(bottle, pointer, ExecuteEvents.pointerClickHandler);
+            Require(p.Inventory.Contains(potion) && p.Hp == hp - 5, "Click consumed medicine");
+            pointer.pointerDrag = bottle;
+            ExecuteEvents.Execute(bottle, pointer, ExecuteEvents.beginDragHandler);
+            ExecuteEvents.Execute(bottle, pointer, ExecuteEvents.endDragHandler);
+            Require(p.Inventory.Contains(potion) && !GameObject.Find("MedicineTarget"), "Cancelled drag consumed medicine");
+            ExecuteEvents.Execute(bottle, pointer, ExecuteEvents.beginDragHandler);
+            yield return null;
+            var recipient = Point("MedicineTarget");
+            ExecuteEvents.Execute(bottle, pointer, ExecuteEvents.dragHandler);
+            yield return null;
+            Shot("04_medicine");
+            ExecuteEvents.Execute(recipient, pointer, ExecuteEvents.dropHandler);
+            ExecuteEvents.Execute(bottle, pointer, ExecuteEvents.endDragHandler);
+            yield return null;
+            Require(!p.Inventory.Contains(potion) && p.Hp == hp && actor.Hp == hp, "Medicine drop failed");
             p.WaistBag = waist;
             p.BackPack = pack;
             Call("BuildDiceButtons", false);
