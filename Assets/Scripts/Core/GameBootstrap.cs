@@ -1879,9 +1879,13 @@ namespace Mumei
                         string DieFaceName(int i) => DiceRoller.FaceNameZh(faces[i]) +
                             (enemyDice.Locked.Contains(i) ? "（鎖定）" : "");
                     }
-                    var turn = CreateText(_combatRoot,"EnemyDiceTurn",24,TextAnchor.MiddleCenter,
-                        new Vector2(0,255),new Vector2(700,52),"敵方回合 · 擲骰");
+                    var panel = CreateImage(_combatRoot,"EnemyDiceBanner",new Vector2(0,-95),new Vector2(640,36));
+                    panel.color = new Color(.035f,.07f,.11f,.94f);
+                    panel.raycastTarget = false;
+                    var turn = CreateText(panel.transform,"EnemyDiceTurn",20,TextAnchor.MiddleCenter,
+                        Vector2.zero,new Vector2(620,36),"敵方回合 · 擲骰");
                     turn.color = GoldText;
+                    turn.raycastTarget = false;
                     yield return new WaitForSecondsRealtime(.35f);
                     turn.text = "敵方擲骰 · " + Faces(_combat.EnemyInitialRoll);
                     yield return new WaitForSecondsRealtime(.5f);
@@ -1890,7 +1894,7 @@ namespace Mumei
                         turn.text = "敵方重擲 · " + Faces(enemyDice.CurrentRoll);
                         yield return new WaitForSecondsRealtime(.5f);
                     }
-                    Destroy(turn.gameObject);
+                    Destroy(panel.gameObject);
                 }
                 if (index == exchanges.Count) break;
                 var action = exchanges[index];

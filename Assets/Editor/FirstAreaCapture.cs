@@ -632,6 +632,12 @@ namespace Mumei.EditorTools
             while (enemyLabel && enemyLabel.text == "敵方回合 · 擲骰") yield return null;
             Require(enemyLabel && enemyLabel.text.StartsWith("敵方擲骰 · "), "Missing enemy roll results");
             Shot("ferry_enemy_roll");
+            if (enemyDice.RerollUsed)
+            {
+                while (enemyLabel && enemyLabel.text.StartsWith("敵方擲骰 · ")) yield return null;
+                Require(enemyLabel && enemyLabel.text.StartsWith("敵方重擲 · "), "Missing enemy reroll results");
+                Shot("ferry_enemy_reroll");
+            }
             while (Field<bool>("animating")) yield return null;
             Require(combat.Phase == CombatPhase.PlayerRoll && combat.Round == 2 &&
                 !GameObject.Find("EnemyDiceTurn"), "Enemy turn did not return control to the player");
