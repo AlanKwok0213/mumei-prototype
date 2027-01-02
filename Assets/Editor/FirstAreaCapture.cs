@@ -363,6 +363,11 @@ namespace Mumei.EditorTools
                     Debug.Log("FULL_CAMPAIGN PASS");
                 }
             }
+            if (Environment.GetEnvironmentVariable("CAPTURE_FERRY_IAI") == "1")
+            {
+                var ferry = CaptureFerryIai();
+                while (ferry.MoveNext()) yield return ferry.Current;
+            }
             if (Environment.GetEnvironmentVariable("CAPTURE_STAGES") == "1")
             {
                 var gallery = CaptureStages();
@@ -579,6 +584,41 @@ namespace Mumei.EditorTools
             Require(!combat.Enemy.IsAlive && combat.Player.IsAlive && p.NodesCleared == cleared + 1 &&
                 GameObject.Find("BattleRewards"), "Boss victory not awarded");
             Shot(act == 1 ? "05_victory" : prefix + "_victory");
+        }
+
+        static IEnumerator CaptureFerryIai()
+        {
+            game.TestShowStage("stage_01_ashwood_ferry",false,false,"bandit");
+            var progress = Field<PlayerProgress>("_progress");
+            progress.Weapon = EquipmentItem.WoodenBlade();
+            var combat = Field<CombatController>("_combat");
+            combat.SyncPlayerEquipment();
+            Call("RefreshCombatView");
+            yield return null;
+            while (GameObject.Find("StageArrival")) yield return null;
+            Shot("ferry_iai_ready");
+            Call("ShowRoll");
+            GameObject.Find("Btn_擲骰子").GetComponent<Button>().onClick.Invoke();
+            yield return new WaitForSecondsRealtime(2.1f);
+            for (int i = 0; i < 4; i++)
+                combat.Dice.CurrentRoll[i] = combat.Dice.Side(i,i < 3 ? 1 : 0);
+            LockSkills(combat.Dice);
+            Call("DrawRoll",false);
+            int before = combat.Enemy.Hp;
+            GameObject.Find("Btn_依序執行").GetComponent<Button>().onClick.Invoke();
+            if (GameObject.Find("Target_Torso") is GameObject torso) torso.GetComponent<Button>().onClick.Invoke();
+            const string skill = "居合斬";
+            int damage = combat.Exchanges.Where(e => e.player && e.label == skill).Sum(e => e.damage);
+            Require(damage > 0, "Expected a damaging ferry iai strike");
+            while (Field<bool>("animating") && !GameObject.Find("Impact_" + skill)) yield return null;
+            var impact = GameObject.Find("Impact_" + skill);
+            Canvas.ForceUpdateCanvases();
+            Require(impact && impact.GetComponent<CombatFlare>().canvasRenderer.GetMesh().vertexCount > 0,
+                "Missing ferry iai contact mesh");
+            Require(Field<Text>("_enemyHpText").text ==
+                $"{Mathf.Max(0,before-damage)}/{combat.Enemy.MaxHp}", "Iai damage not displayed at contact");
+            Shot("ferry_iai_contact");
+            while (Field<bool>("animating")) yield return null;
         }
 
         static IEnumerator CaptureStages()

@@ -62,3 +62,4 @@
 ## 授權注意
 
 呢個原型只供你自己開發用。箱上無 Unity Editor licence；未喺呢度編譯 Windows／WebGL build。你用自己嘅 Unity 帳號登入 Hub 之後就可以 Play／Build。
+`CAPTURE_FERRY_IAI=1` 會喺首區驗收後追加灰林渡口居合斬測試，截取待機及命中畫面，確認命中特效同敵方 HP 數字同步。
