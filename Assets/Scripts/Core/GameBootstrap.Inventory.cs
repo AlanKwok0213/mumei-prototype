@@ -233,7 +233,9 @@ namespace Mumei
                 {
                     if (moving != null) return;
                     tile.color = new Color(.45f,.33f,.13f);
-                    detail.rectTransform.anchoredPosition = new Vector2(pos.x + (pos.x < 0 ? 1 : -1) * (size.x / 2 + 164), Mathf.Max(pos.y, -260));
+                    detail.rectTransform.anchoredPosition = dock
+                        ? new Vector2(pos.x, top + step / 2 + 102)
+                        : new Vector2(pos.x + (pos.x < 0 ? 1 : -1) * (size.x / 2 + 164), Mathf.Max(pos.y, -260));
                     hint.text = ItemHint(item);
                     detail.transform.SetAsLastSibling();
                     detail.gameObject.SetActive(true);

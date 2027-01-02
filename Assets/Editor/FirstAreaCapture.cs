@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using Random = UnityEngine.Random;
 
 namespace Mumei.EditorTools
@@ -261,6 +262,11 @@ namespace Mumei.EditorTools
             var combat = Field<CombatController>("_combat");
             Require(combat.IsBoss && combat.Progress == p && p.CurrentAct == 1, "Not first boss");
             Shot("04_boss");
+            if (Environment.GetEnvironmentVariable("CAPTURE_DOCK") == "1")
+            {
+                var dock = CheckDock(p);
+                while (dock.MoveNext()) yield return dock.Current;
+            }
             var preview = Field<TripoProtagonistPreview>("_tripoPreview");
             var bandit = new FighterActor { RigPreset = "bandit", EquipWeapon = EquipmentItem.BanditBlade() };
             typeof(TripoProtagonistPreview).GetMethod("ShowEnemy", Flags).Invoke(preview, new object[] { bandit, 453f, 1 });
@@ -362,6 +368,57 @@ namespace Mumei.EditorTools
                 var gallery = CaptureStages();
                 while (gallery.MoveNext()) yield return gallery.Current;
             }
+        }
+
+        static IEnumerator CheckDock(PlayerProgress p)
+        {
+            var shield = p.Shield;
+            var original = p.Positions.First(i => i.Id == shield.Id);
+            int x = original.X, y = original.Y;
+            bool waist = p.WaistBag, pack = p.BackPack;
+            p.WaistBag = p.BackPack = true;
+            Call("BuildDiceButtons", false);
+            yield return null;
+            var pointer = new PointerEventData(EventSystem.current);
+            GameObject Point(string name)
+            {
+                Canvas.ForceUpdateCanvases();
+                var target = GameObject.Find(name);
+                pointer.position = RectTransformUtility.WorldToScreenPoint(null, target.transform.position);
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                Require(hits.Count > 0 && hits[0].gameObject == target, "Blocked dock target: " + name);
+                return target;
+            }
+            void Move(string cell)
+            {
+                var tile = Point("Item_" + shield.Id);
+                var rect = (RectTransform)tile.transform;
+                pointer.position = RectTransformUtility.WorldToScreenPoint(null,
+                    rect.TransformPoint(new Vector3(rect.rect.xMax - 12, rect.rect.yMin + 12)));
+                ExecuteEvents.Execute(tile, pointer, ExecuteEvents.beginDragHandler);
+                var dest = Point(cell);
+                ExecuteEvents.Execute(tile, pointer, ExecuteEvents.dragHandler);
+                ExecuteEvents.Execute(dest, pointer, ExecuteEvents.dropHandler);
+                ExecuteEvents.Execute(tile, pointer, ExecuteEvents.endDragHandler);
+            }
+            int dx = shield.Width - 1, dy = shield.Height - 1;
+            Move("Pack_5_3");
+            yield return null;
+            Require(p.Shield == null && p.Positions.Any(i => i.Id == shield.Id && i.Area == Storage.Pack &&
+                i.X + shield.Width == 6 && i.Y + shield.Height == 4), "Shield missed expanded edge");
+            ExecuteEvents.Execute(Point("Item_" + shield.Id), pointer, ExecuteEvents.pointerEnterHandler);
+            yield return null;
+            Require(GameObject.Find("GearPreview"), "Dock tooltip missing");
+            Shot("04_dock_edge");
+            Move($"Gear_{x+dx}_{y+dy}");
+            yield return null;
+            Require(p.Shield?.Id == shield.Id, "Shield not restored");
+            p.WaistBag = waist;
+            p.BackPack = pack;
+            Call("BuildDiceButtons", false);
+            yield return null;
+            Debug.Log("DOCK PASS");
         }
 
         static IEnumerator FightBoss(PlayerProgress p, CombatController combat, int act)
