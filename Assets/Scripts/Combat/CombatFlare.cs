@@ -126,7 +126,19 @@ namespace Mumei
                     if (cut) Ribbon(p-Vector2.up*17,q-Vector2.up*17,w*2,v*2,tint,.9f);
                 }
             }
-            for (int i=0;i<(heavy || cut ? 23 : 13);i++)
+            if (cut)
+            {
+                for (int i=0;i<14;i++)
+                {
+                    float along = (i-6.5f)*22;
+                    float lift = (i%2 == 0 ? 1 : -1)*(12+i%4*7)*travel;
+                    var head = new Vector2(along*(.55f+.45f*travel),along*.16f+lift);
+                    var tail = head-new Vector2(18+i%3*9,5)*(1-.65f*age);
+                    Ribbon(tail,head,0,2,tint,.8f);
+                    Ribbon(tail,head,0,.7f,Color.white,.9f);
+                }
+            }
+            for (int i=0;i<(cut ? 9 : heavy ? 23 : 13);i++)
             {
                 Vector2 d = Direction(i*2.4f);
                 var tip = d*((45+i*37%97)*travel+12);
