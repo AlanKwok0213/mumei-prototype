@@ -71,6 +71,8 @@ namespace Mumei
             effects.volume = PlayerPrefs.GetFloat("mumei.effects", .8f);
             clickSound = Resources.Load<AudioClip>("pick");
             impactSound = Resources.Load<AudioClip>("impact");
+            guardSound = Resources.Load<AudioClip>("guard_ring");
+            whooshSound = Resources.Load<AudioClip>("blade_air");
             music.Play();
             _progress = new PlayerProgress();
             BuildUi();
@@ -1879,6 +1881,8 @@ namespace Mumei
                             ShowCombatHp(playerHp, enemyHp);
                             effects.PlayOneShot(impactSound);
                         }
+                        else if (action.label == "格擋") effects.PlayOneShot(guardSound);
+                        else if (dodge || action.label == "未命中") effects.PlayOneShot(whooshSound);
                         var contactOffset = (action.player, action.label) switch
                         {
                             (true, "盾反") => new Vector2(-54,216),

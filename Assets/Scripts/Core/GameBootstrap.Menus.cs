@@ -42,7 +42,7 @@ namespace Mumei
 
         int crest;
         AudioSource music, effects;
-        AudioClip clickSound, impactSound;
+        AudioClip clickSound, impactSound, guardSound, whooshSound;
         static readonly Color[] Dyes = { new Color(.58f, .11f, .14f), new Color(.12f, .30f, .52f), new Color(.16f, .40f, .28f), new Color(.32f, .20f, .44f),
             new Color(.89f,.48f,.12f), new Color(.08f,.57f,.58f), new Color(.91f,.86f,.72f), new Color(.13f,.14f,.18f) };
         static readonly Color[] Metals = { new Color(.10f, .11f, .16f), new Color(.96f, .78f, .38f), new Color(.94f, .94f, .96f),
