@@ -1879,7 +1879,9 @@ namespace Mumei
                             ShowCombatHp(playerHp, enemyHp);
                             effects.PlayOneShot(impactSound);
                         }
-                        var contact = at + Vector2.up*178 + Vector2.right*(onEnemy ? -28 : 28);
+                        var contact = at + (action.label == "盾反" && action.player
+                            ? new Vector2(-54,216)
+                            : new Vector2(onEnemy ? -28 : 28,178));
                         int bossAct = !action.player && _combat.IsBoss ? _progress.CurrentAct : 0;
                         flare = CombatFlare.Spawn(_combatRoot, contact, onEnemy, action.label, bossAct);
                         caption.transform.SetAsLastSibling();

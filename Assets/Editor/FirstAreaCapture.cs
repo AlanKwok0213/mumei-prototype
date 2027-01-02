@@ -544,6 +544,17 @@ namespace Mumei.EditorTools
                         var guard = combat.Exchanges.First(e => !e.player && e.label == "格擋");
                         Require(Field<Text>("_playerBlockText").text == guard.playerBlock.ToString(), "Stale block after guard");
                         Shot(prefix + "_guard");
+                        if (combat.Exchanges.Any(e => e.player && e.label == "盾反" && e.damage > 0))
+                        {
+                            while (Field<bool>("animating") && !GameObject.Find("Impact_盾反")) yield return null;
+                            Require(GameObject.Find("Impact_盾反"), "Missing counter impact");
+                            Require(Field<Text>("_enemyHpText").text == $"{combat.Enemy.Hp}/{combat.Enemy.MaxHp}",
+                                "Counter damage not displayed at contact");
+                            yield return null;
+                            Shot(prefix + "_counter_contact");
+                            yield return new WaitForSecondsRealtime(.12f);
+                            Shot(prefix + "_counter_recoil");
+                        }
                     }
                 }
                 while (Field<bool>("animating")) yield return null;
