@@ -85,13 +85,35 @@ namespace Mumei
             bool dock = parent == _diceRoot;
             float step = dock ? 40 : battle ? 46 : 60;
             float top = dock ? -185 : 75;
-            float left = dock ? -310 : -step * 5;
-            float right = dock ? 44 : step;
+            float left = dock ? -164 - (_progress.Columns(Storage.Gear) - 1) * step : -step * 5;
+            float right = dock ? 164 : step;
+            if (dock)
+            {
+                var panel = CreateImage(parent, "WarTable", new Vector2(0,-237), new Vector2(254,158));
+                Plate(panel, Surface.Glass);
+                panel.raycastTarget = false;
+                void Status(string key, int y, string text)
+                {
+                    var line = CreateText(panel.transform, key, 17, TextAnchor.MiddleCenter,
+                        new Vector2(0,y), new Vector2(238,30), text);
+                    line.color = GoldText;
+                    line.raycastTarget = false;
+                }
+                Status("DiceCount", 51, $"行動骰  ×  {_progress.DiceCount}");
+                Status("Preparation", -48, unlocked ? "拖放換裝　·　使用道具" : "裝備與道具已鎖定");
+                if (animating) Status("Resolving", 0, "行動結算中");
+            }
             foreach (var area in new[] { Storage.Gear, Storage.Pack })
             {
                 int columns = _progress.Columns(area);
                 float center = (area == Storage.Gear ? left : right) + (columns - 1) * step / 2;
                 string title = area == Storage.Gear ? "裝備" : "行囊";
+                if (dock)
+                {
+                    var tray = CreateImage(parent, title + "Tray", new Vector2(center,top-46), new Vector2(columns*step+24,214));
+                    Plate(tray, Surface.Glass);
+                    tray.raycastTarget = false;
+                }
                 var heading = CreateText(parent, title, 16, TextAnchor.MiddleCenter,
                     new Vector2(center, top + step / 2 + 14), new Vector2(columns * step, 26),
                     $"{title}　{columns} × 4");
@@ -183,7 +205,8 @@ namespace Mumei
                         }
                         else
                         {
-                            cell.color = area == Storage.Gear ? new Color(.16f,.34f,.43f) : new Color(.09f,.20f,.32f);
+                            cell.color = dock ? (area == Storage.Gear ? new Color(.21f,.32f,.34f,.9f) : new Color(.19f,.22f,.28f,.9f)) :
+                                area == Storage.Gear ? new Color(.16f,.34f,.43f) : new Color(.09f,.20f,.32f);
                         }
                         Target(cell, area, x, y);
                     }

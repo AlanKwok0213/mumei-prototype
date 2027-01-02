@@ -1469,10 +1469,6 @@ namespace Mumei
             var stage = CreateImage(_combatRoot, "Stage", Vector2.zero, new Vector2(1280, 720));
             stage.enabled = false;
 
-            var dock = CreateImage(_combatRoot, "WarTable", new Vector2(0,-245), new Vector2(1016,228));
-            dock.raycastTarget = false;
-            dock.color = new Color(1,1,1,.86f);
-            Plate(dock,Surface.Glass);
 
             _titleText.text = boss ? "頭目戰" : elite ? "精銳戰" : "戰鬥";
 
@@ -1705,8 +1701,8 @@ namespace Mumei
             string pStyle = _progress.IsUnarmed ? "拳" : _progress.Weapon.NameZh;
             string eStyle = _combat.Enemy.HasActiveWeapon ? _combat.Enemy.EquipWeapon.NameZh : "空手拳";
             string pFocus = _combat.Player.FocusBonus > 0 ? $" · 蓄+{_combat.Player.FocusBonus}" : "";
-            DrawCondition(_combatRoot, "PlayerBody", new Vector2(-532,67), _combat.Player.Wounds, _combat.Player.MissingLimbs);
-            DrawCondition(_combatRoot, "EnemyBody", new Vector2(546,67), _combat.Enemy.Wounds, _combat.Enemy.MissingLimbs);
+            DrawCondition(_combatRoot, "PlayerBody", new Vector2(-576,284), _combat.Player.Wounds, _combat.Player.MissingLimbs);
+            DrawCondition(_combatRoot, "EnemyBody", new Vector2(576,284), _combat.Enemy.Wounds, _combat.Enemy.MissingLimbs);
             if (_playerBlockText != null) _playerBlockText.text = _combat.Player.Block.ToString();
             if (_enemyBlockText != null) _enemyBlockText.text = _combat.Enemy.Block.ToString();
             _logText.text = _combat.LogZh;
@@ -1726,7 +1722,13 @@ namespace Mumei
                 ((RectTransform)plate).anchoredPosition = at;
             }
             else ClearTemp(plate);
-            DrawBody(plate, wounds, missing, map ? 142 : 200);
+            if (!map)
+            {
+                var badge = CreateImage(plate, "ConditionBadge", Vector2.zero, new Vector2(82,116));
+                Plate(badge, Surface.Glass);
+                badge.raycastTarget = false;
+            }
+            DrawBody(plate, wounds, missing, map ? 142 : 96);
         }
 
         void DrawBody(Transform parent, int[] injuries, int missing, float figH, FighterActor actor = null)
@@ -2002,7 +2004,7 @@ namespace Mumei
 
             DrawBattleDockInventory();
             var entry = CreateButton(_diceRoot, _combat.Phase == CombatPhase.PlayerAssign ? "查看骰盤" : "骰子",
-                new Vector2(0,-48),new Vector2(194,64),ShowRoll);
+                new Vector2(0,-235),new Vector2(194,60),ShowRoll);
             entry.name = "RollHit";
             Plate(entry.image, Surface.Focus);
             entry.GetComponentInChildren<Text>().color = Color.white;
@@ -2082,7 +2084,10 @@ namespace Mumei
             LoadDiceArt();
             var panel = DiceCurtain();
             var tray = panel.gameObject.AddComponent<CanvasGroup>();
-            var title = CreateText(panel.transform,"RollTitle",23,TextAnchor.MiddleCenter,new Vector2(0,321),
+            var header = CreateImage(panel.transform,"RollHeader",new Vector2(0,310),new Vector2(1280,100));
+            header.color = new Color(.035f,.065f,.10f,1);
+            header.raycastTarget = false;
+            var title = CreateText(panel.transform,"RollTitle",23,TextAnchor.MiddleCenter,new Vector2(0,331),
                 new Vector2(1120,42),"擲骰中…");
             title.color = GoldText;
             int count = _combat.PendingActions.Count;
@@ -2155,8 +2160,12 @@ namespace Mumei
                 foreach (var badge in badges) badge.enabled = true;
                 tray.interactable = true;
                 controls.SetActive(true);
-                title.text = _combat.SpecialReady ? _combat.Intent : $"第 {_combat.Round} 回合　·　點選骰子鎖定或解鎖";
-                var summary = CreateText(panel.transform,"Preview",19,TextAnchor.MiddleCenter,new Vector2(0,276),
+                title.text = $"第 {_combat.Round} 回合　·　點選骰子鎖定或解鎖" +
+                    (_combat.SpecialReady ? $"　｜　敵方：{_combat.Intent}" : "");
+                title.resizeTextForBestFit = true;
+                title.resizeTextMinSize = 16;
+                title.resizeTextMaxSize = 23;
+                var summary = CreateText(panel.transform,"Preview",19,TextAnchor.MiddleCenter,new Vector2(0,287),
                     new Vector2(1170,40),_combat.Preview);
                 summary.color = CreamText;
                 summary.resizeTextForBestFit = true;
