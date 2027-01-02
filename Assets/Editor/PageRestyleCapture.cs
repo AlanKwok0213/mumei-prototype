@@ -513,26 +513,26 @@ namespace Mumei.EditorTools
                         throw new System.Exception("Map event did not start its arrival sequence");
                     yield return new WaitForSecondsRealtime(.55f);
                     var rollEvent = GameObject.Find("Btn_擲行動骰")?.GetComponent<Button>();
-                    bool RollButtonIsTopHit()
+                    bool ButtonIsTopHit(Button button)
                     {
-                        if (!rollEvent) return false;
+                        if (!button) return false;
                         Canvas.ForceUpdateCanvases();
                         var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
                         {
-                            position = RectTransformUtility.WorldToScreenPoint(null, rollEvent.transform.position)
+                            position = RectTransformUtility.WorldToScreenPoint(null, button.transform.position)
                         };
                         var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
                         UnityEngine.EventSystems.EventSystem.current.RaycastAll(pointer,hits);
-                        return hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(rollEvent.transform);
+                        return hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(button.transform);
                     }
-                    if (!GameObject.Find("StageArrival") || RollButtonIsTopHit())
+                    if (!GameObject.Find("StageArrival") || ButtonIsTopHit(rollEvent))
                         throw new System.Exception("Event roll can receive pointer input during arrival");
                     Shot("13_arrival");
                     yield return WaitForArrival();
                     Shot("13_event");
                     var eventBackdrop = GameObject.Find("ParchBg");
                     rollEvent = GameObject.Find("Btn_擲行動骰")?.GetComponent<Button>();
-                    if (!rollEvent || !rollEvent.IsInteractable() || !RollButtonIsTopHit())
+                    if (!rollEvent || !rollEvent.IsInteractable() || !ButtonIsTopHit(rollEvent))
                         throw new System.Exception("Event roll is not clickable after arrival");
                     int gold = g.Progress.Gold;
                     var faces = g.Progress.BuildDieFaces();
@@ -568,8 +568,13 @@ namespace Mumei.EditorTools
                     Shot("13_event_ambush");
                     fight.GetComponent<Button>().onClick.Invoke();
                     yield return null;
+                    if (!GameObject.Find("StageArrival") ||
+                        ButtonIsTopHit(GameObject.Find("RollHit")?.GetComponent<Button>()))
+                        throw new System.Exception("Combat dice can receive pointer input during ambush arrival");
                     yield return WaitForArrival();
-                    if (!GameObject.Find("RollHit")) throw new System.Exception("Ambush did not start combat");
+                    var combatDice = GameObject.Find("RollHit")?.GetComponent<Button>();
+                    if (!combatDice || !combatDice.IsInteractable() || !ButtonIsTopHit(combatDice))
+                        throw new System.Exception("Combat dice are not clickable after ambush arrival");
                     Shot("13_event_combat");
                     Call(g, "ShowMap");
                     yield return null;
