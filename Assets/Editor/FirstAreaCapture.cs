@@ -634,13 +634,18 @@ namespace Mumei.EditorTools
                 enemyDice.Locked.All(i => enemyDice.CurrentRoll[i] == combat.EnemyInitialRoll[i]),
                 "Enemy reroll changed a locked die or skipped an unlocked die");
             var enemyLabel = enemyTurn.GetComponent<Text>();
+            string ExpectedFaces(System.Collections.Generic.IEnumerable<DieFace> faces) =>
+                string.Join("　",faces.Select((face,i) => DiceRoller.FaceNameZh(face) +
+                    (enemyDice.Locked.Contains(i) ? "（鎖定）" : "")));
             while (enemyLabel && enemyLabel.text == "敵方回合 · 擲骰") yield return null;
-            Require(enemyLabel && enemyLabel.text.StartsWith("敵方擲骰 · "), "Missing enemy roll results");
+            Require(enemyLabel && enemyLabel.text == "敵方擲骰 · " + ExpectedFaces(combat.EnemyInitialRoll),
+                "Enemy roll banner does not match the dice and locks");
             Shot("ferry_enemy_roll");
             if (enemyDice.RerollUsed)
             {
                 while (enemyLabel && enemyLabel.text.StartsWith("敵方擲骰 · ")) yield return null;
-                Require(enemyLabel && enemyLabel.text.StartsWith("敵方重擲 · "), "Missing enemy reroll results");
+                Require(enemyLabel && enemyLabel.text == "敵方重擲 · " + ExpectedFaces(enemyDice.CurrentRoll),
+                    "Enemy reroll banner does not match the dice and locks");
                 Shot("ferry_enemy_reroll");
             }
             while (Field<bool>("animating")) yield return null;
