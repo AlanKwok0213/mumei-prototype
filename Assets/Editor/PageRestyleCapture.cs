@@ -480,6 +480,20 @@ namespace Mumei.EditorTools
                 }
                 if (ev != null)
                 {
+                    void Pick(int count, System.Func<int,bool> match)
+                    {
+                        for (int seed = 0; seed < 1000; seed++)
+                        {
+                            UnityEngine.Random.InitState(seed);
+                            if (!match(UnityEngine.Random.Range(0,count))) continue;
+                            UnityEngine.Random.InitState(seed);
+                            return;
+                        }
+                        throw new System.Exception("No deterministic event roll");
+                    }
+
+                    var bridge = ExploreEventCatalog.All.Find(e => e.TitleZh == "斷橋");
+                    Pick(ExploreEventCatalog.All.Count, i => ExploreEventCatalog.All[i] == bridge);
                     Call(g, "StartEvent", ev);
                     yield return null; yield return new WaitForSecondsRealtime(0.7f);
                     Shot("13_arrival");
@@ -487,13 +501,45 @@ namespace Mumei.EditorTools
                     Shot("13_event");
                     var eventBackdrop = GameObject.Find("ParchBg");
                     var rollEvent = GameObject.Find("Btn_擲行動骰").GetComponent<Button>();
+                    int gold = g.Progress.Gold;
+                    var faces = g.Progress.BuildDieFaces();
+                    Pick(faces.Count, i => ExploreEventCatalog.Matches(faces[i], bridge.Required));
                     rollEvent.onClick.Invoke();
                     rollEvent.onClick.Invoke();
                     yield return null;
                     if (!GameObject.Find("EventChange") || GameObject.Find("Btn_擲行動骰") ||
-                        !eventBackdrop || GameObject.Find("ParchBg") != eventBackdrop)
+                        !eventBackdrop || GameObject.Find("ParchBg") != eventBackdrop || g.Progress.Gold != gold + 5)
                         throw new System.Exception("Event result must show the resource change and hide the roll");
                     Shot("13_event_result");
+                    GameObject.Find("Btn_繼續").GetComponent<Button>().onClick.Invoke();
+                    yield return null;
+                    if (!ev.Cleared || GameObject.Find("EventChange")) throw new System.Exception("Event did not return to map");
+
+                    var ambush = ExploreEventCatalog.All.Find(e => e.FailStartsCombat);
+                    // This capture reuses an event node to exercise the independent ambush branch.
+                    ev.Cleared = false;
+                    Pick(ExploreEventCatalog.All.Count, i => ExploreEventCatalog.All[i] == ambush);
+                    Call(g, "StartEvent", ev);
+                    yield return null;
+                    yield return WaitForArrival();
+                    int hp = g.Progress.Hp;
+                    faces = g.Progress.BuildDieFaces();
+                    Pick(faces.Count, i => !ExploreEventCatalog.Matches(faces[i], ambush.Required));
+                    rollEvent = GameObject.Find("Btn_擲行動骰").GetComponent<Button>();
+                    rollEvent.onClick.Invoke();
+                    rollEvent.onClick.Invoke();
+                    yield return null;
+                    var fight = GameObject.Find("Btn_迎戰");
+                    if (!fight || g.Progress.Hp != hp - ambush.FailDamage)
+                        throw new System.Exception("Ambush must apply damage once and offer combat");
+                    Shot("13_event_ambush");
+                    fight.GetComponent<Button>().onClick.Invoke();
+                    yield return null;
+                    yield return WaitForArrival();
+                    if (!GameObject.Find("RollHit")) throw new System.Exception("Ambush did not start combat");
+                    Shot("13_event_combat");
+                    Call(g, "ShowMap");
+                    yield return null;
                 }
                 if (chest != null)
                 {
