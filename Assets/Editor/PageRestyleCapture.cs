@@ -493,9 +493,12 @@ namespace Mumei.EditorTools
                     }
 
                     var bridge = ExploreEventCatalog.All.Find(e => e.TitleZh == "斷橋");
+                    ev.Available = true;
                     Pick(ExploreEventCatalog.All.Count, i => ExploreEventCatalog.All[i] == bridge);
-                    Call(g, "StartEvent", ev);
+                    Call(g, "OnClickNode", ev.Id);
                     yield return null; yield return new WaitForSecondsRealtime(0.7f);
+                    if ((int)Get(g,"_currentNodeId") != ev.Id || !GameObject.Find("StageArrival"))
+                        throw new System.Exception("Map event did not start its arrival sequence");
                     Shot("13_arrival");
                     yield return WaitForArrival();
                     Shot("13_event");
