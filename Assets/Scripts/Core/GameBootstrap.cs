@@ -1355,6 +1355,11 @@ namespace Mumei
             StyleParchmentLabel(need, true);
             var body = CreateText(_mapRoot, "Body", 20, TextAnchor.MiddleCenter, new Vector2(0, 40), new Vector2(820, 160), _currentEvent.BodyZh);
             StyleParchmentLabel(body);
+            var stakes = CreateText(_mapRoot, "EventStakes", 16, TextAnchor.MiddleCenter, new Vector2(0,-83),
+                new Vector2(820,62), "擲一次，無法重擲\n" +
+                $"成功：{(_currentEvent.SuccessGivesLoot ? "獲得裝備" : "金幣 +5")}、信用最多 +5　｜　" +
+                $"失敗：生命 −{_currentEvent.FailDamage}{(_currentEvent.FailStartsCombat ? "，存活則進入戰鬥" : "")}");
+            StyleParchmentLabel(stakes, true);
             QueueRichPage();
             StyleParchmentButton(CreateButton(_mapRoot, "擲行動骰", new Vector2(0, -160), new Vector2(240, 56), () => RollForEvent(n)), "crimson");
         }
@@ -1369,15 +1374,17 @@ namespace Mumei
             ClearTemp(_eventRoot);
             ClearTemp(_diceRoot);
 
-            string result = "擲出：" + DiceRoller.FaceNameZh(_eventRoll) + "\n\n" +
+            string result = (ok ? "成功" : "失敗") + "　｜　擲出：" + DiceRoller.FaceNameZh(_eventRoll) + "\n\n" +
                             (ok ? _currentEvent.SuccessZh : _currentEvent.FailZh);
             _logText.text = result;
             ParchmentScene("探索・" + _currentEvent.TitleZh, new Vector2(980, 560));
             var body = CreateText(_mapRoot, "EventResult", 20, TextAnchor.MiddleCenter, new Vector2(0, 40), new Vector2(820, 180), result);
             StyleParchmentLabel(body);
 
+            string change;
             if (ok)
             {
+                int creditBefore = _progress.Credit;
                 _progress.Credit = Mathf.Min(100, _progress.Credit + 5);
                 if (_currentEvent.SuccessGivesLoot)
                 {
@@ -1386,17 +1393,22 @@ namespace Mumei
                         : EquipmentCatalog.RandomLoot(false);
                     _progress.Equip(loot);
                     Toast("獲得 " + loot.NameZh);
+                    change = "獲得 " + loot.NameZh;
                 }
                 else
                 {
                     _progress.Gold += 5;
                     Toast("獲得 5 金幣");
+                    change = "金幣 +5";
                 }
+                change += $"　｜　信用 +{_progress.Credit - creditBefore}";
                 StyleParchmentButton(CreateButton(_mapRoot, "繼續", new Vector2(0, -160), new Vector2(220, 52), () => CompleteNode(n)), "crimson");
             }
             else
             {
+                int hpBefore = _progress.Hp;
                 _progress.TakeDamage(_currentEvent.FailDamage);
+                change = $"生命 {hpBefore} → {_progress.Hp}";
                 Toast("受傷 -" + _currentEvent.FailDamage);
                 if (_progress.Hp <= 0)
                 {
@@ -1416,6 +1428,8 @@ namespace Mumei
                     StyleParchmentButton(CreateButton(_mapRoot, "繼續", new Vector2(0, -160), new Vector2(220, 52), () => CompleteNode(n)), "parchment");
                 }
             }
+            StyleParchmentLabel(CreateText(_mapRoot, "EventChange", 18, TextAnchor.MiddleCenter,
+                new Vector2(0,-85), new Vector2(820,42), change), true);
             QueueRichPage();
         }
 
