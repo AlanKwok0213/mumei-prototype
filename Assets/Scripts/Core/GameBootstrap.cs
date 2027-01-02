@@ -1939,8 +1939,8 @@ namespace Mumei
                             ShowCombatHp(playerHp, enemyHp);
                             effects.PlayOneShot(impactSound);
                         }
-                        else if (action.label == "格擋") effects.PlayOneShot(guardSound);
-                        else if (dodge || action.label == "未命中") effects.PlayOneShot(whooshSound);
+                        else if (action.label == "格擋") effects.PlayOneShot(guardSound,.72f);
+                        else if (dodge || action.label == "未命中") effects.PlayOneShot(whooshSound,.48f);
                         var contactOffset = (action.player, action.label) switch
                         {
                             (true, "盾反") => new Vector2(-54,216),
