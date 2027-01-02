@@ -147,7 +147,8 @@ Shader "Mumei/InkFantasy"
                     float3 fire = _StageFire-i.world;
                     color += float3(1,.49,.16)*exp(-2.2*length(fire))*saturate(dot(worldNormal,normalize(fire)));
                     float edge = smoothstep(.45,.91,1-saturate(n.z));
-                    float3 bounce = lerp(float3(.35,.64,.91),float3(.48,.57,1),_StageDusk);
+                    float3 daylightBounce = lerp(float3(.35,.64,.91),float3(.35,.68,.61),_StageFerry);
+                    float3 bounce = lerp(daylightBounce,float3(.48,.57,1),_StageDusk);
                     color += bounce * edge * saturate(.28-.67*n.x+.46*n.y) * .48;
                     color += float3(1,.79,.48)*smoothstep(.72,.85,gloss)*.095*(1-skin);
                     color = lerp(dot(color,float3(.299,.587,.114)).xxx,color,1.09);

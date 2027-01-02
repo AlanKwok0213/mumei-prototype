@@ -122,6 +122,7 @@ namespace Mumei
             Shader.SetGlobalVector("_StageDirection",light);
             Shader.SetGlobalVector("_StageFire",room.transform.TransformPoint(fire));
             Shader.SetGlobalFloat("_StageDusk",material.GetFloat("_Dusk"));
+            Shader.SetGlobalFloat("_StageFerry",material.GetFloat("_FerryLight"));
         }
 
         public void Dispose()

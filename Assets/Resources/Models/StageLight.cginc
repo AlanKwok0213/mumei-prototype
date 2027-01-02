@@ -3,6 +3,7 @@ float4x4 _StageView;
 float3 _StageDirection;
 float3 _StageFire;
 float _StageDusk;
+float _StageFerry;
 
 float sunlight(float3 world)
 {
