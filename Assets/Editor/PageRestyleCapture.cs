@@ -512,11 +512,28 @@ namespace Mumei.EditorTools
                     if ((int)Get(g,"_currentNodeId") != ev.Id || !GameObject.Find("StageArrival"))
                         throw new System.Exception("Map event did not start its arrival sequence");
                     yield return new WaitForSecondsRealtime(.55f);
+                    var rollEvent = GameObject.Find("Btn_擲行動骰")?.GetComponent<Button>();
+                    bool RollButtonIsTopHit()
+                    {
+                        if (!rollEvent) return false;
+                        Canvas.ForceUpdateCanvases();
+                        var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+                        {
+                            position = RectTransformUtility.WorldToScreenPoint(null, rollEvent.transform.position)
+                        };
+                        var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+                        UnityEngine.EventSystems.EventSystem.current.RaycastAll(pointer,hits);
+                        return hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(rollEvent.transform);
+                    }
+                    if (!GameObject.Find("StageArrival") || RollButtonIsTopHit())
+                        throw new System.Exception("Event roll can receive pointer input during arrival");
                     Shot("13_arrival");
                     yield return WaitForArrival();
                     Shot("13_event");
                     var eventBackdrop = GameObject.Find("ParchBg");
-                    var rollEvent = GameObject.Find("Btn_擲行動骰").GetComponent<Button>();
+                    rollEvent = GameObject.Find("Btn_擲行動骰")?.GetComponent<Button>();
+                    if (!rollEvent || !rollEvent.IsInteractable() || !RollButtonIsTopHit())
+                        throw new System.Exception("Event roll is not clickable after arrival");
                     int gold = g.Progress.Gold;
                     var faces = g.Progress.BuildDieFaces();
                     Pick(faces.Count, i => ExploreEventCatalog.Matches(faces[i], bridge.Required));
