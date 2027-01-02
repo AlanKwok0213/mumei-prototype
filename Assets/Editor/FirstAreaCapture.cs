@@ -659,6 +659,16 @@ namespace Mumei.EditorTools
                 Field<Text>("_enemyBlockText").text == firstEnemyAction.enemyBlock.ToString(),
                 "Block HUD did not update at the first enemy dice action");
             Shot("ferry_enemy_settlement");
+            var blocked = combat.Exchanges.Skip(combat.EnemyTurnStart)
+                .FirstOrDefault(e => !e.player && e.label == "格擋");
+            Require(blocked.label != null && blocked.playerBlock < firstEnemyAction.playerBlock,
+                "Expected an enemy attack to consume player block");
+            while (Field<bool>("animating") && !GameObject.Find("Impact_格擋")) yield return null;
+            Require(GameObject.Find("Impact_格擋") &&
+                Field<Text>("_playerBlockText").text == blocked.playerBlock.ToString() &&
+                Field<Text>("_playerHpText").text == $"{combat.Player.MaxHp}/{combat.Player.MaxHp}",
+                "Blocked enemy hit did not update guard without damaging HP");
+            Shot("ferry_enemy_blocked");
             while (Field<bool>("animating")) yield return null;
             Require(combat.Phase == CombatPhase.PlayerRoll && combat.Round == 2 &&
                 !GameObject.Find("EnemyDiceTurn"), "Enemy turn did not return control to the player");
