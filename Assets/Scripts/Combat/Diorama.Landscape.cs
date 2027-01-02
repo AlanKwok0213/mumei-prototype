@@ -384,12 +384,13 @@ namespace Mumei
                     {
                         Box(.3f,.88f,3.1f,.05f,1.91f,.05f,Oak);
                         Box(.6f,.04f,3.1f,1.82f,.23f,.5f,Oak);
-                        Box(.6f,.17f,3.1f,1.92f,.044f,.55f,Brass);
+                        Box(.6f,.17f,3.1f,1.92f,.044f,.55f,Oak*1.18f);
                         for (int j=0;j<10;j++)
                         {
                             Vector3 Sail(int k,float u) => new(.34f+u*(1-k*.093f),.29f+.136f*k,
                                 3.1f-.18f*Mathf.Sin(k*Mathf.PI/10));
-                            Quad(Sail(j,0),Sail(j+1,0),Sail(j+1,1),Sail(j,1),j==2 || j==7 ? Wine : Linen);
+                            Quad(Sail(j,0),Sail(j+1,0),Sail(j+1,1),Sail(j,1),
+                                j==2 || j==7 ? Wine*.8f : Linen*.85f);
                         }
                         Quad(new(.29f,1.79f,3.1f),new(-.19f,1.67f,3.1f),new(.29f,1.59f,3.1f),new(.29f,1.59f,3.1f),Wine);
                         Crate(-.62f,0,.48f,.41f);
