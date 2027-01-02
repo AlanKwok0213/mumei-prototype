@@ -493,12 +493,25 @@ namespace Mumei.EditorTools
                     }
 
                     var bridge = ExploreEventCatalog.All.Find(e => e.TitleZh == "斷橋");
-                    ev.Available = true;
+                    var here = map.Nodes[(int)Get(g,"_currentNodeId")];
+                    ev = here.NextIds.Select(id => map.Nodes[id])
+                        .First(n => n.Available && n.Id != map.Hunter && n.Id != map.Hero);
+                    ev.Type = NodeType.Event;
+                    ev.TitleZh = "斷橋驗收";
+                    ev.Cleared = false;
+                    ev.Reachable = true;
+                    Call(g,"ShowMap");
+                    yield return null;
+                    var eventButton = GameObject.Find("Btn_斷橋驗收")?.GetComponent<Button>();
+                    if (!eventButton || !eventButton.IsInteractable())
+                        throw new System.Exception("Adjacent event map button is not available");
                     Pick(ExploreEventCatalog.All.Count, i => ExploreEventCatalog.All[i] == bridge);
-                    Call(g, "OnClickNode", ev.Id);
-                    yield return null; yield return new WaitForSecondsRealtime(0.7f);
+                    eventButton.onClick.Invoke();
+                    float arrivalDeadline = Time.unscaledTime + 4f;
+                    while (!GameObject.Find("StageArrival") && Time.unscaledTime < arrivalDeadline) yield return null;
                     if ((int)Get(g,"_currentNodeId") != ev.Id || !GameObject.Find("StageArrival"))
                         throw new System.Exception("Map event did not start its arrival sequence");
+                    yield return new WaitForSecondsRealtime(.55f);
                     Shot("13_arrival");
                     yield return WaitForArrival();
                     Shot("13_event");
