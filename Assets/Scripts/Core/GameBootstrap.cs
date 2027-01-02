@@ -1879,11 +1879,15 @@ namespace Mumei
                             ShowCombatHp(playerHp, enemyHp);
                             effects.PlayOneShot(impactSound);
                         }
-                        var contact = at + (action.label == "盾反" && action.player
-                            ? new Vector2(-54,216)
-                            : new Vector2(onEnemy ? -28 : 28,178));
+                        var contactOffset = (action.player, action.label) switch
+                        {
+                            (true, "盾反") => new Vector2(-54,216),
+                            (true, "攻擊") when _combat.Player.EquipWeapon?.TypeId == "wooden_blade" => new Vector2(-72,246),
+                            (false, "重擊") when _combat.IsBoss && _progress.CurrentAct >= 2 => new Vector2(62,300),
+                            _ => new Vector2(onEnemy ? -28 : 28,178)
+                        };
                         int bossAct = !action.player && _combat.IsBoss ? _progress.CurrentAct : 0;
-                        flare = CombatFlare.Spawn(_combatRoot, contact, onEnemy, action.label, bossAct);
+                        flare = CombatFlare.Spawn(_combatRoot, at + contactOffset, onEnemy, action.label, bossAct);
                         caption.transform.SetAsLastSibling();
                         var outline = caption.GetComponent<Outline>();
                         outline.effectColor = new Color(.08f,.035f,.12f,.96f);

@@ -477,10 +477,21 @@ namespace Mumei.EditorTools
                 var target = BodyPart.Torso;
                 Debug.Log($"FIRST_AREA turn={turn} intent={combat.Intent} target={target} dice={string.Join(",", combat.PendingActions)}");
                 int before = combat.Player.Hp;
+                int enemyBefore = combat.Enemy.Hp;
                 Random.InitState(seed + turn + 200);
                 GameObject.Find("Btn_依序執行").GetComponent<Button>().onClick.Invoke();
                 if (GameObject.Find("Target_Torso") is GameObject torso) torso.GetComponent<Button>().onClick.Invoke();
-                yield return new WaitForSecondsRealtime(.31f);
+                if (CheckHit(act) && combat.Exchanges.Count > 0 && combat.Exchanges[0].player &&
+                    combat.Exchanges[0].label == "攻擊" && combat.Exchanges[0].damage > 0)
+                {
+                    while (Field<bool>("animating") && !GameObject.Find("Impact_攻擊")) yield return null;
+                    Require(GameObject.Find("Impact_攻擊") && Field<Text>("_enemyHpText").text ==
+                        $"{Mathf.Max(0, enemyBefore - combat.Exchanges[0].damage)}/{combat.Enemy.MaxHp}", "Attack contact HP mismatch");
+                    yield return null;
+                    Shot(prefix + "_strike_" + turn);
+                    yield return new WaitForSecondsRealtime(.08f);
+                }
+                else yield return new WaitForSecondsRealtime(.31f);
                 Canvas.ForceUpdateCanvases();
                 var impact = UnityEngine.Object.FindObjectOfType<CombatFlare>();
                 if (impact)
@@ -500,7 +511,9 @@ namespace Mumei.EditorTools
                         if (fx && fx.BossAct == act && combat.Exchanges.Any(e =>
                             !e.player && e.damage > 0 && fx.name == "Impact_" + e.label))
                         {
-                            yield return new WaitForSecondsRealtime(.09f);
+                            yield return null;
+                            Shot(prefix + "_boss_contact");
+                            yield return new WaitForSecondsRealtime(.07f);
                             Canvas.ForceUpdateCanvases();
                             Require(fx && fx.canvasRenderer.GetMesh().vertexCount > 0, "Missing boss hit mesh");
                             Require(Field<Text>("_playerHpText").text == $"{combat.Player.Hp}/{combat.Player.MaxHp}" &&
