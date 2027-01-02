@@ -485,11 +485,13 @@ namespace Mumei.EditorTools
                     Shot("13_arrival");
                     yield return WaitForArrival();
                     Shot("13_event");
+                    var eventBackdrop = GameObject.Find("ParchBg");
                     var rollEvent = GameObject.Find("Btn_擲行動骰").GetComponent<Button>();
                     rollEvent.onClick.Invoke();
                     rollEvent.onClick.Invoke();
                     yield return null;
-                    if (!GameObject.Find("EventChange") || GameObject.Find("Btn_擲行動骰"))
+                    if (!GameObject.Find("EventChange") || GameObject.Find("Btn_擲行動骰") ||
+                        !eventBackdrop || GameObject.Find("ParchBg") != eventBackdrop)
                         throw new System.Exception("Event result must show the resource change and hide the roll");
                     Shot("13_event_result");
                 }

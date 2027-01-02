@@ -1377,9 +1377,16 @@ namespace Mumei
             string result = (ok ? "成功" : "失敗") + "　｜　擲出：" + DiceRoller.FaceNameZh(_eventRoll) + "\n\n" +
                             (ok ? _currentEvent.SuccessZh : _currentEvent.FailZh);
             _logText.text = result;
-            ParchmentScene("探索・" + _currentEvent.TitleZh, new Vector2(980, 560));
-            var body = CreateText(_mapRoot, "EventResult", 20, TextAnchor.MiddleCenter, new Vector2(0, 40), new Vector2(820, 180), result);
-            StyleParchmentLabel(body);
+            var story = _mapRoot.Find("Body").GetComponent<Text>();
+            float center = story.rectTransform.anchoredPosition.x;
+            foreach (string name in new[] { "Need", "Body", "EventStakes", "Btn_擲行動骰" })
+            {
+                var old = _mapRoot.Find(name);
+                old.gameObject.SetActive(false);
+                Destroy(old.gameObject);
+            }
+            var body = CreateText(_mapRoot, "EventResult", 20, TextAnchor.MiddleCenter, new Vector2(center, 40), new Vector2(820, 180), result);
+            body.color = CreamText;
 
             string change;
             if (ok)
@@ -1402,7 +1409,7 @@ namespace Mumei
                     change = "金幣 +5";
                 }
                 change += $"　｜　信用 +{_progress.Credit - creditBefore}";
-                StyleParchmentButton(CreateButton(_mapRoot, "繼續", new Vector2(0, -160), new Vector2(220, 52), () => CompleteNode(n)), "crimson");
+                StyleParchmentButton(CreateButton(_mapRoot, "繼續", new Vector2(center, -160), new Vector2(220, 52), Continue), "crimson");
             }
             else
             {
@@ -1417,20 +1424,27 @@ namespace Mumei
                 }
                 if (_currentEvent.FailStartsCombat)
                 {
-                    StyleParchmentButton(CreateButton(_mapRoot, "迎戰", new Vector2(0, -160), new Vector2(220, 52), () =>
+                    StyleParchmentButton(CreateButton(_mapRoot, "迎戰", new Vector2(center, -160), new Vector2(220, 52), () =>
                     {
+                        if (_phase != GamePhase.Event || n.Cleared) return;
                         n.Cleared = true;
                         StartCombat(false, false, "bg_ruins");
                     }), "crimson");
                 }
                 else
                 {
-                    StyleParchmentButton(CreateButton(_mapRoot, "繼續", new Vector2(0, -160), new Vector2(220, 52), () => CompleteNode(n)), "parchment");
+                    StyleParchmentButton(CreateButton(_mapRoot, "繼續", new Vector2(center, -160), new Vector2(220, 52), Continue), "parchment");
                 }
             }
-            StyleParchmentLabel(CreateText(_mapRoot, "EventChange", 18, TextAnchor.MiddleCenter,
-                new Vector2(0,-85), new Vector2(820,42), change), true);
-            QueueRichPage();
+            CreateText(_mapRoot, "EventChange", 18, TextAnchor.MiddleCenter,
+                new Vector2(center,-85), new Vector2(820,42), change).color = GoldText;
+            PageButtonIcon("繼續", "compass", 31f);
+            PageButtonIcon("迎戰", "swords", 32f);
+
+            void Continue()
+            {
+                if (_phase == GamePhase.Event && !n.Cleared) CompleteNode(n);
+            }
         }
 
         #endregion
