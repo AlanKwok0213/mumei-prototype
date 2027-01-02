@@ -648,6 +648,17 @@ namespace Mumei.EditorTools
                     "Enemy reroll banner does not match the dice and locks");
                 Shot("ferry_enemy_reroll");
             }
+            Require(combat.EnemyTurnStart < combat.Exchanges.Count, "Missing enemy dice settlement");
+            var firstEnemyAction = combat.Exchanges[combat.EnemyTurnStart];
+            Require(!firstEnemyAction.player, "Enemy dice did not lead into an enemy action");
+            while (enemyTurn && Field<bool>("animating")) yield return null;
+            string enemyImpactName = "Impact_" + firstEnemyAction.label;
+            while (Field<bool>("animating") && !GameObject.Find(enemyImpactName)) yield return null;
+            Require(GameObject.Find(enemyImpactName) &&
+                Field<Text>("_playerBlockText").text == firstEnemyAction.playerBlock.ToString() &&
+                Field<Text>("_enemyBlockText").text == firstEnemyAction.enemyBlock.ToString(),
+                "Block HUD did not update at the first enemy dice action");
+            Shot("ferry_enemy_settlement");
             while (Field<bool>("animating")) yield return null;
             Require(combat.Phase == CombatPhase.PlayerRoll && combat.Round == 2 &&
                 !GameObject.Find("EnemyDiceTurn"), "Enemy turn did not return control to the player");
