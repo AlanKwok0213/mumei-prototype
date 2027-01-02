@@ -621,6 +621,11 @@ namespace Mumei.EditorTools
                 $"{Mathf.Max(0,before-damage)}/{combat.Enemy.MaxHp}", "Iai damage not displayed at contact");
             Shot("ferry_iai_contact");
             Require(!GameObject.Find("EnemyDiceTurn"), "Enemy dice shown before player exchanges finished");
+            yield return new WaitForSecondsRealtime(.13f);
+            Require(impact && !GameObject.Find("EnemyDiceTurn") &&
+                Field<Text>("_enemyHpText").text == $"{Mathf.Max(0,before-damage)}/{combat.Enemy.MaxHp}",
+                "Iai recovery interrupted or reapplied damage");
+            Shot("ferry_iai_recovery");
             while (Field<bool>("animating") && !GameObject.Find("EnemyDiceTurn")) yield return null;
             var enemyTurn = GameObject.Find("EnemyDiceTurn");
             Require(enemyTurn && combat.EnemyInitialRoll?.Length == 3, "Missing regular enemy dice turn");
