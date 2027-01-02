@@ -1914,6 +1914,7 @@ namespace Mumei
                         var contactOffset = (action.player, action.label) switch
                         {
                             (true, "盾反") => new Vector2(-54,216),
+                            (true, "居合斬") => new Vector2(-28,252),
                             (true, "攻擊") when _combat.Player.EquipWeapon?.TypeId == "wooden_blade" => new Vector2(-72,246),
                             (false, "重擊") when _combat.IsBoss && _progress.CurrentAct >= 2 => new Vector2(62,300),
                             _ => new Vector2(onEnemy ? -28 : 28,178)
