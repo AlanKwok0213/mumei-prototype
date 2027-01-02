@@ -99,6 +99,9 @@ Shader "Mumei/Stonework"
                         color=lerp(i.color.rgb,sky,.12+.37*swell+.23*mist);
                         float3 reflection=lerp(float3(.78,.93,1),float3(.22,.37,.31),_FerryLight);
                         color+=reflection*glint*(1-.61*_Dusk);
+                        float bankDepth=i.local.z+.24*sin(i.local.x*1.7)+.12*sin(i.local.x*4.1);
+                        float bankMist=_FerryLight*smoothstep(3.8,7,bankDepth);
+                        color=lerp(color,sky,.82*bankMist);
                     }
                     if(abs(i.color.a-.12)<.005)
                         color=i.color.rgb*(.64+.17*noise(uv*36))+.08;
