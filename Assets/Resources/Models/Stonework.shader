@@ -97,7 +97,8 @@ Shader "Mumei/Stonework"
                         float ripple=noise(water*2.2-float2(_Time.y*.76,0));
                         float glint=smoothstep(.69,.78,.62*swell+.38*ripple);
                         color=lerp(i.color.rgb,sky,.12+.37*swell+.23*mist);
-                        color+=float3(.78,.93,1)*glint*(1-.61*_Dusk);
+                        float3 reflection=lerp(float3(.78,.93,1),float3(.22,.37,.31),_FerryLight);
+                        color+=reflection*glint*(1-.61*_Dusk);
                     }
                     if(abs(i.color.a-.12)<.005)
                         color=i.color.rgb*(.64+.17*noise(uv*36))+.08;
