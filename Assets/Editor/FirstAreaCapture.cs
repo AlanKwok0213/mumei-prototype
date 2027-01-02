@@ -536,7 +536,7 @@ namespace Mumei.EditorTools
                 {
                     float lastGuard = -1;
                     int lastBlock = -1;
-                    while (Field<bool>("animating") && !GameObject.Find("Impact_格擋"))
+                    while (Field<bool>("animating") && !GameObject.Find("EnemyDiceTurn"))
                     {
                         if (GameObject.Find("Impact_舉盾"))
                         {
@@ -556,6 +556,8 @@ namespace Mumei.EditorTools
                         else if (UnityEngine.Object.FindObjectOfType<CombatFlare>()) lastGuard = -1;
                         yield return null;
                     }
+                    while (Field<bool>("animating") && GameObject.Find("EnemyDiceTurn")) yield return null;
+                    while (Field<bool>("animating") && !GameObject.Find("Impact_格擋")) yield return null;
                     if (GameObject.Find("Impact_格擋"))
                     {
                         yield return new WaitForSecondsRealtime(.09f);
@@ -618,7 +620,21 @@ namespace Mumei.EditorTools
             Require(Field<Text>("_enemyHpText").text ==
                 $"{Mathf.Max(0,before-damage)}/{combat.Enemy.MaxHp}", "Iai damage not displayed at contact");
             Shot("ferry_iai_contact");
+            Require(!GameObject.Find("EnemyDiceTurn"), "Enemy dice shown before player exchanges finished");
+            while (Field<bool>("animating") && !GameObject.Find("EnemyDiceTurn")) yield return null;
+            var enemyTurn = GameObject.Find("EnemyDiceTurn");
+            Require(enemyTurn && combat.EnemyInitialRoll?.Length == 3, "Missing regular enemy dice turn");
+            var enemyDice = combat.EnemyDice;
+            Require(enemyDice.RerollUsed == (enemyDice.Locked.Count < 3) &&
+                enemyDice.Locked.All(i => enemyDice.CurrentRoll[i] == combat.EnemyInitialRoll[i]),
+                "Enemy reroll changed a locked die or skipped an unlocked die");
+            var enemyLabel = enemyTurn.GetComponent<Text>();
+            while (enemyLabel && enemyLabel.text == "敵方回合 · 擲骰") yield return null;
+            Require(enemyLabel && enemyLabel.text.StartsWith("敵方擲骰 · "), "Missing enemy roll results");
+            Shot("ferry_enemy_roll");
             while (Field<bool>("animating")) yield return null;
+            Require(combat.Phase == CombatPhase.PlayerRoll && combat.Round == 2 &&
+                !GameObject.Find("EnemyDiceTurn"), "Enemy turn did not return control to the player");
         }
 
         static IEnumerator CaptureStages()

@@ -1865,8 +1865,34 @@ namespace Mumei
             _combat.ResolvePlayerActionsInOrder(target);
             DrawBattleDockInventory();
             var exchanges = _combat.Exchanges;
-            for (int index = 0; index < exchanges.Count; index++)
+            for (int index = 0; index <= exchanges.Count; index++)
             {
+                if (_combat.EnemyInitialRoll != null && index == _combat.EnemyTurnStart)
+                {
+                    var enemyDice = _combat.EnemyDice;
+                    string Faces(System.Collections.Generic.IList<DieFace> faces)
+                    {
+                        var labels = new string[faces.Count];
+                        for (int i = 0; i < faces.Count; i++)
+                            labels[i] = DieFaceName(i);
+                        return string.Join("　",labels);
+                        string DieFaceName(int i) => DiceRoller.FaceNameZh(faces[i]) +
+                            (enemyDice.Locked.Contains(i) ? "（鎖定）" : "");
+                    }
+                    var turn = CreateText(_combatRoot,"EnemyDiceTurn",24,TextAnchor.MiddleCenter,
+                        new Vector2(0,255),new Vector2(700,52),"敵方回合 · 擲骰");
+                    turn.color = GoldText;
+                    yield return new WaitForSecondsRealtime(.35f);
+                    turn.text = "敵方擲骰 · " + Faces(_combat.EnemyInitialRoll);
+                    yield return new WaitForSecondsRealtime(.5f);
+                    if (enemyDice.RerollUsed)
+                    {
+                        turn.text = "敵方重擲 · " + Faces(enemyDice.CurrentRoll);
+                        yield return new WaitForSecondsRealtime(.5f);
+                    }
+                    Destroy(turn.gameObject);
+                }
+                if (index == exchanges.Count) break;
                 var action = exchanges[index];
                 bool brace = action.label == "舉盾";
                 bool SameGuard(int i) => brace && i >= 0 && i < exchanges.Count &&

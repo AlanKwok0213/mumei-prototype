@@ -34,6 +34,9 @@ namespace Mumei
         bool evade;
         int playerCounter, enemyCounter;
         public readonly List<(bool player, string label, int damage, int playerBlock, int enemyBlock)> Exchanges = new();
+        public readonly DiceRoller EnemyDice = new();
+        public DieFace[] EnemyInitialRoll { get; private set; }
+        public int EnemyTurnStart { get; private set; }
 
         void RecordExchange(bool player, string label, int damage = 0) =>
             Exchanges.Add((player, label, damage, Player.Block, Enemy.Block));
@@ -213,6 +216,7 @@ namespace Mumei
             if (Phase != CombatPhase.PlayerAssign) return;
             Phase = CombatPhase.PlayerResolve;
             Exchanges.Clear();
+            EnemyInitialRoll = null;
             LastStrippedZh = "";
             // Prepare defensive reactions before the opening cut can trigger a counter.
             int drawCuts = 0;
@@ -251,10 +255,19 @@ namespace Mumei
         void EnemyTurn()
         {
             Phase = CombatPhase.EnemyTurn;
+            EnemyTurnStart = Exchanges.Count;
             Enemy.ResetBlock();
             Enemy.FocusBonus = 0;
-            float roll = UnityEngine.Random.value;
             if (!Player.IsAlive) { EndDefeat(); return; }
+            bool scripted = SpecialReady;
+            bool wantsDefense = !Enemy.CanAttack || (Gatekeeper && Round % 3 == 0) || (!scripted && Enemy.Hp * 2 <= Enemy.MaxHp);
+            int count = scripted || !Enemy.CanAttack ? 1 : 3;
+            EnemyInitialRoll = EnemyDice.Roll(count).ToArray();
+            var preferred = wantsDefense ? DieFace.Defense : DieFace.Attack;
+            for (int i = 0; i < count; i++)
+                if (EnemyDice.CurrentRoll[i] == preferred) EnemyDice.Locked.Add(i);
+            EnemyDice.TryReroll();
+            AppendLog(Enemy.NameZh + "擲骰：" + DescribeRoll(EnemyDice.CurrentRoll));
             if (!Enemy.CanAttack)
             {
                 AppendLog(Enemy.NameZh + "雙臂皆斷，只能勉強防禦。");
@@ -277,13 +290,13 @@ namespace Mumei
                 var part = Progress.CurrentAct == 2 ? BodyPart.LeftLeg : BodyPart.Torso;
                 ResolveFace(Enemy, Player, DieFace.HeavyStrike, false, part);
             }
-            else if (roll < 0.25f)
+            if (Enemy.CanAttack)
             {
-                ResolveFace(Enemy, Player, DieFace.Defense, false);
-            }
-            else
-            {
-                ResolveFace(Enemy, Player, DieFace.Attack, false, (BodyPart)UnityEngine.Random.Range(0, FighterActor.PartCount));
+                foreach (var face in EnemyDice.CurrentRoll)
+                {
+                    if (!Player.IsAlive || !Enemy.IsAlive) break;
+                    ResolveFace(Enemy, Player, face, false);
+                }
             }
 
             if (!Player.IsAlive) { EndDefeat(); return; }
