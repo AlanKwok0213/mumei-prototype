@@ -136,6 +136,12 @@ namespace Mumei
             if (label == "格擋") (player ? opponent : motion).Play(PlayerMove.MuayThai);
         }
 
+        internal void SetExchangeTime(float elapsed)
+        {
+            motion.SetExchangeTime(elapsed);
+            opponent.SetExchangeTime(elapsed);
+        }
+
         internal void EnemyPose(float shift, float lean)
         {
             enemyRoot.localPosition = enemyHome + Vector3.right*(shift*_units);

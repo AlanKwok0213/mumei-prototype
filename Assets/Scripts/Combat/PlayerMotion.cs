@@ -224,6 +224,8 @@ namespace Mumei
             }
         }
 
+        internal void SetExchangeTime(float elapsed) => started = Time.unscaledTime - elapsed;
+
         public void Sample()
         {
             float t = Time.unscaledTime - started;

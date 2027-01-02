@@ -1846,14 +1846,22 @@ namespace Mumei
                 caption.color = GoldText;
                 caption.enabled = false;
                 CombatFlare flare = null;
-                for (float t=0;t<1;t+=Mathf.Min(Time.unscaledDeltaTime,.08f)/.5f)
+                bool heavy = action.label == "重擊" || action.label == "居合斬" || action.label == "盾反";
+                float hold = action.damage > 0 ? (heavy ? .065f : .035f) : 0;
+                for (float elapsed=0;elapsed<.5f;elapsed+=Mathf.Min(Time.unscaledDeltaTime,.08f))
                 {
-                    float k = Mathf.Sin(t*Mathf.PI);
-                    float recoil = Mathf.Sin(Mathf.InverseLerp(.42f,1,t)*Mathf.PI);
+                    // Hold contact locally, then recover within the same half-second exchange.
+                    float contactTime = .2f;
+                    float recovery = Mathf.InverseLerp(contactTime + hold, .5f, elapsed);
+                    float t = elapsed < contactTime ? elapsed * 2 : .4f + .6f * recovery;
+                    if (hold > 0) _tripoPreview.SetExchangeTime(t * .5f);
+                    float k = hold > 0 ? (elapsed < contactTime ? Mathf.SmoothStep(0,1,elapsed/contactTime) :
+                        1 - Mathf.SmoothStep(0,1,recovery)) : Mathf.Sin(t*Mathf.PI);
+                    float recoil = action.damage > 0 ? Mathf.Sin(Mathf.Sqrt(recovery)*Mathf.PI) * (heavy ? 1.45f : 1) : 0;
                     _tripoPreview.SetAnchoredPosition(a+Vector2.right*(brace ? 0 : action.player ? 265*k : dodge ? -90*k : -16*recoil));
-                    _tripoPreview.EnemyPose(brace ? 0 : action.player ? 18*recoil : -265*k,
+                    _tripoPreview.EnemyPose(brace ? 0 : action.player ? (dodge ? 90*k : 18*recoil) : -265*k,
                         brace ? (action.player ? 0 : 8*k) : action.player && action.damage>0 ? -12*recoil : 0);
-                    if (t>=.4f && !caption.enabled)
+                    if (elapsed >= contactTime && !caption.enabled)
                     {
                         caption.enabled = true;
                         if (_playerBlockText) _playerBlockText.text = action.playerBlock.ToString();
@@ -1873,7 +1881,7 @@ namespace Mumei
                         outline.effectColor = new Color(.08f,.035f,.12f,.96f);
                         outline.effectDistance = new Vector2(2,-2);
                     }
-                    if (flare) flare.Advance(Mathf.InverseLerp(.4f,1,t));
+                    if (flare) flare.Advance(Mathf.InverseLerp(contactTime,.5f,elapsed));
                     caption.rectTransform.anchoredPosition = at+Vector2.up*(218+60*t) +
                         Vector2.right*(onEnemy ? 95 : -95);
                     yield return null;
