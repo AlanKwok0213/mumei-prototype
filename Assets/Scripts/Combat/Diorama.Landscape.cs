@@ -317,6 +317,16 @@ namespace Mumei
             }
             if (kind!=StageKind.Canyon && !dock)
                 for(int i=-9;i<14;i++) Tree(i*.63f,Range(4.5f,7.4f),Range(1.13f,2.65f));
+            if (kind == StageKind.Ferry)
+            {
+                Box(0,-.22f,7.8f,24,.62f,1.7f,Pine*.65f);
+                for (int i=-13;i<=13;i++)
+                {
+                    float x = i*.81f + .18f*Mathf.Sin(i*2.3f);
+                    float z = 7.5f + .52f*Mathf.Sin(i*1.4f);
+                    Tree(x,z,2.05f + .7f*Mathf.Sin(i*2.1f));
+                }
+            }
             switch(kind)
             {
                 case StageKind.Market:
